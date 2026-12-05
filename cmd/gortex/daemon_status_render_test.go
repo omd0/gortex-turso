@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/daemon"
 )
@@ -77,6 +79,27 @@ func TestRenderDaemonRepos_NoRepos(t *testing.T) {
 	var buf bytes.Buffer
 	renderDaemonRepos(&buf, daemon.StatusResponse{MemoryBytes: 100})
 	assert.Contains(t, buf.String(), "tracked repos: (none)")
+}
+
+func TestDaemonStatusDistinguishesUnmeasuredMemoryFromZero(t *testing.T) {
+	st := sampleStatus()
+	st.Storage = &daemon.StorageStatus{DBBytes: 128 << 20}
+	st.TrackedRepos[0].Memory = daemon.MemoryBreakdown{}
+	st.TrackedRepos[1].Memory = daemon.MemoryBreakdown{NodesBytes: 4096, TotalBytes: 4096}
+	st.TrackedRepos[1].Edges = 0
+
+	var buf bytes.Buffer
+	require.NoError(t, renderDaemonStatusTo(&buf, st, "text"))
+	assert.Regexp(t, `project1\s+│\s+—\s+│\s+2029`, buf.String())
+	assert.Regexp(t, `project2\s+│\s+4\.0 KiB\s+│.*│\s+0 B\s+│`, buf.String())
+	assert.Contains(t, buf.String(), "db=128.0 MiB")
+
+	m := newStatusTUI(time.Second)
+	sized, _ := m.Update(tea.WindowSizeMsg{Width: 132, Height: 32})
+	updated, _ := sized.Update(tuiStatusMsg(st))
+	view := updated.View()
+	assert.Regexp(t, `project1\s+—\s+2029f`, view)
+	assert.Contains(t, view, "shared DB on disk: 128.0 MiB")
 }
 
 // TestRenderDaemonRepos_BusyAggregate — a status served while a track holds

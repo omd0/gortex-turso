@@ -2171,7 +2171,7 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 		header = append(header, "state")
 		colConfigs = append(colConfigs, table.ColumnConfig{Number: len(colConfigs) + 1, Align: text.AlignLeft})
 	}
-	header = append(header, "total", "files", "nodes", "edges",
+	header = append(header, "mem est.", "files", "nodes", "edges",
 		"nodes_b", "edges_b", "search_b", "vectors_b")
 	for i := 0; i < 8; i++ {
 		colConfigs = append(colConfigs, table.ColumnConfig{Number: len(colConfigs) + 1, Align: text.AlignRight})
@@ -2182,8 +2182,17 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	t.SetColumnConfigs(colConfigs)
 
 	var attributed uint64
+	var unavailable bool
 	for _, r := range rows {
 		attributed += r.Memory.TotalBytes
+		memoryKnown := repoMemoryKnown(st.EnrichmentComplete, r)
+		unavailable = unavailable || !memoryKnown
+		memoryCell := func(n uint64) string {
+			if !memoryKnown {
+				return "—"
+			}
+			return formatBytes(n)
+		}
 		row := table.Row{r.Prefix}
 		if showWS {
 			ws := r.Workspace
@@ -2196,14 +2205,14 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 			row = append(row, repoStateLabel(r))
 		}
 		row = append(row,
-			formatBytes(r.Memory.TotalBytes),
+			memoryCell(r.Memory.TotalBytes),
 			r.Files,
 			r.Nodes,
 			r.Edges,
-			formatBytes(r.Memory.NodesBytes),
-			formatBytes(r.Memory.EdgesBytes),
-			formatBytes(r.Memory.SearchBytes),
-			formatBytes(r.Memory.VectorsBytes),
+			memoryCell(r.Memory.NodesBytes),
+			memoryCell(r.Memory.EdgesBytes),
+			memoryCell(r.Memory.SearchBytes),
+			memoryCell(r.Memory.VectorsBytes),
 		)
 		row = append(row, r.Path)
 		t.AppendRow(row)
@@ -2224,9 +2233,19 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	}
 
 	t.Render()
+	if unavailable {
+		fmt.Fprintln(w, "  — = per-repo memory estimate unavailable")
+	}
 	renderMissingRepoWarning(w, rows)
 	renderEmptyIndexWarning(w, rows)
 	renderIndexFailureWarning(w, rows)
+}
+
+// Older and current daemons both use an all-zero breakdown when attribution
+// is skipped during warm-up, or when they only have populated index counts.
+func repoMemoryKnown(enriched bool, r daemon.TrackedRepoStatus) bool {
+	return r.Memory.TotalBytes > 0 ||
+		(enriched && r.Nodes == 0 && r.Edges == 0 && !r.Loading && !r.Missing && !r.Unloaded)
 }
 
 // repoStateLabel names a tracked repo's inventory state for the status
