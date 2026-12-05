@@ -1,82 +1,40 @@
-<div align="center">
-<p align="center">
-  <img src="assets/wall.svg" alt="Gortex" width="500">
-</p>
+# Gortex Turso
 
+Gortex Turso is a fork of [Gortex](https://github.com/zzet/gortex) that stores its code graph in **native embedded Turso** instead of SQLite. It indexes multiple repositories and exposes symbols, references, and call chains through the `gortex` CLI, MCP server, and web UI.
 
-### High-performance and efficient code-intelligence engine for AI agents and IDE
-#### Indexes code into graph and exposes it via CLI, MCP Server, and web UI. Multi-repository support by default.
-#### Single static binary for macOS, Linux, and Windows — no dependency chain, simple installation and use.
+[Build on Linux](#building-from-source) · [Switch from SQLite](#switching-from-upstream-sqlite) · [Quick start](#quick-start)
 
----
-[![CI](https://github.com/zzet/gortex/actions/workflows/ci.yml/badge.svg)](https://github.com/zzet/gortex/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/zzet/gortex?logo=github&sort=semver)](https://github.com/zzet/gortex/releases/latest)
-[![Sigstore signed](https://img.shields.io/badge/sigstore-signed-66D4FF?logo=sigstore&logoColor=white)](docs/installation.md#verifying-releases-supply-chain-security)
-[![SLSA 3](https://img.shields.io/badge/SLSA-Level%203-green)](https://slsa.dev/spec/v1.0/levels#build-l3)
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-0%2F91-brightgreen?logo=virustotal)](https://www.virustotal.com/gui/url/00e1094b39c9bd7db4d5a179b1d56173f85c915075057fd3cc64bfbb9b735b11/detection)
-[![macOS](https://img.shields.io/badge/macOS-supported-blue.svg)](#)
-[![Linux](https://img.shields.io/badge/Linux-supported-blue.svg)](#)
-[![Windows](https://img.shields.io/badge/Windows-supported-blue.svg)](#)
+## What's different in this fork
 
-[![MCP Toplist](https://mcptoplist.com/badge/glama%2Fzzet%2Fgortex.svg)](https://mcptoplist.com/server/glama%2Fzzet%2Fgortex)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/zzet/gortex/badge)](https://scorecard.dev/viewer/?uri=github.com/zzet/gortex)
-[![Go Reference](https://pkg.go.dev/badge/github.com/zzet/gortex.svg)](https://pkg.go.dev/github.com/zzet/gortex)
-[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/39MFHu3J5d)
-  <br />
-  <a href="https://trendshift.io/repositories/36832" target="_blank"><img src="https://trendshift.io/api/badge/repositories/36832" alt="zzet%2Fgortex | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-</div>
-
-> [!IMPORTANT]
-> **Gortex has no cryptocurrency token or coin.** We have not issued, authorized, or endorsed any cryptocurrency token, coin, token sale, or airdrop. Any claims of an official Gortex token or an affiliation with such projects are false. Verify announcements through the [official Gortex repository](https://github.com/zzet/gortex).
-
-High-quality parsing 257 languages/grammars through tree-sitter AST analysis, in-process resolvers, enhanced with [compiler-grade resolution](https://github.com/zzet/gortex/blob/main/docs/lsp.md) for Python, TypeScript / JavaScript, PHP, C#, Go, C, C++, Java, Kotlin, Swift, Zig, Rust, Ruby, Elixir, Ocaml, Haskell, and [others](https://github.com/zzet/gortex/blob/main/docs/languages.md#at-a-glance) - producing a persistent provenance-tiered knowledge graph of functions, classes, call chains, HTTP routes, and cross-service contracts and calls with a strong confidence model. 175 (configurable) MCP tools - use only what you need. Zero dependencies. Plug and play across 19 coding agents. **Up to 50× fewer tokens per response**. Reproducible [benchmarks](BENCHMARK.md).
-
-
-> 19 AI coding agents (Claude Code, Kiro, Cursor, Windsurf, VS Code / Copilot, Continue.dev, Cline, OpenCode, Antigravity, Codex CLI, Gemini CLI, Zed, Aider, Kilo Code, OpenClaw, Hermes, Oh My Pi, Pi, Kimi) supported out of the box.
->
-> One install configures every one detected on your machine — see [docs/agents.md](docs/agents.md).
-
-<details>
-<summary>Gortex Web UI — force-directed knowledge graph visualization</summary>
-
-![Gortex Web UI — force-directed knowledge graph visualization](assets/graph.png)
-
-</details>
-
-## Why it matters
-
-- **50× fewer tokens per response** — graph-native lookups beat naive file reads. Agents read **just what they need**, not the full file, not the 500-line file around it.
-- **Full development cycle** - no 'read file before edit'. Agents ask for sources, tell what to change, and don't waste context of reading noise.
-- **257 languages/grammars** - every file in the repository reachable; no mix of tools and bloating/hallycinating agents. Three tiers (bespoke tree-sitter, regex, forest-backed signatures) plus Jupyter and Databricks notebooks → [docs/languages.md](docs/languages.md)
-- **Cross-repo by default** — N repos in one graph; contracts, references, and call chains span repo boundaries with evidence-gated resolution, contract matching, impact analysis, per-session isolation → [docs/multi-repo.md](docs/multi-repo.md)
-- **Extreamly fast analysis** — a precomputed depth-3 reach index turns blast-radius queries into O(seeds × reach) map lookups. Safe to ask "what breaks if I change this?" on every edit. No dozens of tool calls to grasp context.
-- **Zero external dependencies** — single binary, everything in-process. No network, no model download to get started. Install, start daemon, use.
-- **Agent integrations (20)** — `gortex init` configures every detected coding assistant on the machine → [docs/agents.md](docs/agents.md)
-- **100+ MCP tools, 16 resources, 3 prompts** — symbol lookup, call chains, blast radius, dataflow, clone detection, refactoring, code actions → [docs/mcp.md](docs/mcp.md)
-- **Semantic search default-on** — baked GloVe-50d (3.8 MB embedded), store-native FTS5/BM25 + vector with adaptive alpha fusion, zero deps; opt-in MiniLM / Ollama / OpenAI → [docs/semantic-search.md](docs/semantic-search.md)
-- **Speculative execution** — `preview_edit` / `simulate_chain` answer "what would change if I applied this WorkspaceEdit?" without touching disk
-- **Live editor overlays** — push unsaved buffers as a shadow graph; tools read through it. Branching for parallel speculative sessions
-- **GCX1 wire format** — published, round-trippable. **An additional −27% tokens vs JSON** at same fidelity → [docs/wire-format.md](docs/wire-format.md)
-- **Long-living daemon** — one process serves every IDE window; live fsnotify, an on-disk SQLite graph store, incremental restart, OS-supervised lifecycle
-- **10 LLM providers (optional)** — local llama.cpp, Anthropic, OpenAI, Ollama, Claude / Codex CLI subprocess, Gemini, Bedrock, DeepSeek, Requesty → [docs/llm.md](docs/llm.md)
-- **Composable safety** — `verify_change`, `check_guards`, `audit_agent_config` flag broken callers, guard violations, stale docs before they ship
-- **PR review, end to end** — `gortex prs` triages open PRs (per-PR blast radius, merge-order conflicts via shared communities, AI-ranked queue, reviewer suggestions); `gortex review` emits line-anchored findings with a BLOCK/REVIEW/APPROVE verdict from a graph-grounded rulepack; MCP tools (`pr_risk`, `get_pr_impact`, `review`, `review_pack`, `post_review`, …) expose it to agents → [docs/cli.md](docs/cli.md)
-- **HTTP server + Web UI** — versioned `/v1/*` API + MCP 2026 Streamable HTTP; standalone Next.js 15 UI with five 3D graph modes → [docs/server.md](docs/server.md)
-- **Telemetry off by default** — opt-in anonymous tool/command counts only (no code, paths, names, or exact counts); nothing transmitted unless you configure an endpoint. `gortex telemetry on|off|status`; honours `DO_NOT_TRACK` → [docs/telemetry.md](docs/telemetry.md)
-
-Full catalog of features: [docs/features.md](docs/features.md). Complete CLI reference: [docs/cli.md](docs/cli.md).
+- **Native Turso storage** replaces SQLite for the graph and its supporting caches and spools. It runs in-process; no Turso Cloud account, database server, or libSQL service is required. There is no SQLite fallback or in-place upgrade from an upstream store.
+- **Native search** uses Turso full-text indexes for symbol and content search, plus native cosine distance for vector queries.
+- **Single-symbol Explore** seeks directly into the source or target edge index instead of scanning all edges in the graph generation.
+- **Clearer daemon status** labels per-repository memory as an estimate and shows `—` when attribution is unavailable, rather than implying zero usage.
 
 ## Install
 
-```bash
-# macOS / Linux
-curl -fsSL https://get.gortex.dev | sh
+Build Gortex Turso from this checkout. The packages and install scripts in the [upstream installation guide](docs/installation.md) install upstream Gortex, not this fork.
 
-# Windows (PowerShell)
-irm https://get.gortex.dev/install.ps1 | iex
+### Building from source
+
+The Linux build requires Go 1.27.3+ with CGO, Git, Make, a C/C++ toolchain, `flock`, and Rust/Cargo. Run this from the fork checkout:
+
+```bash
+turso_build="$HOME/.local/share/gortex-native-build"
+TURSO_BUILD_DIR="$turso_build" \
+  TURSO_LIBRARY_DIR="$turso_build/src/target/debug" \
+  make build-turso
+export PATH="$PWD:$PATH"  # use this checkout's gortex for the quick start
 ```
 
-Detects OS/arch, verifies SHA256 + cosign, installs to PATH. Re-run to upgrade. Homebrew, `.deb` / `.rpm` / `.apk`, scoop, signed binaries, and from-source builds: [docs/installation.md](docs/installation.md).
+`make build-turso` builds the pinned Turso source with FTS enabled, probes it, and writes `./gortex`.
+The binary loads `libturso_sync_sdk_kit.so` at runtime; keep it in the pinned directory.
+The example keeps the native build outside disposable caches. If you move the library, set
+`GORTEX_TURSO_LIBRARY_DIR` to the single absolute directory containing it. Startup rejects a missing library or one without FTS.
+
+### Switching from upstream SQLite
+
+Keep your old SQLite database and stop the upstream daemon before switching. The fork cannot open or migrate that database. Its default graph file is `~/.gortex/store/store.turso`; to use a different fresh path, substitute `gortex daemon start --detach --backend-path /absolute/path/to/store.turso` for the daemon command below. Re-index your repositories from source.
 
 ## Quick Start
 
@@ -87,7 +45,37 @@ gortex track ~/projects/myapp           # add a repo
 cd ~/projects/myapp && gortex init      # per-repo: .mcp.json, hooks, community routing
 ```
 
-Your AI assistant now uses graph queries. Full 15-minute walkthrough: [docs/onboarding.md](docs/onboarding.md).
+Your AI assistant now uses graph queries. Full walkthrough: [docs/onboarding.md](docs/onboarding.md).
+
+## Why it matters
+
+- **50× fewer tokens per response** — graph-native lookups beat naive file reads. Agents read **just what they need**, not the full file, not the 500-line file around it.
+- **Full development cycle** - no 'read file before edit'. Agents ask for sources, tell what to change, and don't waste context of reading noise.
+- **257 languages/grammars** - every file in the repository reachable; no mix of tools and bloating/hallycinating agents. Three tiers (bespoke tree-sitter, regex, forest-backed signatures) plus Jupyter and Databricks notebooks → [docs/languages.md](docs/languages.md)
+- **Cross-repo by default** — N repos in one graph; contracts, references, and call chains span repo boundaries with evidence-gated resolution, contract matching, impact analysis, per-session isolation → [docs/multi-repo.md](docs/multi-repo.md)
+- **Extreamly fast analysis** — a precomputed depth-3 reach index turns blast-radius queries into O(seeds × reach) map lookups. Safe to ask "what breaks if I change this?" on every edit. No dozens of tool calls to grasp context.
+- **Local-first** — the graph runs in-process using the native Turso library. No database server or model download is needed for basic indexing and search.
+- **Agent integrations (20)** — `gortex init` configures every detected coding assistant on the machine → [docs/agents.md](docs/agents.md)
+- **100+ MCP tools, 16 resources, 3 prompts** — symbol lookup, call chains, blast radius, dataflow, clone detection, refactoring, code actions → [docs/mcp.md](docs/mcp.md)
+- **Semantic search default-on** — baked GloVe-50d (3.8 MB embedded), native Turso full-text and vector search; opt-in MiniLM / Ollama / OpenAI → [docs/semantic-search.md](docs/semantic-search.md)
+- **Speculative execution** — `preview_edit` / `simulate_chain` answer "what would change if I applied this WorkspaceEdit?" without touching disk
+- **Live editor overlays** — push unsaved buffers as a shadow graph; tools read through it. Branching for parallel speculative sessions
+- **GCX1 wire format** — published, round-trippable. **An additional −27% tokens vs JSON** at same fidelity → [docs/wire-format.md](docs/wire-format.md)
+- **Long-living daemon** — one process serves every IDE window; live fsnotify, an on-disk Turso graph store, incremental restart, OS-supervised lifecycle
+- **10 LLM providers (optional)** — local llama.cpp, Anthropic, OpenAI, Ollama, Claude / Codex CLI subprocess, Gemini, Bedrock, DeepSeek, Requesty → [docs/llm.md](docs/llm.md)
+- **Composable safety** — `verify_change`, `check_guards`, `audit_agent_config` flag broken callers, guard violations, stale docs before they ship
+- **PR review, end to end** — `gortex prs` triages open PRs (per-PR blast radius, merge-order conflicts via shared communities, AI-ranked queue, reviewer suggestions); `gortex review` emits line-anchored findings with a BLOCK/REVIEW/APPROVE verdict from a graph-grounded rulepack; MCP tools (`pr_risk`, `get_pr_impact`, `review`, `review_pack`, `post_review`, …) expose it to agents → [docs/cli.md](docs/cli.md)
+- **HTTP server + Web UI** — versioned `/v1/*` API + MCP 2026 Streamable HTTP; standalone Next.js 15 UI with five 3D graph modes → [docs/server.md](docs/server.md)
+- **Telemetry off by default** — opt-in anonymous tool/command counts only (no code, paths, names, or exact counts); nothing transmitted unless you configure an endpoint. `gortex telemetry on|off|status`; honours `DO_NOT_TRACK` → [docs/telemetry.md](docs/telemetry.md)
+
+Full catalog of features: [docs/features.md](docs/features.md). Complete CLI reference: [docs/cli.md](docs/cli.md).
+
+<details>
+<summary>Gortex Web UI — force-directed knowledge graph visualization</summary>
+
+![Gortex Web UI — force-directed knowledge graph visualization](assets/graph.png)
+
+</details>
 
 ## Cross-Repo API Contracts
 
@@ -108,7 +96,7 @@ Contracts are normalised to canonical IDs (e.g. `http::GET::/api/users/{id}`) an
 
 ## Scale — battle-tested on large repos
 
-Measured on an Apple Silicon laptop with the default CGO build.
+Upstream measurements on an Apple Silicon laptop with the default CGO build. These are not benchmarks of the Turso fork.
 
 | Repository | Files | Nodes | Edges | Index time | Throughput | Peak heap |
 | ---------- | ----: | ----: | ----: | ---------: | ---------: | --------: |
@@ -138,13 +126,13 @@ All time    ███████████████░   93.3%  saved 11,2
 
 ```
 gortex binary
-  CLI (cobra)    ──> MultiIndexer ──> Graph store (SQLite, shared, per-repo indexed)
+  CLI (cobra)    ──> MultiIndexer ──> Graph store (embedded Turso, shared, per-repo indexed)
   MCP (stdio)    ──────────────────> Query Engine (repo/project/ref scoping)
   HTTP /v1/*     ──────────────────> same tools + /v1/graph + /v1/events (SSE)
   Daemon (unix)  ──────────────────> shared graph for every MCP client, session isolation
                   MultiWatcher    <── filesystem events (fsnotify, per-repo)
                   CrossRepoResolver ──> cross-repo edge creation (type-aware)
-                  Persistence     ──> the same SQLite store, written as it indexes
+                  Persistence     ──> the same Turso store, written as it indexes
 ```
 
 Data flow, graph schema (node and edge kinds, multi-repo fields, test taxonomy), persistence model: [docs/architecture.md](docs/architecture.md).
@@ -174,15 +162,16 @@ Data flow, graph schema (node and edge kinds, multi-repo fields, test taxonomy),
 | Telemetry & privacy | [telemetry.md](docs/telemetry.md) |
 | Versioning policy | [versioning.md](docs/versioning.md) |
 
-## Building from source
+## Verifying the Turso backend
+
+After building, use the same `turso_build` path to check the native library and run focused graph-store regressions:
 
 ```bash
-make build          # binary with version stamping
-make test           # go test -race; PKGS=./internal/<pkg>/... narrows it
-make lint           # golangci-lint
+libdir="$turso_build/src/target/debug"
+bash scripts/check-turso-native-fts.sh "$libdir"
+GORTEX_TURSO_LIBRARY_DIR="$libdir" go test -trimpath -race ./internal/graph/store_turso \
+  -run 'TestTurso_0[12]|TestBFSAdmissionSingletonSeeksEdgeEndpoint'
 ```
-
-Requires Go 1.26+ and CGO (for tree-sitter C bindings).
 
 ## License
 
