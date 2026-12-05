@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type contextUnusedHydrationStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	unused map[string]bool
 	seen   map[string]int
 	budget time.Duration

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The census half of the disk-full surface.
@@ -20,7 +20,7 @@ import (
 // Retirement has no caller to fail — the coordinator backlog and the
 // lifecycle's owed set retry it forever in the background — so until this the
 // reason lived only in a daemon log line, which is a moment rather than the
-// daemon's present. store_sqlite.SafeStorageFailureReason had no caller at all.
+// daemon's present. store_turso.SafeStorageFailureReason had no caller at all.
 
 // TestAViewCensusStatesWhyAGenerationCannotBeCollected is the production trace
 // for the reader half: the census a status poll assembles carries the store's
@@ -28,7 +28,7 @@ import (
 //
 // The store half is proven separately and end to end — see
 // TestPrivateRetirementSweepStopsCleanlyOnAFullVolume in
-// internal/graph/store_sqlite, which pins a real SQLITE_FULL raised inside the
+// internal/graph/store_turso, which pins a real SQLITE_FULL raised inside the
 // retirement sweep onto exactly the register this reads. Here the register is
 // written through the same production method that sweep failure calls
 // (Store.RecordStorageFailure) so the assertion is about the census, not about
@@ -52,7 +52,7 @@ func TestAViewCensusStatesWhyAGenerationCannotBeCollected(t *testing.T) {
 
 	// The write gate's own classification: panicOnFatal wraps a full volume
 	// into exactly this type before any recovery sees it.
-	require.True(t, f.store.RecordStorageFailure(generationID, &store_sqlite.StorageError{}),
+	require.True(t, f.store.RecordStorageFailure(generationID, &store_turso.StorageError{}),
 		"a storage failure was not recorded against the generation it happened to")
 
 	health, err = f.lc.ViewsHealth(ctx)
@@ -92,7 +92,7 @@ func TestOnlyStorageFailuresReachTheCensus(t *testing.T) {
 	for _, ordinary := range []error{
 		context.Canceled,
 		errors.New("payload generation gc: generation left the retiring state"),
-		store_sqlite.ErrPayloadGenerationInUse,
+		store_turso.ErrPayloadGenerationInUse,
 	} {
 		require.False(t, f.store.RecordStorageFailure(generationID, ordinary),
 			"%v was recorded as a storage failure", ordinary)
@@ -113,11 +113,11 @@ func TestOnlyStorageFailuresReachTheCensus(t *testing.T) {
 // could follow back into the rest of the payload. The handle matters for the
 // same reason from the other side: the register records only against
 // generations the store is actually holding, and holding one is what opening a
-// handle on it means (store_sqlite.Store.AtGeneration).
+// handle on it means (store_turso.Store.AtGeneration).
 func readinessGeneration(t *testing.T, f *familyFixture) int64 {
 	t.Helper()
 	ctx := context.Background()
-	generationID, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        f.primaryGraph,
 		CheckoutID:     f.automatic.CheckoutID,

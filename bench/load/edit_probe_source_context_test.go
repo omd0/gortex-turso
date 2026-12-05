@@ -8,7 +8,7 @@ import (
 
 func editProbeContextFixture() (Corpus, editProbeStep, map[string]any) {
 	c := editProbeCorpus()
-	c.File = "internal/graph/store_sqlite/store.go"
+	c.File = "internal/graph/store_turso/store.go"
 	c.Symbol = c.File + "::Open"
 	c.EditKind = "add_intrafile_call"
 	step := editProbeStep{Marker: "GortexEditProbe0000000000000001N008"}

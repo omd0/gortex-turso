@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -28,7 +28,7 @@ func TestUnchangedReadAfterRetirementCannotPoisonBorrowedRetryProof(t *testing.T
 	require.NoError(t, os.WriteFile(path, []byte("package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"), 0600))
 	// Exercise the real SQLite publication/reader boundary without charging
 	// temporary-filesystem persistence to this lifecycle interleaving oracle.
-	sql, err := store_sqlite.Open(":memory:")
+	sql, err := store_turso.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	backend := &preselectionRetirementStore{Store: sql}

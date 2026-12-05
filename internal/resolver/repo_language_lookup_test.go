@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type repoLanguageLookupCountingStore struct {
@@ -114,7 +114,7 @@ func (s *repoLanguageLookupCountingStore) AllEdges() []*graph.Edge {
 }
 
 func TestWarmLookupCachePushesRepoAndCompatibleLanguageWithoutNPlusOne(t *testing.T) {
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestWarmLookupCachePushesRepoAndCompatibleLanguageWithoutNPlusOne(t *testin
 }
 
 func TestWarmLookupCacheKeepsExternLanguageFamiliesIsolated(t *testing.T) {
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func (s *resolverNameScopeErrorStore) FindNodesByResolverNameScopes([]graph.Reso
 }
 
 func TestExternLookupErrorIsNotAuthoritativeNegative(t *testing.T) {
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

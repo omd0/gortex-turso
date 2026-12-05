@@ -19,7 +19,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testenv"
 )
 
@@ -120,7 +120,7 @@ func TestOfflineUntrackEscapeHatch(t *testing.T) {
 	gc.Repos = []config.RepoEntry{{Path: a, Name: "escape-a"}, {Path: b, Name: "escape-b"}}
 	require.NoError(t, gc.Save())
 	storePath := filepath.Join(root, "store.sqlite")
-	store, err := store_sqlite.Open(storePath)
+	store, err := store_turso.Open(storePath)
 	require.NoError(t, err)
 	// An owned old row makes the orphan-purge assertion non-vacuous. No
 	// mtime sidecar is seeded: B must still perform a real cold full index.
@@ -236,7 +236,7 @@ func TestOfflineUntrackEscapeHatch(t *testing.T) {
 		return false
 	}, 2*time.Minute, 20*time.Millisecond, "B must be actively cold-indexing, not merely configured or already ready")
 	stop("cold")
-	store, err = store_sqlite.Open(storePath)
+	store, err = store_turso.Open(storePath)
 	require.NoError(t, err, "fresh open proves the captured store lock was released")
 	beforeRows := len(store.GetRepoNodes("escape-b"))
 	require.NoError(t, store.Close())
@@ -271,7 +271,7 @@ func TestOfflineUntrackEscapeHatch(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, offlineUntrackColdStarted(data, "escape-b"), "removed B must not be cold-indexed on restart")
 	stop("restart")
-	store, err = store_sqlite.Open(storePath)
+	store, err = store_turso.Open(storePath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	require.Empty(t, store.GetRepoNodes("escape-b"))

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Seed must register the state written by the real lifecycle, both when the
@@ -32,7 +32,7 @@ func TestCheckoutLifecycleSeedRestoresReadyOwnersAndCoordinators(t *testing.T) {
 	require.NoError(t, f.cm.Global().Save())
 
 	var automaticID string
-	var owners []store_sqlite.DedicatedGraph
+	var owners []store_turso.DedicatedGraph
 	for _, phase := range []string{"initial", "restart"} {
 		runtime := &dedicatedBaseRuntime{store: f.store}
 		require.NoError(t, f.lc.SetDedicatedBaseCleanupRuntime(runtime))
@@ -50,14 +50,14 @@ func TestCheckoutLifecycleSeedRestoresReadyOwnersAndCoordinators(t *testing.T) {
 			read, err := f.lc.AcquireRepositoryRead(graph.GraphID)
 			require.NoError(t, err, phase)
 			read.Release()
-			owner := store_sqlite.DedicatedBaseOwner{CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation}
+			owner := store_turso.DedicatedBaseOwner{CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation}
 			// Check Seed's publisher registration before installation can create
 			// a slot, then exercise the SQL owner guard with the same catalog row.
 			runtime.mu.Lock()
 			registered := runtime.ownerAdmissions[graph.GraphID]
 			runtime.mu.Unlock()
 			require.NotNil(t, registered, phase)
-			_, err = runtime.install(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+			_, err = runtime.install(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 				GraphID: graph.GraphID, Owner: owner, Token: "startup-authority",
 			})
 			require.NoError(t, err, phase)

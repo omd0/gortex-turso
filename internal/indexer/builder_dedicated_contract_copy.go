@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Ordinary repo provenance records extractor versions, not the builder's
@@ -19,7 +19,7 @@ func (b *SparseGenerationBuilder) claimedContractCopyPolicy(ctx context.Context,
 	return claimedContractCopyBaseline(ctx, b.Store.AtGeneration(generationZero), state.RepoPrefix) == nil
 }
 
-func claimedContractCopyBaseline(ctx context.Context, handle *store_sqlite.Store, repo string) error {
+func claimedContractCopyBaseline(ctx context.Context, handle *store_turso.Store, repo string) error {
 	state, found, err := handle.ContractInputStateContext(ctx, repo, "")
 	if err != nil {
 		return err

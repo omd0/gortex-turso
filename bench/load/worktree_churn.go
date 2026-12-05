@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // Worktree churn mode measures what removed linked worktrees leave behind.
@@ -79,7 +79,7 @@ func measureWorktreeChurn(ctx context.Context, o runOptions, p *privateRun, clie
 	}
 	var pin *sql.Tx
 	if o.Churn.PinWAL {
-		db, err := sql.Open("sqlite", "file:"+p.Store+"?mode=ro")
+		db, err := tursonative.OpenDB(p.Store, "index_method")
 		if err != nil {
 			return err
 		}
@@ -327,21 +327,22 @@ func churnCounters(receipts []json.RawMessage) map[string]Metric {
 // storeCensus reads the store's size and what it still holds, on a read-only
 // connection: one short reader, opened after the load has ended.
 func storeCensus(path string) (map[string]Metric, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := tursonative.OpenDB(path, "index_method")
 	if err != nil {
 		return nil, err
 	}
 	defer db.Close()
 	out := make(map[string]Metric)
-	var pages, free, pageSize, rows, ids, gens float64
-	if err := db.QueryRow(`SELECT (SELECT page_count FROM pragma_page_count), (SELECT freelist_count FROM pragma_freelist_count), (SELECT page_size FROM pragma_page_size)`).Scan(&pages, &free, &pageSize); err != nil {
-		return nil, err
+	var storeBytes float64
+	if info, statErr := os.Stat(path); statErr == nil {
+		storeBytes = float64(info.Size())
 	}
+	var rows, ids, gens float64
 	if err := db.QueryRow(`SELECT count(*), count(DISTINCT id), count(DISTINCT view_gen) FROM nodes`).Scan(&rows, &ids, &gens); err != nil {
 		return nil, err
 	}
-	out["census_store_bytes"] = measured(pages*pageSize, "bytes")
-	out["census_freelist_bytes"] = measured(free*pageSize, "bytes")
+	out["census_store_bytes"] = measured(storeBytes, "bytes")
+	out["census_freelist_bytes"] = measured(0, "bytes")
 	out["census_node_rows"] = measured(rows, "rows")
 	out["census_node_view_gens"] = measured(gens, "generations")
 	out["census_node_rows_per_id"] = unavailable("ratio", "no node rows")

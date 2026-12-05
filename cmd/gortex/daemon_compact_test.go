@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestShouldCompactStore pins the boot-compaction trigger: all three gates
@@ -73,7 +73,7 @@ func TestShouldCompactStore(t *testing.T) {
 // task and the maintenance lane: a *Store
 // that stopped satisfying storeCompactor would silently make boot compaction a
 // no-op instead of failing to build.
-var _ storeCompactor = (*store_sqlite.Store)(nil)
+var _ storeCompactor = (*store_turso.Store)(nil)
 
 // compactStub is a graph.Store whose only real methods are the compaction
 // capability. The embedded nil interface satisfies the rest: maybeCompactStore
@@ -114,7 +114,7 @@ func TestMaybeCompactStore_DeferralIsNotAFailure(t *testing.T) {
 	}{
 		{
 			name:      "lane deferral",
-			err:       fmt.Errorf("%w: vacuum: payload build in flight: generation 7", store_sqlite.ErrMaintenanceBusy),
+			err:       fmt.Errorf("%w: vacuum: payload build in flight: generation 7", store_turso.ErrMaintenanceBusy),
 			wantLevel: zapcore.InfoLevel,
 			wantMsg:   "daemon: store compaction deferred — the store was busy",
 		},

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 	"go.uber.org/zap"
 )
@@ -107,7 +107,7 @@ func TestPointStoragePanicCompletesTicketWithTypedError(t *testing.T) {
 	}
 
 	result := awaitMutationRetryResult(t, w.scheduleFileMutation("storage-full.go", ChangeModified))
-	var typed *store_sqlite.StorageError
+	var typed *store_turso.StorageError
 	if result.Reindexed || !errors.As(result.Err, &typed) || typed != storageErr {
 		t.Fatalf("storage panic result = %+v, want original StorageError %p", result, storageErr)
 	}
@@ -407,7 +407,7 @@ func TestStormStoragePanicCompletesDetachedWaitersWithTypedError(t *testing.T) {
 	w.drainStorm()
 	select {
 	case result := <-done:
-		var typed *store_sqlite.StorageError
+		var typed *store_turso.StorageError
 		if result.Reindexed || !errors.As(result.Err, &typed) || typed != storageErr {
 			t.Fatalf("storage panic result = %+v, want original StorageError %p", result, storageErr)
 		}

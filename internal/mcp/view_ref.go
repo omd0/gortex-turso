@@ -7,7 +7,7 @@ import (
 	"sort"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/reconcile"
@@ -75,7 +75,7 @@ func (s *Server) viewForRefSelector(ctx context.Context, selector graphview.Sele
 	rider.ResolvedCommit = result.Resolved.CommitOID
 	rider.ResolvedTree = result.Resolved.TreeOID
 
-	if result.State == store_sqlite.RefViewReady && result.GenerationID > 0 {
+	if result.State == store_turso.RefViewReady && result.GenerationID > 0 {
 		return s.materializeRefView(ctx, dedicated, result.GenerationID, result.Resolved.TreeOID, rider)
 	}
 	return s.refViewBuilding(ctx, dedicated, result, rider)
@@ -90,7 +90,7 @@ func (s *Server) viewForRefSelector(ctx context.Context, selector graphview.Sele
 // looks like a right one.
 func (s *Server) refViewBuilding(
 	ctx context.Context,
-	dedicated store_sqlite.DedicatedGraph,
+	dedicated store_turso.DedicatedGraph,
 	result indexer.RefViewResult,
 	rider *graphview.ViewRider,
 ) (*requestView, error) {
@@ -134,7 +134,7 @@ func buildTokenOrUnknown(token string) string {
 // and binds the request's file surface to the tree it describes.
 func (s *Server) materializeRefView(
 	ctx context.Context,
-	dedicated store_sqlite.DedicatedGraph,
+	dedicated store_turso.DedicatedGraph,
 	generationID int64,
 	treeOID string,
 	rider *graphview.ViewRider,
@@ -199,7 +199,7 @@ func (s *Server) refViewGraphID(ctx context.Context, selector graphview.Selector
 // repoDirForPrefix resolves the repository a ref view's trees are read from:
 // the working copy the graph's owning checkout was indexed from, and otherwise
 // whatever root the corpus records for its prefix.
-func (s *Server) repoDirForPrefix(ctx context.Context, dedicated store_sqlite.DedicatedGraph) string {
+func (s *Server) repoDirForPrefix(ctx context.Context, dedicated store_turso.DedicatedGraph) string {
 	if dedicated.OwnerCheckoutID != "" {
 		checkout, found, err := s.materializer.Catalog.GetCheckout(ctx, dedicated.OwnerCheckoutID)
 		if err == nil && found && checkout.RootPath != "" {
@@ -219,7 +219,7 @@ func (s *Server) repoDirForPrefix(ctx context.Context, dedicated store_sqlite.De
 
 // viewStore is the SQLite handle a withdrawal is recorded through, nil when
 // the backend is not one.
-func (s *Server) viewStore() *store_sqlite.Store {
+func (s *Server) viewStore() *store_turso.Store {
 	if s == nil || s.materializer == nil {
 		return nil
 	}

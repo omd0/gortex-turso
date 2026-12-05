@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // seedForgettableCheckout builds the widest checkout a forget saga has to take
@@ -15,7 +15,7 @@ import (
 // tracking intent, and stored path evidence.
 func seedForgettableCheckout(f *fixture, checkoutID, incarnation, adminName, graphID string) {
 	f.t.Helper()
-	f.seedCheckout(checkoutID, incarnation, adminName, store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout(checkoutID, incarnation, adminName, store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph(graphID, checkoutID)
 	f.seedRoute(checkoutID, graphID)
 	f.seedRefView(graphID+"-main", graphID)
@@ -69,7 +69,7 @@ func TestForgetCheckoutOutlivesARouteWrittenByTheStoppingBuilder(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("co-1", "inc-1", "wt", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-1", "inc-1", "wt", store_turso.CheckoutModeAutomatic)
 	f.seedRoute("co-1", "graph-primary")
 	f.seedIntent("co-1")
 	f.hooks.onPurge = func(checkoutID string) { f.seedRoute(checkoutID, "graph-primary") }
@@ -148,7 +148,7 @@ func TestForgetCheckoutResumesFromEveryPhase(t *testing.T) {
 			}
 			// The journal says this phase was in flight when the process died.
 			target.Phase = phase
-			err := f.rec.persistPhase(ctx, target.cleanupID(), target, store_sqlite.CleanupPhaseDeleting)
+			err := f.rec.persistPhase(ctx, target.cleanupID(), target, store_turso.CleanupPhaseDeleting)
 			if err != nil {
 				t.Fatalf("persist crash phase: %v", err)
 			}
@@ -208,7 +208,7 @@ func TestSagaResumesAfterEachHookFailure(t *testing.T) {
 				t.Fatalf("interrupted saga = %v, want the hook failure", err)
 			}
 			entries := f.journal()
-			if len(entries) != 1 || entries[0].Phase != store_sqlite.CleanupPhaseFailed {
+			if len(entries) != 1 || entries[0].Phase != store_turso.CleanupPhaseFailed {
 				t.Fatalf("journal after the interruption = %+v", entries)
 			}
 			target, err := decodeSagaTarget(entries[0])
@@ -247,7 +247,7 @@ func TestRetirePrimaryClosureSparesIndependentGraphs(t *testing.T) {
 	epoch := f.promoteToPrimary("graph-primary")
 
 	// A dependent automatic checkout: it can only be served off the primary.
-	f.seedCheckout("co-auto", "inc-a", "auto", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-auto", "inc-a", "auto", store_turso.CheckoutModeAutomatic)
 	f.seedRoute("co-auto", "graph-primary")
 	f.seedIntent("co-auto")
 
@@ -293,7 +293,7 @@ func TestRetirePrimaryClosureRefusesAStaleEpoch(t *testing.T) {
 	epoch := f.promoteToPrimary("graph-primary")
 
 	err := f.rec.RetirePrimaryClosure(ctx, "graph-primary", epoch-1)
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale epoch = %v, want a stale guard", err)
 	}
 	f.checkout("co-primary")
@@ -315,7 +315,7 @@ func TestRetirePrimaryClosureCascadesIntoFamilyForget(t *testing.T) {
 	f := newFixture(t, Default())
 	seedForgettableCheckout(f, "co-primary", "inc-p", "primary", "graph-primary")
 	epoch := f.promoteToPrimary("graph-primary")
-	f.seedCheckout("co-main", "inc-m", gitstate.MainAdminName, store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-main", "inc-m", gitstate.MainAdminName, store_turso.CheckoutModeAutomatic)
 	f.seedIntent("co-main")
 
 	if err := f.rec.RetirePrimaryClosure(ctx, "graph-primary", epoch); err != nil {
@@ -334,7 +334,7 @@ func TestRetirePrimaryClosureCascadesIntoFamilyForget(t *testing.T) {
 func TestForgetFamilyRemovesEverythingItHolds(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t, Default())
-	f.seedCheckout("co-main", "inc-m", gitstate.MainAdminName, store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-main", "inc-m", gitstate.MainAdminName, store_turso.CheckoutModeAutomatic)
 	f.seedIntent("co-main")
 	seedForgettableCheckout(f, "co-wt", "inc-w", "wt", "graph-wt")
 
@@ -365,19 +365,19 @@ func TestResumeSkipsFinishedAndRejectsUnusableEntries(t *testing.T) {
 	// A finished layer purge is evidence, not work: it must stay put and must
 	// not call the hook again.
 	done := sagaTarget{Kind: sagaPurgeLayers, CheckoutID: "co-9", Incarnation: "inc-9"}
-	if err := f.rec.persistPhase(ctx, done.cleanupID(), done, store_sqlite.CleanupPhaseDone); err != nil {
+	if err := f.rec.persistPhase(ctx, done.cleanupID(), done, store_turso.CleanupPhaseDone); err != nil {
 		t.Fatalf("persist a finished purge: %v", err)
 	}
 
-	for _, entry := range []store_sqlite.CleanupEntry{
-		{CleanupID: "broken-json", OpaqueTargetIDs: "{not json", Reason: "x", Phase: store_sqlite.CleanupPhasePending},
-		{CleanupID: "no-kind", OpaqueTargetIDs: `{"phase":"withdraw_route"}`, Reason: "x", Phase: store_sqlite.CleanupPhasePending},
-		{CleanupID: "unknown-kind", OpaqueTargetIDs: `{"kind":"invented"}`, Reason: "x", Phase: store_sqlite.CleanupPhasePending},
+	for _, entry := range []store_turso.CleanupEntry{
+		{CleanupID: "broken-json", OpaqueTargetIDs: "{not json", Reason: "x", Phase: store_turso.CleanupPhasePending},
+		{CleanupID: "no-kind", OpaqueTargetIDs: `{"phase":"withdraw_route"}`, Reason: "x", Phase: store_turso.CleanupPhasePending},
+		{CleanupID: "unknown-kind", OpaqueTargetIDs: `{"kind":"invented"}`, Reason: "x", Phase: store_turso.CleanupPhasePending},
 		{
 			CleanupID:       "foreign-phase",
 			OpaqueTargetIDs: `{"kind":"forget_family","phase":"withdraw_route","family_id":"fam-1"}`,
 			Reason:          "x",
-			Phase:           store_sqlite.CleanupPhasePending,
+			Phase:           store_turso.CleanupPhasePending,
 		},
 	} {
 		if err := f.catalog.UpsertCleanupEntry(ctx, entry); err != nil {
@@ -405,14 +405,14 @@ func TestResumeSkipsFinishedAndRejectsUnusableEntries(t *testing.T) {
 func TestPurgeLayersJournalStopsASecondPurge(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t, Default())
-	f.seedCheckout("co-1", "inc-1", "wt", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-1", "inc-1", "wt", store_turso.CheckoutModeAutomatic)
 	checkout := f.checkout("co-1")
 
 	if err := f.rec.purgeLayersOnce(ctx, checkout); err != nil {
 		t.Fatalf("first purge: %v", err)
 	}
 	entries := f.journal()
-	if len(entries) != 1 || entries[0].Phase != store_sqlite.CleanupPhaseDone {
+	if len(entries) != 1 || entries[0].Phase != store_turso.CleanupPhaseDone {
 		t.Fatalf("journal after the purge = %+v", entries)
 	}
 

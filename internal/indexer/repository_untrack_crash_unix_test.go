@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // These tests cover the one boundary the unit and returned-error tests around
@@ -138,7 +138,7 @@ func TestExplicitUntrackCrashAtConfigurationBoundary(t *testing.T) {
 }
 
 // cleanupEntries reads the cleanup journal through the fixture's live store.
-func cleanupEntries(t *testing.T, f *lifecycleFixture) []store_sqlite.CleanupEntry {
+func cleanupEntries(t *testing.T, f *lifecycleFixture) []store_turso.CleanupEntry {
 	t.Helper()
 	entries, err := f.catalog.ListCleanupEntries(context.Background())
 	require.NoError(t, err)

@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 )
 
@@ -134,7 +134,7 @@ func resolverScopeArm(t *testing.T, edit string, scoped bool) (map[string]string
 	return resolverScopeDigest(t, store), logs
 }
 
-func resolverScopeDigest(t *testing.T, store *store_sqlite.Store) map[string]string {
+func resolverScopeDigest(t *testing.T, store *store_turso.Store) map[string]string {
 	t.Helper()
 	return realRepoDurableDigest(t, store)
 }
@@ -241,7 +241,7 @@ func TestResolverEvidenceScopeSwitchIsHashExempt(t *testing.T) {
 	}
 }
 
-func realRepoDurableDigest(t *testing.T, store *store_sqlite.Store) map[string]string {
+func realRepoDurableDigest(t *testing.T, store *store_turso.Store) map[string]string {
 	t.Helper()
 	db := parityOpenRaw(t, store)
 	queries := map[string]string{

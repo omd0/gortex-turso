@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func TestIdleCheckoutDecision(t *testing.T) {
 	now := time.Now()
 	week := 7 * 24 * time.Hour
-	automatic := store_sqlite.Checkout{CheckoutID: "c", EffectiveMode: store_sqlite.CheckoutModeAutomatic}
+	automatic := store_turso.Checkout{CheckoutID: "c", EffectiveMode: store_turso.CheckoutModeAutomatic}
 	idle := idleCheckoutInput{Checkout: automatic, LastUse: now.Add(-8 * 24 * time.Hour)}
 	cases := []struct {
 		name    string
@@ -27,7 +27,7 @@ func TestIdleCheckoutDecision(t *testing.T) {
 		{"idle past the limit", nil, week, true, idleReleaseIdle},
 		{"disabled", nil, 0, false, idleKeepDisabled},
 		{"primary", func(in *idleCheckoutInput) { in.Primary = true }, week, false, idleKeepPrimary},
-		{"dedicated", func(in *idleCheckoutInput) { in.Checkout.EffectiveMode = store_sqlite.CheckoutModeDedicated }, week, false, idleKeepNotAutomatic},
+		{"dedicated", func(in *idleCheckoutInput) { in.Checkout.EffectiveMode = store_turso.CheckoutModeDedicated }, week, false, idleKeepNotAutomatic},
 		{"activating", func(in *idleCheckoutInput) { in.Busy = true }, week, false, idleKeepBusy},
 		{"uncommitted edit within the limit", func(in *idleCheckoutInput) { in.NewestUncommitted = now.Add(-6 * 24 * time.Hour) }, week, false, idleKeepRecentEdits},
 		{"uncommitted edit older than the limit", func(in *idleCheckoutInput) { in.NewestUncommitted = now.Add(-9 * 24 * time.Hour) }, week, true, idleReleaseIdle},
@@ -80,7 +80,7 @@ func TestIdleCheckoutReleaseKeepsTheRouteAndRebuildsOnOpen(t *testing.T) {
 		t.Fatalf("released %v (%v), want the idle automatic checkout only", released, err)
 	}
 	route := f.route()
-	if route.State != store_sqlite.RoutePending || route.CommitGenerationID != 0 || route.DirtyGenerationID != 0 {
+	if route.State != store_turso.RoutePending || route.CommitGenerationID != 0 || route.DirtyGenerationID != 0 {
 		t.Fatalf("the released route is %+v, want pending with both slots cleared", route)
 	}
 	if _, found, _ := f.catalog.GetCheckout(context.Background(), f.checkoutID); !found {
@@ -96,7 +96,7 @@ func TestIdleCheckoutReleaseKeepsTheRouteAndRebuildsOnOpen(t *testing.T) {
 	// Opening it: a new coordinator over the same registration rebuilds.
 	reopened := chainCoordinatorOn(t, f, CheckoutCoordinatorConfig{})
 	after := coordinatorReconcile(t, reopened)
-	if after.CommitGenerationID <= 0 || f.route().State != store_sqlite.RouteActive {
+	if after.CommitGenerationID <= 0 || f.route().State != store_turso.RouteActive {
 		t.Fatalf("the reopened checkout did not rebuild its layers: %+v route %+v", after, f.route())
 	}
 	chainAssertFlat(t, f, "idle-reopened")
@@ -119,7 +119,7 @@ func TestIdleCheckoutReleaseKeepsRecentEditsAndThePrimary(t *testing.T) {
 	if err != nil || len(released) != 0 {
 		t.Fatalf("released %v (%v), want nothing", released, err)
 	}
-	if route := f.route(); route.State != store_sqlite.RouteActive || route.CommitGenerationID <= 0 {
+	if route := f.route(); route.State != store_turso.RouteActive || route.CommitGenerationID <= 0 {
 		t.Fatalf("the route was touched: %+v", route)
 	}
 }

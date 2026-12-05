@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // retireDeadPendingSourceIncarnations consumes authoritative catalog evidence,
@@ -26,12 +26,12 @@ func (s *Server) retireDeadPendingSourceIncarnations() {
 	if len(identities) == 0 {
 		return
 	}
-	var catalog *store_sqlite.Catalog
+	var catalog *store_turso.Catalog
 	if s.materializer != nil {
 		catalog = s.materializer.Catalog
 	}
 	if catalog == nil {
-		if store, ok := s.graph.(*store_sqlite.Store); ok {
+		if store, ok := s.graph.(*store_turso.Store); ok {
 			catalog = store.Catalog()
 		}
 	}

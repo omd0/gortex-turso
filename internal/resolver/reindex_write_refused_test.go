@@ -19,11 +19,11 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type refusingReindexStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	mu               sync.Mutex
 	refuseFunc       func(call int, batch []graph.EdgeReindex) bool
 	refuseTargetFunc func(call int, batch []graph.UnresolvedEdgeTargetReindex) bool
@@ -145,7 +145,7 @@ func (s *refusingReindexStore) ReindexUnresolvedEdgeTargetsApplied(batch []graph
 
 func openRefusingReindexStore(t *testing.T) *refusingReindexStore {
 	t.Helper()
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	return &refusingReindexStore{Store: s}
@@ -2107,7 +2107,7 @@ func TestRefusedInheritedBacklogDoesNotSkipSaveResolution(t *testing.T) {
 }
 
 type scanCountingSQLiteStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	dataflowScans atomic.Int64
 }
 
@@ -2135,7 +2135,7 @@ func (s *scanCountingSQLiteStore) EdgesLightSeq(kinds ...graph.EdgeKind) iter.Se
 }
 
 func TestIncrementalRepointFlushUsesDirectProbesWithoutWholeGraphScan(t *testing.T) {
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "scan-count.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "scan-count.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, base.Close()) })
 	store := &scanCountingSQLiteStore{Store: base}
@@ -2400,7 +2400,7 @@ func TestBoundedIncrementalSaveLeavesLargeFullPassBacklogForResolveAll(t *testin
 }
 
 func TestStep3OpportunisticDrainFastFailsUnderSQLiteWriterContention(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "step3-fastfail.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "step3-fastfail.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -2510,7 +2510,7 @@ func TestStep3OpportunisticDrainFastFailsUnderSQLiteWriterContention(t *testing.
 	assert.Len(t, store.GetOutEdges("target.go::Target"), 1)
 
 	t.Run("cross_repo_resolver_logging", func(t *testing.T) {
-		crStore, crErr := store_sqlite.Open(filepath.Join(t.TempDir(), "step3-cross-repo.sqlite"))
+		crStore, crErr := store_turso.Open(filepath.Join(t.TempDir(), "step3-cross-repo.sqlite"))
 		require.NoError(t, crErr)
 		t.Cleanup(func() { require.NoError(t, crStore.Close()) })
 
@@ -2700,7 +2700,7 @@ func TestClearedGuardRevertedEdgeStillProtectedAfterLaterRestub(t *testing.T) {
 			if backend == "memory" {
 				store = graph.New()
 			} else {
-				s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "restub.sqlite"))
+				s, err := store_turso.Open(filepath.Join(t.TempDir(), "restub.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, s.Close()) })
 				store = s
@@ -2810,7 +2810,7 @@ func BenchmarkFirstSaveAfterRefusedFullPass(b *testing.B) {
 
 	tmplDir := b.TempDir()
 	tmplDB := filepath.Join(tmplDir, "template.sqlite")
-	store, err := store_sqlite.Open(tmplDB)
+	store, err := store_turso.Open(tmplDB)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -2940,7 +2940,7 @@ func BenchmarkFirstSaveAfterRefusedFullPass(b *testing.B) {
 				b.StopTimer()
 				removeBenchmarkDBFiles(iterDB)
 				copyBenchmarkDBFile(b, tmplDB, iterDB)
-				s, openErr := store_sqlite.Open(iterDB)
+				s, openErr := store_turso.Open(iterDB)
 				if openErr != nil {
 					b.Fatal(openErr)
 				}

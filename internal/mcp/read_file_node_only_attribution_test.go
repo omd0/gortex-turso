@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -20,7 +20,7 @@ import (
 // checked-reader capabilities. These counters distinguish the discarded
 // symbol-adjacency walk from the file-level importers that read.file returns.
 type readFileAttributionStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	target        string
 	subgraphs     atomic.Int64
 	bulkOut       atomic.Int64
@@ -87,7 +87,7 @@ func TestRegisteredReadFileDoesNotLoadUnusedSymbolAdjacency(t *testing.T) {
 			require.Less(t, len(content), 2048)
 			require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte(content), 0600))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "caller.go"), []byte("package probe\n\nfunc Consumer() int { return Target00() }\n"), 0600))
-			sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "read-file.sqlite"))
+			sql, err := store_turso.Open(filepath.Join(t.TempDir(), "read-file.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sql.Close()) })
 			idx := newProjectionTestIndexer(t, sql)

@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // endpointReadCounter is the store with its edge-endpoint reads counted.
 type endpointReadCounter struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	reads int
 }
 

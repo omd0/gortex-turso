@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/platform"
@@ -46,7 +46,7 @@ func installDaemonContractAnalysisWith(state *daemonState, logger *zap.Logger, a
 	if state == nil || state.mcpServer == nil || state.indexer == nil || state.multiIndexer == nil || state.lifecycle == nil {
 		return nil, fmt.Errorf("contract analysis: complete daemon runtime required")
 	}
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	if !ok {
 		return nil, fmt.Errorf("contract analysis: SQLite store required")
 	}

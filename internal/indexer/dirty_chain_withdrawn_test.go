@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A mutation can withdraw a capped chain while its scheduled fold queues.
@@ -89,7 +89,7 @@ func TestWithdrawnDirtyChainCompactsBeforeMutationRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	withdrawn := f.route()
-	if withdrawn.State != store_sqlite.RoutePending || withdrawn.DirtyGenerationID != 0 {
+	if withdrawn.State != store_turso.RoutePending || withdrawn.DirtyGenerationID != 0 {
 		t.Fatalf("mutation did not withdraw route: %+v", withdrawn)
 	}
 	unpark()
@@ -105,7 +105,7 @@ func TestWithdrawnDirtyChainCompactsBeforeMutationRefresh(t *testing.T) {
 		t.Fatalf("background copy changed pending route: before %+v after %+v", withdrawn, got)
 	}
 	fold, found := f.generation(report.GenerationID)
-	if !found || fold.State != store_sqlite.ViewGenerationReady || fold.BaseGenerationID != withdrawn.CommitGenerationID ||
+	if !found || fold.State != store_turso.ViewGenerationReady || fold.BaseGenerationID != withdrawn.CommitGenerationID ||
 		fold.LowerViewFingerprint != accepted.LowerViewFingerprint {
 		t.Fatalf("fold lost accepted predecessor identity: %+v", fold)
 	}
@@ -182,12 +182,12 @@ func TestWithdrawnCompactionParentRejectsChangedAuthority(t *testing.T) {
 	}
 	cases := []struct {
 		name   string
-		change func(*store_sqlite.CheckoutRoute)
+		change func(*store_turso.CheckoutRoute)
 	}{
-		{"graph", func(r *store_sqlite.CheckoutRoute) { r.GraphID = "another-graph" }},
-		{"commit", func(r *store_sqlite.CheckoutRoute) { r.CommitGenerationID++ }},
-		{"active", func(r *store_sqlite.CheckoutRoute) { r.State = store_sqlite.RouteActive }},
-		{"nonempty", func(r *store_sqlite.CheckoutRoute) { r.DirtyGenerationID = trigger.DirtyGenerationID }},
+		{"graph", func(r *store_turso.CheckoutRoute) { r.GraphID = "another-graph" }},
+		{"commit", func(r *store_turso.CheckoutRoute) { r.CommitGenerationID++ }},
+		{"active", func(r *store_turso.CheckoutRoute) { r.State = store_turso.RouteActive }},
+		{"nonempty", func(r *store_turso.CheckoutRoute) { r.DirtyGenerationID = trigger.DirtyGenerationID }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

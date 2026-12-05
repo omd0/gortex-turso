@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A daemon stopped after the claimed base's payload landed and before it was
@@ -37,7 +37,7 @@ func TestClaimedDedicatedBaseResumesAfterAStopBeforePublication(t *testing.T) {
 	}
 	catalog := builder.Store.Catalog()
 	row, found, err := catalog.GetViewGeneration(context.Background(), claim.GenerationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationBuilding {
+	if err != nil || !found || row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("after the stop the reservation is %+v (found=%v err=%v); want it still building", row.State, found, err)
 	}
 	publication, _, err := catalog.DedicatedBasePublication(context.Background(), claim.Desire.Authority.GraphID)
@@ -47,7 +47,7 @@ func TestClaimedDedicatedBaseResumesAfterAStopBeforePublication(t *testing.T) {
 	}
 
 	// Next start: the claim coalesces onto the live reservation.
-	again, err := catalog.ClaimDedicatedBaseBuild(context.Background(), store_sqlite.ClaimDedicatedBaseBuildRequest{
+	again, err := catalog.ClaimDedicatedBaseBuild(context.Background(), store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: claim.Desire, AttemptToken: "private-attempt-two", ExpectedActiveGenerationID: claim.ExpectedActiveGenerationID,
 		ProvenanceCommitOID: request.Identity.ProvenanceCommitOID, CreatedAt: 2,
 	})
@@ -125,11 +125,11 @@ func TestReplacedFailedDedicatedClaimIsRetiredPromptly(t *testing.T) {
 
 	// A live claim is never retired, whatever the new claim names.
 	if retired, err := retireReplacedDedicatedClaim(ctx, builder.Store, failed.Claim, "building",
-		store_sqlite.DedicatedBaseBuildClaim{GenerationID: claim.GenerationID + 100}, nil); retired || err != nil {
+		store_turso.DedicatedBaseBuildClaim{GenerationID: claim.GenerationID + 100}, nil); retired || err != nil {
 		t.Fatalf("a live claim was retired (retired=%v err=%v)", retired, err)
 	}
 
-	next, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	next, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: claim.Desire, AttemptToken: "private-attempt-two", ExpectedActiveGenerationID: claim.ExpectedActiveGenerationID,
 		ProvenanceCommitOID: request.Identity.ProvenanceCommitOID, CreatedAt: 2,
 	})

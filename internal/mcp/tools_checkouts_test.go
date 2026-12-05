@@ -16,7 +16,7 @@ import (
 	toon "github.com/toon-format/toon-go"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -45,7 +45,7 @@ func callAdminTool(t *testing.T, handler adminToolHandler, args map[string]any) 
 type checkoutAdminFixture struct {
 	srv      *Server
 	mi       *indexer.MultiIndexer
-	catalog  *store_sqlite.Catalog
+	catalog  *store_turso.Catalog
 	dir      string
 	main     string
 	worktree string
@@ -88,7 +88,7 @@ func (f *checkoutAdminFixture) activateWorktree(t *testing.T, familyID string) {
 	require.NoError(t, err)
 	var automatic string
 	for i := range checkouts {
-		if checkouts[i].EffectiveMode == store_sqlite.CheckoutModeAutomatic {
+		if checkouts[i].EffectiveMode == store_turso.CheckoutModeAutomatic {
 			automatic = checkouts[i].CheckoutID
 		}
 	}
@@ -142,11 +142,11 @@ func checkoutBudgetOverview(checkoutCount int) indexer.FamiliesOverview {
 	checkouts := make([]indexer.CheckoutOverview, 0, checkoutCount)
 	for i := 0; i < checkoutCount; i++ {
 		adminName := fmt.Sprintf("wt-%03d", i)
-		effectiveMode := string(store_sqlite.CheckoutModeAutomatic)
+		effectiveMode := string(store_turso.CheckoutModeAutomatic)
 		graphID := ""
 		if i == 0 {
 			adminName = gitstate.MainAdminName
-			effectiveMode = string(store_sqlite.CheckoutModeDedicated)
+			effectiveMode = string(store_turso.CheckoutModeDedicated)
 			graphID = "graph-primary"
 		}
 		root := fmt.Sprintf("/tmp/high-cardinality-checkout-family/worktrees/%s/%s",
@@ -157,7 +157,7 @@ func checkoutBudgetOverview(checkoutCount int) indexer.FamiliesOverview {
 			AdminName:       adminName,
 			RootPath:        root,
 			GitDir:          root + "/.git",
-			State:           string(store_sqlite.CheckoutStateReady),
+			State:           string(store_turso.CheckoutStateReady),
 			DesiredMode:     effectiveMode,
 			EffectiveMode:   effectiveMode,
 			HeadRef:         fmt.Sprintf("refs/heads/feature-%03d", i),
@@ -615,13 +615,13 @@ func TestListCheckoutsReportsTheFamilyItsGraphsAndItsCheckouts(t *testing.T) {
 
 	require.Len(t, family.Checkouts, 2, "the family holds the main worktree and the linked one")
 	primary := checkoutNamed(t, family, gitstate.MainAdminName)
-	assert.Equal(t, string(store_sqlite.CheckoutModeDedicated), primary.EffectiveMode)
+	assert.Equal(t, string(store_turso.CheckoutModeDedicated), primary.EffectiveMode)
 	assert.Equal(t, family.PrimaryGraphID, primary.GraphID)
 	assert.True(t, primary.Evidence.Present, "the track sampled the root")
-	assert.Contains(t, primary.Intents, string(store_sqlite.IntentSourceMCPTrack))
+	assert.Contains(t, primary.Intents, string(store_turso.IntentSourceMCPTrack))
 
 	linked := checkoutNamed(t, family, "wt")
-	assert.Equal(t, string(store_sqlite.CheckoutModeAutomatic), linked.EffectiveMode)
+	assert.Equal(t, string(store_turso.CheckoutModeAutomatic), linked.EffectiveMode)
 	assert.Empty(t, linked.GraphID, "an automatic checkout owns no corpus")
 	assert.False(t, linked.Availability.Running, "a reachable root starts no clock")
 	assert.False(t, linked.Removal.Running)
@@ -648,19 +648,19 @@ func TestExplainViewWalksTheBindingChain(t *testing.T) {
 	// The generations are seeded rather than built.
 	commitGen := seedGeneration(t, f.catalog, family.PrimaryGraphID, linked.CheckoutID, "commit")
 	dirtyGen := seedGeneration(t, f.catalog, family.PrimaryGraphID, linked.CheckoutID, "dirty")
-	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         linked.CheckoutID,
 		GraphID:            family.PrimaryGraphID,
 		CommitGenerationID: commitGen,
 		DirtyGenerationID:  dirtyGen,
 		RouteEpoch:         1,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}))
 
 	routed := explainView(t, f.srv, f.worktree)
 	assert.True(t, routed.Matched)
 	assert.Equal(t, "wt", routed.AdminName)
-	assert.Equal(t, string(store_sqlite.CheckoutModeAutomatic), routed.EffectiveMode)
+	assert.Equal(t, string(store_turso.CheckoutModeAutomatic), routed.EffectiveMode)
 	assert.True(t, routed.Composed, "both layers are published, so the composed view answers")
 	assert.Empty(t, routed.Reason)
 	require.NotNil(t, routed.Route)
@@ -671,7 +671,7 @@ func TestExplainViewWalksTheBindingChain(t *testing.T) {
 
 	dedicated := explainView(t, f.srv, f.main)
 	assert.True(t, dedicated.Matched)
-	assert.Equal(t, string(store_sqlite.CheckoutModeDedicated), dedicated.EffectiveMode)
+	assert.Equal(t, string(store_turso.CheckoutModeDedicated), dedicated.EffectiveMode)
 	assert.False(t, dedicated.Composed)
 	assert.Contains(t, dedicated.Reason, "dedicated")
 	assert.Equal(t, family.PrimaryGraphID, dedicated.GraphID)
@@ -807,7 +807,7 @@ func TestUntrackDemotesAWorktreeWithoutAConfirm(t *testing.T) {
 			continue
 		}
 		found = true
-		assert.Equal(t, store_sqlite.CheckoutModeAutomatic, checkout.EffectiveMode)
+		assert.Equal(t, store_turso.CheckoutModeAutomatic, checkout.EffectiveMode)
 	}
 	assert.True(t, found, "the demoted checkout keeps its identity")
 
@@ -895,21 +895,21 @@ func explainView(t *testing.T, srv *Server, path string) indexer.ViewBinding {
 }
 
 // seedGeneration writes one published generation so a route may name it.
-func seedGeneration(t *testing.T, catalog *store_sqlite.Catalog, graphID, checkoutID, kind string) int64 {
+func seedGeneration(t *testing.T, catalog *store_turso.Catalog, graphID, checkoutID, kind string) int64 {
 	t.Helper()
-	id, err := catalog.CreateViewGeneration(context.Background(), store_sqlite.ViewGeneration{
+	id, err := catalog.CreateViewGeneration(context.Background(), store_turso.ViewGeneration{
 		OwnerKind:      "checkout",
 		GraphID:        graphID,
 		CheckoutID:     checkoutID,
 		GenerationKind: kind,
-		State:          store_sqlite.ViewGenerationReady,
+		State:          store_turso.ViewGenerationReady,
 	})
 	require.NoError(t, err)
 	return id
 }
 
 // primaryGraphOf reports which of a family's graphs is the base.
-func primaryGraphOf(graphs []store_sqlite.DedicatedGraph) string {
+func primaryGraphOf(graphs []store_turso.DedicatedGraph) string {
 	for _, dedicated := range graphs {
 		if dedicated.IsPrimaryBase {
 			return dedicated.GraphID

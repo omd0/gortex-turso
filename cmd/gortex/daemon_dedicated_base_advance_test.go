@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -123,7 +123,7 @@ func TestDaemonLiveHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 		t.Fatalf("wait for the initial publication: %v", err)
 	}
 
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	if !ok {
 		t.Fatal("the daemon's backend is not the sqlite store")
 	}
@@ -153,7 +153,7 @@ func TestDaemonLiveHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 	newTree := advanceGit(t, root, "rev-parse", "HEAD^{tree}")
 
 	deadline := time.Now().Add(3 * time.Minute)
-	var advanced store_sqlite.DedicatedGraph
+	var advanced store_turso.DedicatedGraph
 	for {
 		advanced, found, err = catalog.GetDedicatedGraph(ctx, graphID)
 		if err != nil || !found {
@@ -174,7 +174,7 @@ func TestDaemonLiveHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read the advanced generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationReady || row.GenerationKind != "dedicated" {
+	if row.State != store_turso.ViewGenerationReady || row.GenerationKind != "dedicated" {
 		t.Fatalf("the advanced generation is not a ready committed one: %+v", row)
 	}
 	if row.TreeOID != newTree {
@@ -205,7 +205,7 @@ func TestDaemonLiveHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("the replaced base is gone: found=%v err=%v", found, err)
 	}
-	if previous.State != store_sqlite.ViewGenerationReady && previous.State != store_sqlite.ViewGenerationSuperseded {
+	if previous.State != store_turso.ViewGenerationReady && previous.State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("the replaced base was retired by an advance: %s", previous.State)
 	}
 

@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
@@ -33,7 +33,7 @@ func TestContractCoreInstalledColdManifestReceiptsSurviveRestart(t *testing.T) {
 				_, expected[name] = writeColdReceiptFile(t, root, name, body)
 			}
 			dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
-			store, err := store_sqlite.Open(dbPath)
+			store, err := store_turso.Open(dbPath)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			cold := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -81,7 +81,7 @@ func TestContractCoreInstalledColdManifestReceiptsSurviveRestart(t *testing.T) {
 			cold.Close()
 			coldClosed = true
 			require.NoError(t, store.Close())
-			store, err = store_sqlite.Open(dbPath)
+			store, err = store_turso.Open(dbPath)
 			require.NoError(t, err)
 			warm := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
 			t.Cleanup(warm.Close)

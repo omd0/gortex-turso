@@ -21,7 +21,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/excludes"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathguard"
 	"github.com/zzet/gortex/internal/pathkey"
 	"github.com/zzet/gortex/internal/resolver"
@@ -1496,7 +1496,7 @@ func (w *Watcher) guardWatcherPanic(op string) {
 }
 
 func watcherStoragePanicError(op string, recovered any) (error, bool) {
-	storageErr, ok := store_sqlite.StorageErrorFromPanic(recovered)
+	storageErr, ok := store_turso.StorageErrorFromPanic(recovered)
 	if !ok {
 		return nil, false
 	}
@@ -2252,7 +2252,7 @@ func (w *Watcher) runPointMutation(path string, kind ChangeKind, generation uint
 
 func (w *Watcher) runPointMutationObserved(path string, kind ChangeKind, generation uint64, retryAttempt int, observation *canonicalPointTimer) (publication *pointPublicationAttempt) {
 	publication = w.beginPointPublicationObserved(path, generation, retryAttempt, observation)
-	var writer *store_sqlite.WriterAttribution
+	var writer *store_turso.WriterAttribution
 	if publication != nil && observation != nil {
 		publication.stamps.debounce = observation.debounce // immutable callback-owned pair, exact generation only
 		publication.stamps.startAttemptControl(observation.entered)
@@ -2260,7 +2260,7 @@ func (w *Watcher) runPointMutationObserved(path string, kind ChangeKind, generat
 	}
 	// The observed attempt runs inside its writer attribution: the SQLite
 	// writes its own goroutine makes are this attempt's (writer_write).
-	store_sqlite.AttributeWriterWrites(writer, func() {
+	store_turso.AttributeWriterWrites(writer, func() {
 		w.runPointMutationAttempt(path, kind, generation, retryAttempt, publication)
 	})
 	return publication
@@ -2356,7 +2356,7 @@ func (w *Watcher) runPointMutationAttempt(path string, kind ChangeKind, generati
 		// The receipt itself is unchecked, so point preparation stays available.
 		patchErr = w.patchGraphPointAttempt(path, kind, generation, false, retryAttempt > 0, &fanout, publication)
 	}
-	var storageErr *store_sqlite.StorageError
+	var storageErr *store_turso.StorageError
 	if errors.As(patchErr, &storageErr) {
 		w.logWatcherStorageFailure("patch "+path, patchErr)
 	}

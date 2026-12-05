@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -42,7 +42,7 @@ func TestContractLinkedFillReacquiresMovedAncestryAndResumesPartialCache(t *test
 		require.NoError(t, err)
 		require.Len(t, targets, 1)
 		snapshot.Key, snapshot.Work = targets[0].Key, targets[0].Work
-		_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-fill", LayerID: fmt.Sprintf("segment-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
+		_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-fill", LayerID: fmt.Sprintf("segment-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
 		require.NoError(t, err)
 		session, err := newContractDeltaSession(cache, snapshot, f.options.Config)
 		require.NoError(t, err)

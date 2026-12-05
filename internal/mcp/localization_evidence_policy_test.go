@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -195,7 +195,7 @@ func TestLocalizationEvidencePolicyHoldsWeakOwnerForOneBoundedCallFromSQLiteCSha
 }
 `), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := parser.NewRegistry()

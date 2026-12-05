@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -41,7 +41,7 @@ func BenchmarkContractDeltaJobRouteEdit(b *testing.B) {
 		return "package fixture\nimport \"net/http\"\nfunc register(mux *http.ServeMux) { mux.HandleFunc(\"GET " + route + "\", handle) }\nfunc handle(w http.ResponseWriter, r *http.Request) {}\n"
 	}
 	write("routes.go", routeSource("/warm"))
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "source.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "source.sqlite"))
 	require.NoError(b, err)
 	b.Cleanup(func() { require.NoError(b, store.Close()) })
 	cfg := &config.GlobalConfig{Repos: []config.RepoEntry{{Name: "fixture", Path: root}}}
@@ -84,7 +84,7 @@ func BenchmarkContractDeltaJobRouteEdit(b *testing.B) {
 		require.NotNil(b, inner, "successful capture must provide its owned handoff")
 		require.Len(b, targets, 1)
 		snapshot.Work = targets[0].Work
-		_, payload, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-route-benchmark", LayerID: fmt.Sprint(sequence), GenerationKind: "contract_analysis", CreatedAt: int64(sequence)})
+		_, payload, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-route-benchmark", LayerID: fmt.Sprint(sequence), GenerationKind: "contract_analysis", CreatedAt: int64(sequence)})
 		require.NoError(b, err)
 		session, err := newContractDeltaSession(cache, snapshot, options.Config)
 		require.NoError(b, err)

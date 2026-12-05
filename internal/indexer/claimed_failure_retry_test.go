@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Uses the actual advancement fixture/API already exercised in Mwd4Pq. It is
@@ -126,7 +126,7 @@ func TestClaimedCanceledPhysicalLeaderKeepsItsReservation(t *testing.T) {
 	if err != nil || !found || publication.AttemptState != "building" || publication.Claim.GenerationID != id {
 		t.Fatalf("canceled leader did not keep its reservation: %+v found=%v err=%v", publication, found, err)
 	}
-	if row, found, err := f.builder.Store.Catalog().GetViewGeneration(checkCtx, id); err != nil || !found || row.State != store_sqlite.ViewGenerationBuilding {
+	if row, found, err := f.builder.Store.Catalog().GetViewGeneration(checkCtx, id); err != nil || !found || row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("canceled leader's generation %d is %q (found=%v err=%v), want building", id, row.State, found, err)
 	}
 	if f.builder.Store.PayloadBuildFlightActive(id) {
@@ -232,7 +232,7 @@ func TestClaimedTerminalRowCrashStateReclaimsSameDesire(t *testing.T) {
 	}
 	// A still-BUILDING healthy row is not recovery permission: a fresh caller
 	// must coalesce with this exact current association, not steal its payload.
-	coalesced, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	coalesced, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: old.Desire, ExpectedActiveGenerationID: old.ExpectedActiveGenerationID, AttemptToken: "private-live-claim-control",
 		BaseGenerationID: old.BaseGenerationID, LayerID: old.LayerID, LowerViewFingerprint: old.LowerViewFingerprint, CreatedAt: 1,
 	})
@@ -243,7 +243,7 @@ func TestClaimedTerminalRowCrashStateReclaimsSameDesire(t *testing.T) {
 	// but the matching publication notification was lost before process exit.
 	// No physical worker is active. The public setter shape is verified in the
 	// byte-identical authored/landed parent-terminal test packet (1ed4211f...).
-	if err := catalog.SetViewGenerationState(ctx, old.GenerationID, store_sqlite.ViewGenerationFailed); err != nil {
+	if err := catalog.SetViewGenerationState(ctx, old.GenerationID, store_turso.ViewGenerationFailed); err != nil {
 		t.Fatal(err)
 	}
 	poisoned, found, err := catalog.DedicatedBasePublication(ctx, f.publisher.authority.GraphID)
@@ -258,7 +258,7 @@ func TestClaimedTerminalRowCrashStateReclaimsSameDesire(t *testing.T) {
 		t.Fatalf("recovery did not claim/adopt new payload under same desire: old=%+v retry=%+v", old, retry)
 	}
 	row, found, err := catalog.GetViewGeneration(ctx, old.GenerationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationFailed {
+	if err != nil || !found || row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("recovery resurrected old failed payload: %+v found=%v err=%v", row, found, err)
 	}
 }

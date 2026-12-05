@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -39,7 +39,7 @@ func requirePartialPendingContext(t *testing.T, result *mcplib.CallToolResult) {
 // capability. Release them before decoration; this isolates the30ms contract
 // from a later unavailable-store/tool deadline without inventing busy rows.
 type canonicalContextDeadlineStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed       atomic.Bool
 	hold        func(context.Context) error
 	release     func()

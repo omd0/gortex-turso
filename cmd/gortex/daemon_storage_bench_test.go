@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // BenchmarkStorageStatusBlock measures the actual cheap physical-store block,
 // including its existing filesystem observations and both counter snapshots.
 // Run exclusively for timing evidence; ordinary test runs do not execute it.
 func BenchmarkStorageStatusBlock(b *testing.B) {
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "status.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "status.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}

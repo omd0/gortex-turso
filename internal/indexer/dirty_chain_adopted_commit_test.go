@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A working-tree chain is one checkout's: over a commit layer another
@@ -12,12 +12,12 @@ import (
 // layer is rooted and chains, while another checkout's working-tree layer over
 // the same commit is never taken for this checkout's parent.
 func TestAChainOverAnAdoptedCommitLayerIsTheCheckoutsOwn(t *testing.T) {
-	commit := store_sqlite.ViewGeneration{GenerationID: 1, GraphID: "g", TreeOID: "tree", CheckoutID: "primary",
-		GenerationKind: CommitLayerGenerationKind, State: store_sqlite.ViewGenerationReady}
-	layer := func(checkout string) store_sqlite.ViewGeneration {
-		return store_sqlite.ViewGeneration{GenerationID: 2, GraphID: "g", TreeOID: "tree", CheckoutID: checkout,
+	commit := store_turso.ViewGeneration{GenerationID: 1, GraphID: "g", TreeOID: "tree", CheckoutID: "primary",
+		GenerationKind: CommitLayerGenerationKind, State: store_turso.ViewGenerationReady}
+	layer := func(checkout string) store_turso.ViewGeneration {
+		return store_turso.ViewGeneration{GenerationID: 2, GraphID: "g", TreeOID: "tree", CheckoutID: checkout,
 			LayerID: dirtyLayerID(checkout), GenerationKind: DirtyLayerGenerationKind, BaseGenerationID: 1,
-			State: store_sqlite.ViewGenerationReady}
+			State: store_turso.ViewGenerationReady}
 	}
 	c := &CheckoutCoordinator{checkoutID: "worktree"}
 	if chain, ok, reason, err := c.dirtyChainRootFrom(context.Background(), layer("worktree"), commit, 0); err != nil || !ok || len(chain) != 1 {

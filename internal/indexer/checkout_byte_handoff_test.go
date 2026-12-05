@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 	"go.uber.org/zap"
 )
@@ -165,7 +165,7 @@ func TestByteMutationHandoffDrainsAttemptAndPreservesExactTickets(t *testing.T) 
 	require.Equal(t, old.Ticket.Generation, previous.RequestedGeneration)
 	failed, found := f.generation(failedID)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, failed.State)
+	require.Equal(t, store_turso.ViewGenerationFailed, failed.State)
 	sample, err := c.sampler.Sample(t.Context())
 	require.NoError(t, err)
 	row, _ := f.generation(f.route().DirtyGenerationID)
@@ -196,7 +196,7 @@ func TestByteMutationAuthorityRefusesMotionAndRouteABA(t *testing.T) {
 				builderWriteFile(t, f.worktree, "external.go", "package fixture\nfunc External(){}\n")
 			case "route":
 				r := f.route()
-				require.NoError(t, f.catalog.FlipCheckoutRouteSlot(t.Context(), store_sqlite.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID, Slot: store_sqlite.RouteSlotDirty, GenerationID: r.DirtyGenerationID, ExpectedRouteEpoch: r.RouteEpoch, State: store_sqlite.RouteActive}))
+				require.NoError(t, f.catalog.FlipCheckoutRouteSlot(t.Context(), store_turso.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID, Slot: store_turso.RouteSlotDirty, GenerationID: r.DirtyGenerationID, ExpectedRouteEpoch: r.RouteEpoch, State: store_turso.RouteActive}))
 			case "head":
 				builderGit(t, f.worktree, "checkout", "-b", "moved-byte-head")
 			case "incarnation":

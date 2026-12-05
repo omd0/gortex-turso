@@ -3,7 +3,7 @@ package mcp
 import (
 	"context"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -40,7 +40,7 @@ type worktreeAnswerIdentity struct {
 // layer may sit on a chain of this checkout's earlier working-tree
 // generations, so its immediate base is not necessarily the commit layer. A
 // catalog read that fails leaves the affected fields out rather than guessing.
-func (s *Server) worktreeAnswerIdentity(ctx context.Context, checkout store_sqlite.Checkout, view *graphview.RepoView) *worktreeAnswerIdentity {
+func (s *Server) worktreeAnswerIdentity(ctx context.Context, checkout store_turso.Checkout, view *graphview.RepoView) *worktreeAnswerIdentity {
 	if view == nil {
 		return nil
 	}

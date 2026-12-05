@@ -3,7 +3,7 @@ package indexer
 import (
 	"context"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -25,7 +25,7 @@ const maxCommittedParentDiffs = 8
 // reconsider borrowed parents when this checkout's own committed tree moves;
 // the existing dedicated-base pins keep their retention policy unchanged.
 func (c *CheckoutCoordinator) preferPrimaryAfterCommitMove(
-	ctx context.Context, primary, parent primaryBase, route store_sqlite.CheckoutRoute, targetTree string,
+	ctx context.Context, primary, parent primaryBase, route store_turso.CheckoutRoute, targetTree string,
 ) bool {
 	if parent.pinAnchor <= 0 {
 		return false
@@ -67,15 +67,15 @@ func (c *CheckoutCoordinator) chooseCommittedParent(
 	if _, ok := selectReusableCommitGeneration(own, generationIdentityKey(identity)); ok {
 		return base, nil, false
 	}
-	rows, err := c.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{
+	rows, err := c.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{
 		GraphID: base.graphID, OwnerKind: checkoutLayerOwnerKind,
-		States: []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationSuperseded},
+		States: []store_turso.ViewGenerationState{store_turso.ViewGenerationReady, store_turso.ViewGenerationSuperseded},
 		Limit:  maxSharedCommitLayerCandidates,
 	})
 	if err != nil {
 		return base, nil, false
 	}
-	candidates := make([]store_sqlite.ViewGeneration, 0, maxCommittedParentDiffs)
+	candidates := make([]store_turso.ViewGeneration, 0, maxCommittedParentDiffs)
 	for _, row := range rows {
 		if row.GenerationKind != CommitLayerGenerationKind || !servableGeneration(row.State) {
 			continue
@@ -128,7 +128,7 @@ func (c *CheckoutCoordinator) chooseCommittedParent(
 // Unknown producer state is a refusal; the materializer's compatibility default
 // for legacy missing rows is not evidence that this parent can be extended.
 func (c *CheckoutCoordinator) openCommittedParent(
-	ctx context.Context, graphID string, row store_sqlite.ViewGeneration,
+	ctx context.Context, graphID string, row store_turso.ViewGeneration,
 ) (primaryBase, *graphview.RepoView, bool) {
 	var empty primaryBase
 	if !servableGeneration(row.State) || row.OwnerKind != checkoutLayerOwnerKind ||
@@ -159,7 +159,7 @@ func (c *CheckoutCoordinator) openCommittedParent(
 		view.Close()
 		return empty, nil, false
 	}
-	var parentSemantic, anchorSemantic store_sqlite.ProducerState
+	var parentSemantic, anchorSemantic store_turso.ProducerState
 	for _, source := range view.GenerationSources() {
 		states, err := source.Handle.ProducerStates()
 		if err != nil || !completeCommittedParentProducers(states) {
@@ -180,7 +180,7 @@ func (c *CheckoutCoordinator) openCommittedParent(
 	// Do not replace a usable compiler baseline with an interrupted pass.
 	// Equal non-complete states remain eligible: without a semantic manager
 	// both generations honestly declare the same structural-only capability.
-	if parentSemantic != store_sqlite.ProducerStateComplete && parentSemantic != anchorSemantic {
+	if parentSemantic != store_turso.ProducerStateComplete && parentSemantic != anchorSemantic {
 		view.Close()
 		return empty, nil, false
 	}
@@ -190,14 +190,14 @@ func (c *CheckoutCoordinator) openCommittedParent(
 	}, view, true
 }
 
-func completeCommittedParentProducers(states []store_sqlite.ProducerCompleteness) bool {
+func completeCommittedParentProducers(states []store_turso.ProducerCompleteness) bool {
 	local, incoming := false, false
 	for _, state := range states {
 		switch state.Producer {
 		case string(graphview.CapResolutionLocal):
-			local = state.State == store_sqlite.ProducerStateComplete
+			local = state.State == store_turso.ProducerStateComplete
 		case string(graphview.CapIncomingEdges):
-			incoming = state.State == store_sqlite.ProducerStateComplete
+			incoming = state.State == store_turso.ProducerStateComplete
 		}
 	}
 	return local && incoming
@@ -210,8 +210,8 @@ func (base primaryBase) retirementAnchor() int64 {
 	return base.generationID
 }
 
-func commitGenerationLookup(identity GenerationIdentity) store_sqlite.ViewGeneration {
-	return store_sqlite.ViewGeneration{
+func commitGenerationLookup(identity GenerationIdentity) store_turso.ViewGeneration {
+	return store_turso.ViewGeneration{
 		OwnerKind: identity.OwnerKind, GraphID: identity.GraphID,
 		LayerID: identity.LayerID, CheckoutID: identity.CheckoutID,
 		GenerationKind: identity.GenerationKind, BaseGenerationID: identity.BaseGenerationID,

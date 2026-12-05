@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"go.uber.org/zap"
@@ -28,7 +28,7 @@ type watcherRelationRebindObservation struct {
 // exact Target rebind selected by the real resolver (either once for transient
 // recovery or continuously while deny is true).
 type watcherRelationRebindStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	ctx                context.Context
 	deny               atomic.Bool
 	denyOnce           atomic.Bool
@@ -98,7 +98,7 @@ func TestWatcherRelationTierRequiresAppliedRebind(t *testing.T) {
 			const after = before + "func NewCaller() { Target() }\n"
 			const repaired = before + "func NewCaller() { Replacement() }\n"
 			require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			if tc.deny || tc.denyOnce {
@@ -274,7 +274,7 @@ func TestWatcherStormMutation_SustainedReindexRefusalDegradesCleanly(t *testing.
 	require.NoError(t, os.WriteFile(mainPath, []byte(before), 0600))
 	require.NoError(t, os.WriteFile(auxPath, []byte("package main\nfunc Aux() {}\n"), 0600))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "storm-relations.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "storm-relations.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	restoreTimeout := store.SetBusyRetryTimeoutForTest(25 * time.Millisecond)

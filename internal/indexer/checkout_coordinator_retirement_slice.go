@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -67,14 +67,14 @@ func (c *CheckoutCoordinator) retirePayloadGenerationSlice(
 
 	err = c.store.RetirePayloadGenerationSlice(ctx, generationID, c.retirementInUse, maxElapsed)
 	switch {
-	case err == nil, errors.Is(err, store_sqlite.ErrCatalogNotFound):
+	case err == nil, errors.Is(err, store_turso.ErrCatalogNotFound):
 		c.mu.Lock()
 		delete(c.backlog, generationID)
 		c.mu.Unlock()
 		viewmetrics.Count(viewmetrics.GenerationSweepCollectedTotal, viewmetrics.SweepCheckout)
 		return true, false, nil
-	case errors.Is(err, store_sqlite.ErrPayloadSweepBudgetExhausted),
-		errors.Is(err, store_sqlite.ErrPayloadGenerationInUse):
+	case errors.Is(err, store_turso.ErrPayloadSweepBudgetExhausted),
+		errors.Is(err, store_turso.ErrPayloadGenerationInUse):
 		return false, true, nil
 	default:
 		return false, true, err

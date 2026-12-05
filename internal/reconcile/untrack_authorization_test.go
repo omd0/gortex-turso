@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func assertTrackingIntentsActive(t *testing.T, catalog *store_sqlite.Catalog, checkoutID string, want bool) {
+func assertTrackingIntentsActive(t *testing.T, catalog *store_turso.Catalog, checkoutID string, want bool) {
 	t.Helper()
 	intents, err := catalog.ListTrackingIntents(context.Background(), checkoutID)
 	if err != nil {
@@ -44,7 +44,7 @@ func TestExplicitForgetAuthorizationSurvivesRestart(t *testing.T) {
 	}
 	assertTrackingIntentsActive(t, f.catalog, "co-1", false)
 	entries := f.journal()
-	if len(entries) != 1 || entries[0].Phase != store_sqlite.CleanupPhaseFailed {
+	if len(entries) != 1 || entries[0].Phase != store_turso.CleanupPhaseFailed {
 		t.Fatalf("durable cleanup after failure = %+v", entries)
 	}
 
@@ -77,10 +77,10 @@ func TestExplicitForgetBlockedIntentWritesNothing(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t, Default())
 	seedForgettableCheckout(f, "co-1", "inc-1", "wt", "graph-1")
-	if err := f.catalog.UpsertTrackingIntent(ctx, store_sqlite.TrackingIntent{
+	if err := f.catalog.UpsertTrackingIntent(ctx, store_turso.TrackingIntent{
 		IntentID:      "intent-project",
 		CheckoutID:    "co-1",
-		SourceKind:    store_sqlite.IntentSourceProjectMembership,
+		SourceKind:    store_turso.IntentSourceProjectMembership,
 		SourceLocator: "project:test",
 		Active:        true,
 		CreatedAt:     101,
@@ -94,7 +94,7 @@ func TestExplicitForgetBlockedIntentWritesNothing(t *testing.T) {
 		t.Fatalf("ForgetCheckoutExplicit = %v, want ErrIntentNotRevocable", err)
 	}
 	if len(revocation.Revoked) != 0 || len(revocation.Blocked) != 1 ||
-		revocation.Blocked[0].SourceKind != store_sqlite.IntentSourceProjectMembership {
+		revocation.Blocked[0].SourceKind != store_turso.IntentSourceProjectMembership {
 		t.Fatalf("blocked revocation = %+v", revocation)
 	}
 	assertTrackingIntentsActive(t, f.catalog, "co-1", true)
@@ -121,7 +121,7 @@ func TestExplicitPrimaryStaleEpochKeepsIntentAndGraph(t *testing.T) {
 
 	revocation, err := f.rec.RetirePrimaryClosureExplicit(
 		ctx, "graph-primary", "co-primary", "inc-p", f.familyID, epoch-1)
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("RetirePrimaryClosureExplicit = %v, want ErrCatalogStaleGuard", err)
 	}
 	if len(revocation.Revoked) != 0 || len(revocation.Blocked) != 0 {

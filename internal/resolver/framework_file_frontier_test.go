@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // frameworkFileFrontierNodes reads a changed-file frontier through the file
 // index; it must yield the rows, in the order, the SQLite scoped projections
 // yield for the same repositories, files and kinds.
 func TestFrameworkFileFrontierNodesMatchTheScopedProjections(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "frontier.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "frontier.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

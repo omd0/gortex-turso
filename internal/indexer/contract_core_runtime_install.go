@@ -3,7 +3,7 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The background owner receives this only after ordinary core/source/output
@@ -29,7 +29,7 @@ func (idx *Indexer) beginInstalledContractCoreInputs(ctx context.Context) (func(
 	if hooks == nil || idx.contractCoreInputs != nil {
 		return func() {}, nil
 	}
-	store, ok := idx.graph.(*store_sqlite.Store)
+	store, ok := idx.graph.(*store_turso.Store)
 	if !ok || store.ViewGeneration() != 0 {
 		return nil, fmt.Errorf("contract core runtime: primary mutation lacks its physical store")
 	}

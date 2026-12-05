@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // newSqliteWatcher builds a repo of the given files, full-indexes it into a
@@ -22,7 +22,7 @@ import (
 // patchGraph / patchGraphNoResolve directly. The sqlite store implements the
 // FileMtime{Writer,Reader,Deleter} capabilities the watcher's patch paths key
 // off, so the in-memory graph backend's no-op behavior is covered separately.
-func newSqliteWatcher(t *testing.T, files map[string]string) (dir string, idx *Indexer, w *Watcher, s *store_sqlite.Store) {
+func newSqliteWatcher(t *testing.T, files map[string]string) (dir string, idx *Indexer, w *Watcher, s *store_turso.Store) {
 	t.Helper()
 	dir = t.TempDir()
 	for name, content := range files {

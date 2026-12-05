@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // importWorkSpy counts the reads the unbound import ranking issues below the
@@ -132,7 +132,7 @@ func flattenImportBatches(batches [][]string) []string {
 
 // openImportRankingStore seeds a single-repository store whose visible import
 // fan-in is shared=3, third=2, other=1.
-func openImportRankingStore(t *testing.T) *store_sqlite.Store {
+func openImportRankingStore(t *testing.T) *store_turso.Store {
 	t.Helper()
 	store := openContractCoreCapStore(t)
 	store.AddBatch([]*graph.Node{
@@ -318,7 +318,7 @@ func TestOutlineUnboundImportsPreserveContractVisibility(t *testing.T) {
 }
 
 type aggregateCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	fileImportCounts int
 	kindCounts       int
 	nodeBatches      int
@@ -433,7 +433,7 @@ func TestOutlineUnboundImportsHonorCancellationAndCheckedFailures(t *testing.T) 
 }
 
 type failingKindReadStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	err         error
 	failAt      int // 1-based classification batch that fails
 	reads       int

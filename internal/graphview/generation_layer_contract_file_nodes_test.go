@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractFileNodesGenerationMasksAndRevision(t *testing.T) {
@@ -20,10 +20,10 @@ func TestContractFileNodesGenerationMasksAndRevision(t *testing.T) {
 	_, handle := beginTestGeneration(t, store, "file-nodes-masks")
 	current := &graph.Node{ID: changed, Kind: graph.KindFile, FilePath: changed, RepoPrefix: "repo", Meta: map[string]any{"stamp": "selected"}}
 	require.NoError(t, handle.AddBatchChecked([]*graph.Node{current}, nil))
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: contextPath, Mode: store_sqlite.OwnershipContext},
-		{FilePath: changed, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: deleted, Mode: store_sqlite.OwnershipDelete},
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: contextPath, Mode: store_turso.OwnershipContext},
+		{FilePath: changed, Mode: store_turso.OwnershipReplace},
+		{FilePath: deleted, Mode: store_turso.OwnershipDelete},
 	}))
 	publishTestGeneration(t, store, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
@@ -35,7 +35,7 @@ func TestContractFileNodesGenerationMasksAndRevision(t *testing.T) {
 	require.Equal(t, []*graph.Node{current}, rows[changed])
 	require.Empty(t, rows[deleted])
 	require.Empty(t, rows["missing.go"])
-	correction, err := store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(t.Context(), []string{current.ID}, []*graph.Edge{{From: current.ID, To: contextPath, Kind: graph.EdgeAccessesField, FilePath: changed}}, nil))
 	rows, err = graph.ContractFileNodesContext(t.Context(), view, "repo", []string{changed})

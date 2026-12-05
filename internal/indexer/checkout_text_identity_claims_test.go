@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // This exercises the actual coordinator path-folding method, not a public
@@ -15,11 +15,11 @@ import (
 func TestCheckoutTextLayerClaimsKeepIdentitySeparateFromFileInventory(t *testing.T) {
 	s := builderOpenStoreAt(t, filepath.Join(t.TempDir(), "text-identity.sqlite"))
 	t.Cleanup(func() { _ = s.Close() })
-	newGeneration := func() (int64, *store_sqlite.Store) {
+	newGeneration := func() (int64, *store_turso.Store) {
 		t.Helper()
-		id, err := s.Catalog().CreateViewGeneration(t.Context(), store_sqlite.ViewGeneration{
+		id, err := s.Catalog().CreateViewGeneration(t.Context(), store_turso.ViewGeneration{
 			OwnerKind: "dedicated_graph", GraphID: "text-identity-fixture", GenerationKind: "dedicated",
-			TreeOID: "same-source", ConfigHash: "same-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1,
+			TreeOID: "same-source", ConfigHash: "same-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -67,9 +67,9 @@ func TestCheckoutTextLayerClaimsKeepIdentitySeparateFromFileInventory(t *testing
 		{ID: "alpha/new.cs", Name: "new.cs", Kind: graph.KindFile, RepoPrefix: "alpha", FilePath: "alpha/new.cs"},
 		{ID: "beta/foreign.cs", Name: "foreign.cs", Kind: graph.KindFile, RepoPrefix: "beta", FilePath: "beta/foreign.cs"},
 	}, nil)
-	if err := fileUpper.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "alpha", FilePath: "alpha/new.cs", Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: "beta", FilePath: "beta/foreign.cs", Mode: store_sqlite.OwnershipReplace},
+	if err := fileUpper.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "alpha", FilePath: "alpha/new.cs", Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: "beta", FilePath: "beta/foreign.cs", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type findFilesProjectionStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	globalReads    int
 	edgeReads      int
 	projectedRepos []string
@@ -77,7 +77,7 @@ func (s *findFilesProjectionStore) FileLocationsInScopeSeq(repos []string) iter.
 // answer nor the rows the location read yields: the read is bounded by the
 // requested repository and the unowned files, never by the store.
 func TestFindFilesScopedNeverScansAndRowsStayFlat(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "flat.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "flat.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	readmes := func(repo string) []*graph.Node {
@@ -126,7 +126,7 @@ func TestFindFilesScopedNeverScansAndRowsStayFlat(t *testing.T) {
 }
 
 func TestFindFilesScopedProjectionPreservesScopeAndOverlay(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "files.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "files.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{

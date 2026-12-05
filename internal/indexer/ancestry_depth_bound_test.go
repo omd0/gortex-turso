@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -26,7 +26,7 @@ import (
 // refuses at — because the catalog's refusal arrives as a failed publication,
 // not as a re-root.
 //
-// The hard limit is unexported in store_sqlite, so it is read out of that file
+// The hard limit is unexported in store_turso, so it is read out of that file
 // rather than guessed. That is deliberate: a test that restated the number as
 // its own literal would pass forever after someone changed the real one.
 func TestDedicatedBaseAncestryBoundsAreOrdered(t *testing.T) {
@@ -41,7 +41,7 @@ func TestDedicatedBaseAncestryBoundsAreOrdered(t *testing.T) {
 			graphview.MaxGenerationAncestryDepth, maxDedicatedBaseDeltaAncestors)
 	}
 
-	source, err := os.ReadFile(filepath.Join("..", "graph", "store_sqlite", "catalog_dedicated_base.go"))
+	source, err := os.ReadFile(filepath.Join("..", "graph", "store_turso", "catalog_dedicated_base.go"))
 	if err != nil {
 		t.Fatalf("read the catalog's ancestry limit: %v", err)
 	}
@@ -72,9 +72,9 @@ func TestDedicatedBaseAncestryBoundsAreOrdered(t *testing.T) {
 // metadata-policy fixture: it says nothing about what a 32-layer runtime costs
 // to parse, only about which parent the planner selects for a chain of a given
 // length — which is a decision made entirely out of catalog metadata.
-func extendDedicatedChain(t testing.TB, ctx context.Context, catalog *store_sqlite.Catalog, row store_sqlite.ViewGeneration, depth int) store_sqlite.ViewGeneration {
+func extendDedicatedChain(t testing.TB, ctx context.Context, catalog *store_turso.Catalog, row store_turso.ViewGeneration, depth int) store_turso.ViewGeneration {
 	t.Helper()
-	id, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	id, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: row.GraphID, CheckoutID: row.CheckoutID,
 		GenerationKind: "dedicated", TreeOID: row.TreeOID, ConfigHash: row.ConfigHash,
 		ExtractorVersions: row.ExtractorVersions, ResolverVersion: row.ResolverVersion,
@@ -82,7 +82,7 @@ func extendDedicatedChain(t testing.TB, ctx context.Context, catalog *store_sqli
 		BaseGenerationID:     row.GenerationID,
 		LayerID:              fmt.Sprintf("dedicated-delta:%d", row.GenerationID),
 		LowerViewFingerprint: fmt.Sprintf("dedicated:%s:%d", row.GraphID, row.GenerationID),
-		CreatedAt:            int64(depth), State: store_sqlite.ViewGenerationBuilding,
+		CreatedAt:            int64(depth), State: store_turso.ViewGenerationBuilding,
 	})
 	if err != nil {
 		t.Fatalf("create synthetic ancestor at depth %d: %v", depth, err)
@@ -99,7 +99,7 @@ func extendDedicatedChain(t testing.TB, ctx context.Context, catalog *store_sqli
 
 // deepDedicatedChain extends root until the active chain holds depth
 // generations, counting root itself as depth one, and returns the head row.
-func deepDedicatedChain(t testing.TB, ctx context.Context, catalog *store_sqlite.Catalog, root store_sqlite.ViewGeneration, depth int) store_sqlite.ViewGeneration {
+func deepDedicatedChain(t testing.TB, ctx context.Context, catalog *store_turso.Catalog, root store_turso.ViewGeneration, depth int) store_turso.ViewGeneration {
 	t.Helper()
 	row := root
 	for current := 2; current <= depth; current++ {
@@ -192,7 +192,7 @@ func TestDedicatedBaseWalkReportsDepthSeparatelyFromCycles(t *testing.T) {
 	}
 	head := deepDedicatedChain(t, ctx, catalog, root, maxDedicatedBaseActiveAncestryWalk+1)
 	_, err = dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, head, observation.Identity)
-	if !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("a chain past the catalog limit was admitted: %v", err)
 	}
 	if strings.Contains(err.Error(), "cyclic") {
@@ -249,7 +249,7 @@ func TestDedicatedDeltaClaimRefusedAtTheAncestryBound(t *testing.T) {
 	claim.Status = "allocated"
 	claim.AlreadyAdopted = false
 	claim.BaseGenerationID = refused.GenerationID
-	if _, _, err = f.publisher.buildObservedClaim(ctx, observation, claim, f.leases); !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if _, _, err = f.publisher.buildObservedClaim(ctx, observation, claim, f.leases); !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("a delta over a maximal chain was admitted: %v", err)
 	}
 	if !strings.Contains(err.Error(), "ancestry bound") {

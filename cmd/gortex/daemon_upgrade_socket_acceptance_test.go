@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -25,7 +25,7 @@ func TestDaemonUpgradeCheckpointMetadataAtActualSites(t *testing.T) {
 	}
 }
 
-func migrationSocketAcceptanceBuild(t *testing.T, root string, logger *zap.Logger, observers ...store_sqlite.MigrationObserver) (*daemonState, error, bool) {
+func migrationSocketAcceptanceBuild(t *testing.T, root string, logger *zap.Logger, observers ...store_turso.MigrationObserver) (*daemonState, error, bool) {
 	site := os.Getenv("GORTEX_TEST_UPGRADE_CHECKPOINT_SITE")
 	if site == "" {
 		return nil, nil, false

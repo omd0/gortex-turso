@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -34,7 +34,7 @@ type warmupSealStatusProbe struct {
 }
 
 func (p warmupSealStatusProbe) Write(data []byte) (int, error) {
-	if strings.Contains(string(data), "store_sqlite: dense indexes missing after bulk window close") {
+	if strings.Contains(string(data), "store_turso: dense indexes missing after bulk window close") {
 		p.missing()
 	}
 	return p.output.Write(data)
@@ -90,7 +90,7 @@ func TestWarmupFailedFinalSealGivesUpTheCoordinatedWindow(t *testing.T) {
 	repo := filepath.Join(root, "repo")
 	require.NoError(t, os.Mkdir(repo, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc Main() {}\n"), 0o600))
-	store, err := store_sqlite.Open(filepath.Join(root, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(root, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	ctx := context.Background()
@@ -150,7 +150,7 @@ func TestWarmupFailedFinalSealGivesUpTheCoordinatedWindow(t *testing.T) {
 }
 
 func TestStorageStatusReportsFirstIndexDrainWithoutInventingEmptyResult(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "status.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "status.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	empty, err := json.Marshal(storageStatusFor(store))

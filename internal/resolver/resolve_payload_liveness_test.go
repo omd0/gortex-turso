@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func testPersistedPayloadEdge() *graph.Edge {
@@ -124,7 +124,7 @@ func TestResolvePayloadReplacementDoesNotCorruptInMemoryAdjacency(t *testing.T) 
 
 func TestResolvePayloadReplacementSurvivesSQLiteReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "payload-liveness.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestResolvePayloadReplacementSurvivesSQLiteReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reopened, err := store_sqlite.Open(path)
+	reopened, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func (helper fixedDefinitionLSP) Definition(string, int, string) (string, int, b
 
 func TestDeferredLSPSQLiteKindPromotionSurvivesReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "lsp-kind-promotion.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestDeferredLSPSQLiteKindPromotionSurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reopened, err := store_sqlite.Open(path)
+	reopened, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -375,7 +375,7 @@ func pendingTicket(checkoutID, root string) *indexer.CheckoutRefreshTicket {
 // after the wait" is observable in the answer rather than only in a rider.
 func writeCaughtUpDirtyGeneration(t *testing.T, stack *viewStack) int64 {
 	t.Helper()
-	generationID, handle, err := stack.store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := stack.store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          stack.graphID,
 		LayerID:          "layer-view-dirty-caught-up",
@@ -393,8 +393,8 @@ func writeCaughtUpDirtyGeneration(t *testing.T, stack *viewStack) int64 {
 	}, []*graph.Edge{
 		{From: "repo/keep.go", To: "repo/keep.go::AfterTheWait", Kind: graph.EdgeContains, FilePath: "repo/keep.go", Line: 9},
 	})
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_sqlite.OwnershipReplace},
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_turso.OwnershipReplace},
 	}))
 	require.NoError(t, stack.store.PublishPayloadGeneration(context.Background(), generationID, 6000))
 	return generationID
@@ -422,7 +422,7 @@ func TestRequireFreshReadsTheRouteItWaitedFor(t *testing.T) {
 		answer: func(call int, checkoutID, root string) (*indexer.CheckoutRefreshTicket, error) {
 			// The coordinator publishes, then reports. Both halves happen
 			// before the request is allowed to look at the route again.
-			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 			return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 		},
 	}
@@ -544,7 +544,7 @@ func TestRequireFreshReadmitsASupersededTicket(t *testing.T) {
 			if call == 1 {
 				return nil, indexer.ErrCheckoutRefreshSuperseded
 			}
-			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 			return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 		},
 	}
@@ -592,7 +592,7 @@ func TestRequireFreshReadmitsASupersededTicketBoundAtCompletion(t *testing.T) {
 			if call == 1 {
 				return nil, indexer.ErrCheckoutRefreshSuperseded
 			}
-			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 			return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 		},
 	}}
@@ -869,9 +869,9 @@ func TestFreshWaitRetriesWithdrawalBeforeSelection(t *testing.T) {
 	calls := 0
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{answer: func(_ int, checkoutID, root string) (*indexer.CheckoutRefreshTicket, error) {
 		calls++
-		state := store_sqlite.RouteActive
+		state := store_turso.RouteActive
 		if calls == 1 {
-			state = store_sqlite.RoutePending
+			state = store_turso.RoutePending
 		}
 		routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, state)
 		return settledTicket(checkoutID, root, uint64(stack.dirty)), nil
@@ -1101,8 +1101,8 @@ func TestRequireFreshOnADedicatedCheckoutNeverAdmitsARefresh(t *testing.T) {
 		checkout, found, err := stack.store.Catalog().GetCheckout(context.Background(), viewTestPrimary)
 		require.NoError(t, err)
 		require.True(t, found)
-		require.Equal(t, store_sqlite.CheckoutStateReady, checkout.State)
-		require.Equal(t, store_sqlite.CheckoutModeDedicated, checkout.EffectiveMode)
+		require.Equal(t, store_turso.CheckoutStateReady, checkout.State)
+		require.Equal(t, store_turso.CheckoutModeDedicated, checkout.EffectiveMode)
 		require.False(t, graphview.ServesAutomaticView(checkout),
 			"the gate under test does not consider this checkout non-automatic, so nothing below proves anything")
 	})
@@ -1158,12 +1158,12 @@ func TestRequireFreshOnADedicatedCheckoutNeverAdmitsARefresh(t *testing.T) {
 // through the error path instead.
 func routeDedicatedCheckout(t *testing.T, stack *viewStack) {
 	t.Helper()
-	require.NoError(t, stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{
+	require.NoError(t, stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{
 		CheckoutID:         viewTestPrimary,
 		GraphID:            stack.graphID,
 		CommitGenerationID: stack.commit,
 		DirtyGenerationID:  stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}))
 }
 
@@ -1620,7 +1620,7 @@ func TestAnExpiredBoundIsNotReportedAsAnUnavailableCoordinator(t *testing.T) {
 					return nil, fmt.Errorf("%w: selected checkout discovery is pending: %w",
 						indexer.ErrCheckoutMutationBusy, context.DeadlineExceeded)
 				}
-				routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+				routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 				return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 			},
 		}
@@ -1644,7 +1644,7 @@ func withdrawnPublicationFreshnessWaiter(t *testing.T, stack *viewStack) *fakeFr
 	return &fakeFreshnessWaiter{
 		answerCtx: func(ctx context.Context, call int, checkoutID, root string) (*indexer.CheckoutRefreshTicket, error) {
 			if call == 1 {
-				routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+				routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 				return settledTicket(checkoutID, root, uint64(stack.dirty)), nil
 			}
 			<-ctx.Done()
@@ -1725,7 +1725,7 @@ func TestAFreshWaitAnsweredByItsOwnRouteIsStillReportedFresh(t *testing.T) {
 	caughtUp := writeCaughtUpDirtyGeneration(t, stack)
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{
 		answer: func(_ int, checkoutID, root string) (*indexer.CheckoutRefreshTicket, error) {
-			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 			return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 		},
 	}
@@ -1781,7 +1781,7 @@ func TestServesPublishedRouteAcceptsOnlyThePublishedRoute(t *testing.T) {
 
 	type rejection struct {
 		view  *requestView
-		route store_sqlite.CheckoutRoute
+		route store_turso.CheckoutRoute
 	}
 	cases := map[string]rejection{
 		"no view at all": {view: nil, route: published},
@@ -1887,7 +1887,7 @@ func TestACheckoutThatCannotRefreshIsNotAnUnavailableCoordinator(t *testing.T) {
 func TestAnEmptyWaitTargetIsNotAnUnavailableCoordinator(t *testing.T) {
 	stack := newViewStack(t)
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{}
-	for name, checkout := range map[string]store_sqlite.Checkout{
+	for name, checkout := range map[string]store_turso.Checkout{
 		"no checkout id": {RootPath: stack.worktreeRoot},
 		"no root path":   {CheckoutID: viewTestWorktree},
 	} {

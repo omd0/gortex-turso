@@ -193,7 +193,7 @@ measured speedups; setup and compilation costs remain.
 | `cmd/gortex/affected_test.go` | 1 | 3 |
 | `internal/mcp/outline_retention_test.go` | 10 | 6 |
 | `internal/lint/lint.go` | 11 | 6 |
-| `internal/graph/store_sqlite/wal_shrink.go` | 96 | 12 |
+| `internal/graph/store_turso/wal_shrink.go` | 96 | 12 |
 | CI, dependency, or other non-Go input | full | 12 |
 
 A broad change may still need every partition while reducing the packages in

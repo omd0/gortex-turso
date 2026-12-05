@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -93,7 +93,7 @@ func newAdjacencyMemoFixtureWithFiles(t *testing.T, extra map[string]string) (*r
 	require.NoError(t, os.WriteFile(secondFile, []byte(strings.Replace(string(secondSource), "\tNew()\n", "\tNew()\n\tRenderWidget0(nil)\n\tBuildWidget2()\n", 1)), 0o644))
 	checkoutMutationGit(t, second, "commit", "-am", "second feature change")
 
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	cfgPath := filepath.Join(base, "config.yaml")
@@ -138,7 +138,7 @@ func newAdjacencyMemoFixtureWithFiles(t *testing.T, extra map[string]string) (*r
 	require.True(t, lifecycle.ActivateCheckout(checkoutID, "adjacency-memo-test"))
 	require.Eventually(t, func() bool {
 		route, found, routeErr := store.Catalog().GetCheckoutRoute(ctx, checkoutID)
-		return routeErr == nil && found && route.State == store_sqlite.RouteActive &&
+		return routeErr == nil && found && route.State == store_turso.RouteActive &&
 			route.CommitGenerationID > 0 && route.DirtyGenerationID > 0
 	}, 40*time.Second, 20*time.Millisecond, "the worktree did not publish its initial route")
 	publisher, err := indexer.NewInitialBasePublisher(lifecycle)

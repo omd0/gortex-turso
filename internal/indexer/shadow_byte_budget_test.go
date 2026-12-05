@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -51,7 +51,7 @@ func TestShadowSwap_ByteBudgetRoutesToDiskPath(t *testing.T) {
 	run := func(t *testing.T, budget string) (decision map[string]any, nodes map[string]bool) {
 		t.Helper()
 		t.Setenv("GORTEX_SHADOW_MAX_BYTES", budget)
-		store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+		store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = store.Close() })
 		// Sanity: only sqlite's BulkLoader path exercises the shadow swap.

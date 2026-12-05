@@ -9,21 +9,21 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"go.uber.org/zap"
 )
 
 type countingAnalysisCacheStore struct {
-	*store_sqlite.Store
-	store         *store_sqlite.Store
+	*store_turso.Store
+	store         *store_turso.Store
 	allNodes      atomic.Int64
 	allNodesLight atomic.Int64
 	allEdgesLight atomic.Int64
 }
 
-func newCountingAnalysisCacheStore(store *store_sqlite.Store) *countingAnalysisCacheStore {
+func newCountingAnalysisCacheStore(store *store_turso.Store) *countingAnalysisCacheStore {
 	return &countingAnalysisCacheStore{Store: store, store: store}
 }
 
@@ -53,10 +53,10 @@ func (s *mutateBeforeAnalysisCommitStore) CommitAnalysisSnapshot(revision uint64
 	return s.store.CommitAnalysisSnapshot(revision, install)
 }
 
-func buildAnalysisCacheTestGraph(tb testing.TB, nodeCount int) (*store_sqlite.Store, string) {
+func buildAnalysisCacheTestGraph(tb testing.TB, nodeCount int) (*store_turso.Store, string) {
 	tb.Helper()
 	path := tb.TempDir() + "/analysis.sqlite"
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestAnalysisPersistenceFullHitSurvivesRestart(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := store_sqlite.Open(path)
+	reopened, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,9 +209,9 @@ func TestAnalysisPersistenceRejectsMutationBeforePublish(t *testing.T) {
 // builds, but into one payload view generation instead of the base corpus, and
 // registers its symbol rows so SearchSymbolBundles has hits at that generation.
 // It returns the owning (base) handle and the handle pinned to viewGen.
-func buildAnalysisCacheTestGraphAt(tb testing.TB, viewGen int64, nodeCount int) (base, pinned *store_sqlite.Store) {
+func buildAnalysisCacheTestGraphAt(tb testing.TB, viewGen int64, nodeCount int) (base, pinned *store_turso.Store) {
 	tb.Helper()
-	base, err := store_sqlite.Open(tb.TempDir() + "/analysis_generation.sqlite")
+	base, err := store_turso.Open(tb.TempDir() + "/analysis_generation.sqlite")
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -329,6 +329,6 @@ func bundlesByNodeID(bundles []graph.SymbolBundle) map[string]graph.SymbolBundle
 
 // newBaseHandleIndexer builds the minimal indexer the server needs for
 // backendStore() to hand back the base handle rather than s.graph.
-func newBaseHandleIndexer(base *store_sqlite.Store) *indexer.Indexer {
+func newBaseHandleIndexer(base *store_turso.Store) *indexer.Indexer {
 	return indexer.New(base, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
 }

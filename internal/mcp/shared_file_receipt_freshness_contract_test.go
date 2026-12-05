@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"go.uber.org/zap"
@@ -27,7 +27,7 @@ import (
 // point is after apply/sidecars/read-version acceptance, before resolver catchup.
 // No SQL transaction/writeMu/parse lease is held by this wrapper's channel.
 type sharedReceiptFreshContractStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed   atomic.Bool
 	applied chan struct{}
 	release chan struct{}
@@ -54,7 +54,7 @@ func newSharedReceiptFreshContractFixtureWithRetirement(t *testing.T, autoRetire
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Target() {}\n// stream-0-tail\n// stream-1-tail\n"), 0600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "tier-gap.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "tier-gap.sqlite"))
 	require.NoError(t, err)
 	closeStore := sync.OnceFunc(func() { require.NoError(t, sql.Close()) })
 	t.Cleanup(closeStore)

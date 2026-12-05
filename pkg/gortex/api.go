@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -23,7 +23,7 @@ import (
 // background bookkeeping that keeps its write-ahead log in check — so every
 // Engine must be closed when the caller is done with it. See Close.
 type Engine struct {
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	indexer *indexer.Indexer
 	query   *query.Engine
 
@@ -87,7 +87,7 @@ func New(opts ...Option) (*Engine, error) {
 		}
 	}
 
-	st, err := store_sqlite.Open(path)
+	st, err := store_turso.Open(path)
 	if err != nil {
 		if tmpDir != "" {
 			_ = os.RemoveAll(tmpDir)

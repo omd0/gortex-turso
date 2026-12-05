@@ -7,13 +7,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // seedIntentOf gives a checkout one intent from a named source.
-func seedIntentOf(f *fixture, checkoutID string, kind store_sqlite.IntentSourceKind, locator string) {
+func seedIntentOf(f *fixture, checkoutID string, kind store_turso.IntentSourceKind, locator string) {
 	f.t.Helper()
-	err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{
+	err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{
 		IntentID:      string(kind) + ":" + checkoutID,
 		CheckoutID:    checkoutID,
 		SourceKind:    kind,
@@ -30,9 +30,9 @@ func seedIntentOf(f *fixture, checkoutID string, kind store_sqlite.IntentSourceK
 func TestRevokeTrackingIntentsWithdrawsWhatItMay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t, Default())
-		f.seedCheckout("co-1", "inc-1", "wt", store_sqlite.CheckoutModeDedicated)
-		seedIntentOf(f, "co-1", store_sqlite.IntentSourceCLITrack, "gortex track /repo/wt")
-		seedIntentOf(f, "co-1", store_sqlite.IntentSourceManualConfig, "/config.yaml")
+		f.seedCheckout("co-1", "inc-1", "wt", store_turso.CheckoutModeDedicated)
+		seedIntentOf(f, "co-1", store_turso.IntentSourceCLITrack, "gortex track /repo/wt")
+		seedIntentOf(f, "co-1", store_turso.IntentSourceManualConfig, "/config.yaml")
 
 		revocation, err := f.rec.RevokeTrackingIntents(context.Background(), "co-1")
 		if err != nil {
@@ -64,16 +64,16 @@ func TestRevokeTrackingIntentsWithdrawsWhatItMay(t *testing.T) {
 // caller sees exactly the state it decided against.
 func TestRevokeTrackingIntentsRefusesNonRevocable(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("co-1", "inc-1", "wt", store_sqlite.CheckoutModeDedicated)
-	seedIntentOf(f, "co-1", store_sqlite.IntentSourceCLITrack, "gortex track /repo/wt")
-	seedIntentOf(f, "co-1", store_sqlite.IntentSourceProjectMembership, "project:web")
+	f.seedCheckout("co-1", "inc-1", "wt", store_turso.CheckoutModeDedicated)
+	seedIntentOf(f, "co-1", store_turso.IntentSourceCLITrack, "gortex track /repo/wt")
+	seedIntentOf(f, "co-1", store_turso.IntentSourceProjectMembership, "project:web")
 
 	revocation, err := f.rec.RevokeTrackingIntents(context.Background(), "co-1")
 	if !errors.Is(err, ErrIntentNotRevocable) {
 		t.Fatalf("RevokeTrackingIntents error = %v, want ErrIntentNotRevocable", err)
 	}
 	if len(revocation.Blocked) != 1 ||
-		revocation.Blocked[0].SourceKind != store_sqlite.IntentSourceProjectMembership {
+		revocation.Blocked[0].SourceKind != store_turso.IntentSourceProjectMembership {
 		t.Fatalf("blocked = %+v, want the project membership", revocation.Blocked)
 	}
 
@@ -93,10 +93,10 @@ func TestRevokeTrackingIntentsRefusesNonRevocable(t *testing.T) {
 // stops being served. Today that reduces to forgetting it.
 func TestRetireCheckoutForgetsWhatTheFamilyCanStillServe(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("co-main", "inc-main", "@main", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("co-main", "inc-main", "@main", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("graph-main", "co-main")
 	f.promoteToPrimary("graph-main")
-	f.seedCheckout("co-wt", "inc-wt", "wt", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("co-wt", "inc-wt", "wt", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("graph-wt", "co-wt")
 	f.seedIntent("co-wt")
 
@@ -122,7 +122,7 @@ func TestRetireCheckoutForgetsWhatTheFamilyCanStillServe(t *testing.T) {
 func TestRetireCheckoutRecordsWhatItMayNotDelete(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t, Default())
-		f.seedCheckout("co-main", "inc-main", "@main", store_sqlite.CheckoutModeDedicated)
+		f.seedCheckout("co-main", "inc-main", "@main", store_turso.CheckoutModeDedicated)
 		f.seedOwnedGraph("graph-main", "co-main")
 		f.promoteToPrimary("graph-main")
 
@@ -144,8 +144,8 @@ func TestRetireCheckoutRecordsWhatItMayNotDelete(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("GetIntentTransition = %v %v", ok, err)
 		}
-		if transition.State != store_sqlite.IntentTransitionPending ||
-			transition.RequestedMode != store_sqlite.CheckoutModeAutomatic ||
+		if transition.State != store_turso.IntentTransitionPending ||
+			transition.RequestedMode != store_turso.CheckoutModeAutomatic ||
 			transition.CreatedAt != time.Now().Unix() {
 			t.Fatalf("transition = %+v", transition)
 		}
@@ -163,14 +163,14 @@ func TestRetireCheckoutRecordsWhatItMayNotDelete(t *testing.T) {
 // of a path that has since been re-keyed cannot retire what replaced it.
 func TestRetireCheckoutGuardsOnIncarnation(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("co-main", "inc-main", "@main", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("co-main", "inc-main", "@main", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("graph-main", "co-main")
 	f.promoteToPrimary("graph-main")
-	f.seedCheckout("co-wt", "inc-wt", "wt", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("co-wt", "inc-wt", "wt", store_turso.CheckoutModeDedicated)
 	f.rekey("co-wt", "inc-wt-2")
 
 	if _, err := f.rec.RetireCheckout(context.Background(), "co-wt", "inc-wt", CauseReloadRemoved); !errors.Is(
-		err, store_sqlite.ErrCatalogStaleGuard) {
+		err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("RetireCheckout error = %v, want a stale guard", err)
 	}
 	if row := f.checkout("co-wt"); row.Incarnation != "inc-wt-2" {
@@ -189,12 +189,12 @@ func TestRetireCheckoutGuardsOnIncarnation(t *testing.T) {
 // forget shows: the rows that exist only because this checkout does.
 func TestDependentsEnumeratesWhatRidesOnAPrimary(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("co-main", "inc-main", "@main", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("co-main", "inc-main", "@main", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("graph-main", "co-main")
 	f.promoteToPrimary("graph-main")
 	f.seedRoute("co-main", "graph-main")
 	f.seedRefView("view-main", "graph-main")
-	f.seedCheckout("co-auto", "inc-auto", "auto", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-auto", "inc-auto", "auto", store_turso.CheckoutModeAutomatic)
 
 	dependents, err := f.rec.Dependents(context.Background(), "co-main")
 	if err != nil {

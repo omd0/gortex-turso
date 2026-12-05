@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type yieldingBeginBackend struct {
@@ -26,11 +26,11 @@ func (b *yieldingBeginBackend) BeginChainFold(context.Context, []int64, int64, s
 	return b.fold, nil
 }
 func (*yieldingBeginBackend) StepRetryable(err error) bool {
-	return errors.Is(err, store_sqlite.ErrChainFoldYielded) || errors.Is(err, store_sqlite.ErrChainFoldWALMark)
+	return errors.Is(err, store_turso.ErrChainFoldYielded) || errors.Is(err, store_turso.ErrChainFoldWALMark)
 }
 
 func TestChainFoldBeginRetriesWriterYieldBeforeCopying(t *testing.T) {
-	backend := &yieldingBeginBackend{failures: 1, failure: store_sqlite.ErrChainFoldYielded, fold: &fakeChainFold{rows: 9, stepRows: 3}}
+	backend := &yieldingBeginBackend{failures: 1, failure: store_turso.ErrChainFoldYielded, fold: &fakeChainFold{rows: 9, stepRows: 3}}
 	fold, retries, err := beginChainFoldWatched(t.Context(), backend, []int64{1, 2}, 3, "test", nil)
 	if err != nil || retries != 1 || backend.calls != 2 {
 		t.Fatalf("begin retries=%d calls=%d err=%v", retries, backend.calls, err)
@@ -47,7 +47,7 @@ func TestChainFoldBeginRetriesWriterYieldBeforeCopying(t *testing.T) {
 func TestChainFoldBeginRetryStopsAtCancellationAndStarvation(t *testing.T) {
 	t.Run("cancel", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			backend := &yieldingBeginBackend{failures: -1, failure: store_sqlite.ErrChainFoldYielded}
+			backend := &yieldingBeginBackend{failures: -1, failure: store_turso.ErrChainFoldYielded}
 			// End between retry ticks in virtual time: cancellation still
 			// stops a refused begin promptly, after the earlier retry.
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Millisecond)
@@ -59,7 +59,7 @@ func TestChainFoldBeginRetryStopsAtCancellationAndStarvation(t *testing.T) {
 		})
 	})
 	t.Run("starve", func(t *testing.T) {
-		backend := &yieldingBeginBackend{failures: -1, failure: store_sqlite.ErrChainFoldWALMark}
+		backend := &yieldingBeginBackend{failures: -1, failure: store_turso.ErrChainFoldWALMark}
 		start := time.Unix(100, 0)
 		watch := &foldStepWatch{starve: time.Second, progress: start, started: start, now: func() time.Time { return start.Add(time.Second) }}
 		fold, _, err := beginChainFoldWatched(t.Context(), backend, []int64{1}, 2, "test", watch)
@@ -70,7 +70,7 @@ func TestChainFoldBeginRetryStopsAtCancellationAndStarvation(t *testing.T) {
 }
 
 func TestChainFoldBeginDoesNotRetryBusyOrStaleTarget(t *testing.T) {
-	for _, refusal := range []error{store_sqlite.ErrChainFoldBusy, store_sqlite.ErrChainFoldStale} {
+	for _, refusal := range []error{store_turso.ErrChainFoldBusy, store_turso.ErrChainFoldStale} {
 		backend := &yieldingBeginBackend{failures: -1, failure: refusal}
 		fold, retries, err := beginChainFoldWatched(t.Context(), backend, []int64{1}, 2, "test", nil)
 		if fold != nil || retries != 0 || backend.calls != 1 || !errors.Is(err, refusal) {

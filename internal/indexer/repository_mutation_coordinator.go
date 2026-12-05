@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -285,7 +285,7 @@ func executeRepositoryMutation(executor repositoryMutationExecutor, paths []stri
 		if recovered == nil {
 			return
 		}
-		storageErr, ok := store_sqlite.StorageErrorFromPanic(recovered)
+		storageErr, ok := store_turso.StorageErrorFromPanic(recovered)
 		if !ok {
 			panic(recovered)
 		}
@@ -400,7 +400,7 @@ func (c *repositoryMutationCoordinator) runExclusiveMode(
 		if recovered == nil {
 			return
 		}
-		storageErr, ok := store_sqlite.StorageErrorFromPanic(recovered)
+		storageErr, ok := store_turso.StorageErrorFromPanic(recovered)
 		if !ok {
 			panic(recovered)
 		}
@@ -1104,7 +1104,7 @@ func (idx *Indexer) coordinateRepositoryMutationPreparedSource(ctx context.Conte
 // database with no generation axis at all. It is outside this payload
 // authority: it is never an output generation, it is never named by a target,
 // and repository untrack / generation retirement / payload cleanup must never
-// treat it as payload. Neither internal/indexer nor internal/graph/store_sqlite
+// treat it as payload. Neither internal/indexer nor internal/graph/store_turso
 // imports it, and TestRepositoryCleanupLeavesPersistenceSidecarsAlone pins
 // both the import boundary and the on-disk files.
 
@@ -1194,7 +1194,7 @@ const (
 	// meta onto an already-built payload rather than extracting it, and they
 	// write the CORPUS — generation zero — because every derived generation a
 	// reader can reach is published, and publication seals the payload
-	// (store_sqlite.ErrPayloadGenerationSealed). There is deliberately no
+	// (store_turso.ErrPayloadGenerationSealed). There is deliberately no
 	// checkout-axis enrichment entry: an enrichment raised under a routed view
 	// is refused at the request surface rather than being redirected here.
 	//

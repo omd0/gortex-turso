@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestContractCaptureAdmitsAFileInFlight: an apply staged the route's owner's
@@ -55,18 +55,18 @@ func TestContractCaptureInFlightAdmissionRequiresAScan(t *testing.T) {
 		for _, row := range []struct {
 			name    string
 			row     *graph.ContractBoundaryReceipt
-			state   store_sqlite.ContractReceiptWriteState
+			state   store_turso.ContractReceiptWriteState
 			scanned bool
 			want    contractCaptureAdmission
 		}{
-			{"accepted", accepted, store_sqlite.ContractReceiptWriteState{}, false, contractCaptureAdmitted},
-			{"accepted_after_restart", accepted, store_sqlite.ContractReceiptWriteState{}, true, contractCaptureAdmitted},
-			{"settled", staged, store_sqlite.ContractReceiptWriteState{Seq: 3, Settled: true}, false, contractCaptureAdmitted},
-			{"written", staged, store_sqlite.ContractReceiptWriteState{Seq: 3}, true, contractCaptureAdmitted},
-			{"in_flight_scanned", staged, store_sqlite.ContractReceiptWriteState{Seq: 3, Writing: true}, true, contractCaptureInFlight},
-			{"in_flight_frozen", staged, store_sqlite.ContractReceiptWriteState{Seq: 3, Writing: true}, false, contractCaptureStale},
-			{"left_by_an_earlier_process", staged, store_sqlite.ContractReceiptWriteState{}, true, contractCaptureStuck},
-			{"deleted", deleted, store_sqlite.ContractReceiptWriteState{Seq: 3}, true, contractCaptureStuck},
+			{"accepted", accepted, store_turso.ContractReceiptWriteState{}, false, contractCaptureAdmitted},
+			{"accepted_after_restart", accepted, store_turso.ContractReceiptWriteState{}, true, contractCaptureAdmitted},
+			{"settled", staged, store_turso.ContractReceiptWriteState{Seq: 3, Settled: true}, false, contractCaptureAdmitted},
+			{"written", staged, store_turso.ContractReceiptWriteState{Seq: 3}, true, contractCaptureAdmitted},
+			{"in_flight_scanned", staged, store_turso.ContractReceiptWriteState{Seq: 3, Writing: true}, true, contractCaptureInFlight},
+			{"in_flight_frozen", staged, store_turso.ContractReceiptWriteState{Seq: 3, Writing: true}, false, contractCaptureStale},
+			{"left_by_an_earlier_process", staged, store_turso.ContractReceiptWriteState{}, true, contractCaptureStuck},
+			{"deleted", deleted, store_turso.ContractReceiptWriteState{Seq: 3}, true, contractCaptureStuck},
 		} {
 			require.Equal(t, row.want, contractCaptureRowAdmission(row.row, row.state, row.scanned), row.name)
 		}
@@ -196,7 +196,7 @@ func TestContractCaptureSourceIsReleasedOnEveryReturn(t *testing.T) {
 // contractInFlightWait is a job's Published wait for a fixture without a
 // Published source: its first call ends the in-flight apply of path (its
 // window closes) and reports an event; later calls wait out their deadline.
-func contractInFlightWait(store *store_sqlite.Store, repo, path string, closed *bool) func(context.Context, uint64, time.Time) bool {
+func contractInFlightWait(store *store_turso.Store, repo, path string, closed *bool) func(context.Context, uint64, time.Time) bool {
 	return func(ctx context.Context, _ uint64, until time.Time) bool {
 		if !*closed {
 			*closed = true

@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -37,7 +37,7 @@ func (s *cancelOnContentOpenSource) Open(path string) (io.ReadCloser, source.Fil
 
 func seedContentFinalizeRow(
 	t testing.TB,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	filePath, token string,
 ) {
 	t.Helper()
@@ -53,7 +53,7 @@ func seedContentFinalizeRow(
 
 func requireContentFinalizeHit(
 	t testing.TB,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	token string,
 	want bool,
 ) {
@@ -97,7 +97,7 @@ func contentFinalizeShadowDecision(t testing.TB, logs *observer.ObservedLogs) bo
 
 func runContentFinalizeIndex(
 	t *testing.T,
-	target *store_sqlite.Store,
+	target *store_turso.Store,
 	root string,
 	content source.ContentSource,
 	shadow bool,
@@ -204,7 +204,7 @@ func BenchmarkAuthoritativeContentFinalizeSweep(b *testing.B) {
 	const rows = 10_000
 	for i := 0; i < b.N; i++ {
 		b.StopTimer()
-		store, err := store_sqlite.Open(filepath.Join(
+		store, err := store_turso.Open(filepath.Join(
 			b.TempDir(), fmt.Sprintf("content-finalize-%d.sqlite", i)))
 		if err != nil {
 			b.Fatalf("open benchmark store: %v", err)

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -17,7 +17,7 @@ var incomingPublicBenchmarkError error
 
 type incomingPublicBenchmarkFixture struct {
 	view           *graph.OverlaidView
-	lower, upper   *store_sqlite.Store
+	lower, upper   *store_turso.Store
 	target         string
 	want           []string
 	sites, markers int
@@ -25,15 +25,15 @@ type incomingPublicBenchmarkFixture struct {
 
 func prepareIncomingPublicBenchmark(b *testing.B, sites int, distinct bool, markers int) incomingPublicBenchmarkFixture {
 	b.Helper()
-	control, err := store_sqlite.Open(filepath.Join(b.TempDir(), "incoming-public.sqlite"))
+	control, err := store_turso.Open(filepath.Join(b.TempDir(), "incoming-public.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.Cleanup(func() { _ = control.Close() })
 	allocate := func(base int64) int64 {
-		id, err := control.Catalog().CreateViewGeneration(b.Context(), store_sqlite.ViewGeneration{
+		id, err := control.Catalog().CreateViewGeneration(b.Context(), store_turso.ViewGeneration{
 			OwnerKind: "dedicated_graph", GraphID: "incoming-public-benchmark", GenerationKind: "dedicated", BaseGenerationID: base,
-			TreeOID: "benchmark-source", ConfigHash: "benchmark-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1,
+			TreeOID: "benchmark-source", ConfigHash: "benchmark-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1,
 		})
 		if err != nil {
 			b.Fatal(err)

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A follow-up is the one place a working-tree delta may pay the full clone
@@ -105,7 +105,7 @@ func cloneFollowupEdgeDiff(dw *graph.DeltaWriter, scratch *graph.Graph, visible 
 // applied to the DeltaWriter; the signature projection waits until after
 // semantic enrichment and is small enough to retain across that stage.
 func prepareCloneFollowup(
-	ctx context.Context, below LayerBase, dw *graph.DeltaWriter, current *store_sqlite.Store,
+	ctx context.Context, below LayerBase, dw *graph.DeltaWriter, current *store_turso.Store,
 	repo string, threshold float64,
 ) (*cloneFollowupProjection, error) {
 	if repo == "" {
@@ -116,7 +116,7 @@ func prepareCloneFollowup(
 		return nil, fmt.Errorf("clone follow-up requires a pinned composed ancestry, got %T", below)
 	}
 	type source struct {
-		handle *store_sqlite.Store
+		handle *store_turso.Store
 		layer  graph.OverlayLayerReader
 		rows   map[string]graph.CloneCorpusRow
 	}
@@ -337,7 +337,7 @@ func prepareCloneFollowup(
 // generation if enrichment wrote one, otherwise from the pinned parent; only
 // clone_sig changes. Identity claims publish those rows without claiming the
 // partner's file or its unrelated outgoing adjacency.
-func (p *cloneFollowupProjection) apply(ctx context.Context, handle *store_sqlite.Store, below LayerBase) (int, error) {
+func (p *cloneFollowupProjection) apply(ctx context.Context, handle *store_turso.Store, below LayerBase) (int, error) {
 	if p == nil {
 		return 0, nil
 	}
@@ -350,7 +350,7 @@ func (p *cloneFollowupProjection) apply(ctx context.Context, handle *store_sqlit
 	}
 	coveredPaths := make(map[string]struct{}, len(masks))
 	for _, mask := range masks {
-		if mask.Mode == store_sqlite.OwnershipReplace {
+		if mask.Mode == store_turso.OwnershipReplace {
 			coveredPaths[mask.FilePath] = struct{}{}
 		}
 	}

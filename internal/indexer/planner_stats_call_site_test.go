@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -35,7 +35,7 @@ func writeGoTree(t *testing.T, dir, pkg string, n int) string {
 	return dir
 }
 
-func plannerHealth(t *testing.T, store *store_sqlite.Store) graph.PlannerStatsFreshness {
+func plannerHealth(t *testing.T, store *store_turso.Store) graph.PlannerStatsFreshness {
 	t.Helper()
 	h, err := store.PlannerStatsHealth(context.Background())
 	require.NoError(t, err)
@@ -88,7 +88,7 @@ func TestMultiIndexer_SecondRepoDrainRefreshesPlannerStats(t *testing.T) {
 	// A store that outgrew BOTH relations owes one boundary per relation: each
 	// growth anchor moves only on its own family's completed pass, because a
 	// nodes pass rebuilds no row describing an index on edges and may not claim
-	// otherwise (store_sqlite.plannerStatsBaseline). So a residual edges verdict
+	// otherwise (store_turso.plannerStatsBaseline). So a residual edges verdict
 	// here is the mechanism working; a store that never settles is the defect,
 	// and that is what this loop bounds.
 	for pass := 1; afterB.Stale; pass++ {
@@ -104,7 +104,7 @@ func TestMultiIndexer_SecondRepoDrainRefreshesPlannerStats(t *testing.T) {
 	// Quiescent, and quiescent for the right reason. The nodes assertion above
 	// runs before the settling loop, so on its own it is satisfied by a store
 	// whose edge statistics were never rebuilt at all — which is exactly the
-	// state an anchor moved by the wrong pass produces (store_sqlite's
+	// state an anchor moved by the wrong pass produces (store_turso's
 	// notePlannerStatsRefresh / plannerStatsWorkFamilies). Assert the edge
 	// relation too, once nothing more is owed: edges_by_kind is what the
 	// receiver/edge joins issue #651 is about are costed from.

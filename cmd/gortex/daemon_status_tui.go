@@ -218,10 +218,14 @@ func (m statusTUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.lastUpdate = time.Now()
 		items := make([]list.Item, 0, len(m.status.TrackedRepos))
 		for _, r := range m.status.TrackedRepos {
+			memory := "—"
+			if repoMemoryKnown(m.status.EnrichmentComplete, r) {
+				memory = humanizeBytes(r.Memory.TotalBytes)
+			}
 			items = append(items, repoItem{
 				name:      firstNonEmpty(r.Prefix, r.Name),
 				workspace: workspaceLabel(r),
-				memory:    humanizeBytes(r.Memory.TotalBytes),
+				memory:    memory,
 				memBytes:  r.Memory.TotalBytes,
 				files:     r.Files,
 				nodes:     r.Nodes,
@@ -422,7 +426,11 @@ func (m statusTUI) renderRepos() string {
 		strings.Repeat(" ", maxInt(2, m.width-lipgloss.Width(header)-lipgloss.Width(hint))),
 		hint,
 	)
-	return row + "\n" + m.repos.View()
+	details := "mem est. (— unavailable)"
+	if storage := m.status.Storage; storage != nil && storage.DBBytes > 0 {
+		details += " · shared DB on disk: " + formatBytes(nonNegative(storage.DBBytes))
+	}
+	return row + "\n" + tuiHint.Render(details) + "\n" + m.repos.View()
 }
 
 func (m statusTUI) renderSessions() string {
@@ -556,7 +564,7 @@ func (m statusTUI) reposListHeight() int {
 			reserved += 1 + len(m.status.ConfiguredServers) + 1
 		}
 	}
-	reserved += 1 // repos heading row
+	reserved += 2 // repos heading and memory/storage key
 	reserved += 2 // bubbles list status bar + pagination
 	reserved += 1 // gap below repos
 	reserved += 1 // footer

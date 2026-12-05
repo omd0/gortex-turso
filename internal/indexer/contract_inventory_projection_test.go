@@ -8,12 +8,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
-func inventoryProjectionFor(core graph.Reader, handles ...*store_sqlite.Store) *contractInventoryProjection {
-	return newContractInventoryProjection(map[string]graph.Reader{"r": core}, map[string][]*store_sqlite.Store{"r": handles})
+func inventoryProjectionFor(core graph.Reader, handles ...*store_turso.Store) *contractInventoryProjection {
+	return newContractInventoryProjection(map[string]graph.Reader{"r": core}, map[string][]*store_turso.Store{"r": handles})
 }
 
 func TestContractInventoryProjectionReusesOnlyCurrentOwnedRows(t *testing.T) {
@@ -69,7 +69,7 @@ func TestContractInventoryProjectionMaskChangeCannotReuseOldVisibility(t *testin
 	got, err := p.read(ctx, "r")
 	require.NoError(t, err)
 	require.Contains(t, got, row.FilePath)
-	require.NoError(t, overlay.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_sqlite.OwnershipDelete}}))
+	require.NoError(t, overlay.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_turso.OwnershipDelete}}))
 	got, err = p.read(ctx, "r")
 	require.Error(t, err, "the immutable layer's changed masks must reach the original checked refusal")
 	require.Nil(t, got)
@@ -79,7 +79,7 @@ func TestContractInventoryProjectionMaskChangeCannotReuseOldVisibility(t *testin
 	got, err = current.read(ctx, "r")
 	require.NoError(t, err)
 	require.Empty(t, got)
-	require.NoError(t, overlay.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_sqlite.OwnershipContext}}))
+	require.NoError(t, overlay.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_turso.OwnershipContext}}))
 	got, err = current.read(ctx, "r")
 	require.Error(t, err)
 	require.Nil(t, got)

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func newIncomingCandidateFixture(t testing.TB, extras []*graph.Node, edges []*graph.Edge) nodeMaskFixture {
@@ -15,7 +15,7 @@ func newIncomingCandidateFixture(t testing.TB, extras []*graph.Node, edges []*gr
 	f := newNodeMaskFixture(t)
 	nodes := append([]*graph.Node{f.lower.GetNode(f.id), f.lower.GetNode(f.sibling)}, extras...)
 	allocate := func(base int64) int64 {
-		id, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_sqlite.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "incoming-candidate-fixture", GenerationKind: "dedicated", BaseGenerationID: base, TreeOID: "same-source", ConfigHash: "same-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1})
+		id, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_turso.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "incoming-candidate-fixture", GenerationKind: "dedicated", BaseGenerationID: base, TreeOID: "same-source", ConfigHash: "same-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +72,7 @@ func TestGenerationLayerIncomingCandidatesApplyEdgeFileOwnershipBeforeDedup(t *t
 		{From: from, To: target, Kind: graph.EdgeKind("calls"), FilePath: "alpha/right.cs", Line: 4},
 	}
 	f := newIncomingCandidateFixture(t, extras, edges)
-	if err := f.upper.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "alpha", FilePath: "alpha/left.cs", Mode: store_sqlite.OwnershipDelete}}); err != nil {
+	if err := f.upper.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "alpha", FilePath: "alpha/left.cs", Mode: store_turso.OwnershipDelete}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.control.PublishPayloadGeneration(t.Context(), f.upperID, 3); err != nil {

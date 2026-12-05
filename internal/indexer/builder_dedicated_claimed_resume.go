@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -55,7 +55,7 @@ func keepsReservationOnCancel(ctx context.Context) bool {
 // the complete payload of the reservation (its index state names the reserved
 // commit with the reserved extractor versions, over a clean tree, and it holds
 // the repository's rows).
-func claimedBaseResumable(handle *store_sqlite.Store, repoPrefix string, row store_sqlite.ViewGeneration) (bool, string) {
+func claimedBaseResumable(handle *store_turso.Store, repoPrefix string, row store_turso.ViewGeneration) (bool, string) {
 	state, found, err := handle.GetRepoIndexState(repoPrefix)
 	switch {
 	case err != nil:
@@ -76,7 +76,7 @@ func claimedBaseResumable(handle *store_sqlite.Store, repoPrefix string, row sto
 // prepareResumedDedicatedBase is the resume route's payload step: the payload
 // is already in the generation, so it produces nothing and reports what the
 // generation holds, exactly as the copy route reports what it copied.
-func (b *SparseGenerationBuilder) prepareResumedDedicatedBase(repoPrefix string, generationID int64, handle *store_sqlite.Store) generationPayloadPreparation {
+func (b *SparseGenerationBuilder) prepareResumedDedicatedBase(repoPrefix string, generationID int64, handle *store_turso.Store) generationPayloadPreparation {
 	return func(ctx context.Context) (source.ContentSource, buildPlan, BuildReport, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, buildPlan{}, BuildReport{}, err
@@ -93,7 +93,7 @@ func (b *SparseGenerationBuilder) prepareResumedDedicatedBase(repoPrefix string,
 	}
 }
 
-var _ graph.RepoIndexStateReader = (*store_sqlite.Store)(nil)
+var _ graph.RepoIndexStateReader = (*store_turso.Store)(nil)
 
 // retireReplacedDedicatedClaim retires the generation a failed claim left
 // behind, as soon as a new claim no longer names it.
@@ -106,7 +106,7 @@ var _ graph.RepoIndexStateReader = (*store_sqlite.Store)(nil)
 // different generation, the failed one is referenced by nothing and is retired
 // here. A refusal (a lease, a reference that appeared since) leaves it to the
 // ordinary sweep, which collects failed generations like superseded ones.
-func retireReplacedDedicatedClaim(ctx context.Context, store *store_sqlite.Store, previous store_sqlite.DedicatedBaseBuildClaim, previousState string, current store_sqlite.DedicatedBaseBuildClaim, inUse func(int64) bool) (bool, error) {
+func retireReplacedDedicatedClaim(ctx context.Context, store *store_turso.Store, previous store_turso.DedicatedBaseBuildClaim, previousState string, current store_turso.DedicatedBaseBuildClaim, inUse func(int64) bool) (bool, error) {
 	if store == nil || previous.GenerationID <= 0 || previous.GenerationID == current.GenerationID || previousState != "failed" {
 		return false, nil
 	}
@@ -114,7 +114,7 @@ func retireReplacedDedicatedClaim(ctx context.Context, store *store_sqlite.Store
 	if err != nil || !found {
 		return false, err
 	}
-	if row.State != store_sqlite.ViewGenerationFailed {
+	if row.State != store_turso.ViewGenerationFailed {
 		return false, nil
 	}
 	if err := store.RetirePayloadGeneration(ctx, previous.GenerationID, inUse); err != nil {

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -93,7 +93,7 @@ func TestCheckoutActionsAreDistinct(t *testing.T) {
 func TestReconcileFamilyRejectsUnknownFamily(t *testing.T) {
 	f := newFixture(t, Default())
 	_, err := f.rec.ReconcileFamily(context.Background(), "no-such-family", "/repo")
-	if !errors.Is(err, store_sqlite.ErrCatalogNotFound) {
+	if !errors.Is(err, store_turso.ErrCatalogNotFound) {
 		t.Fatalf("ReconcileFamily on an unknown family = %v", err)
 	}
 }
@@ -242,7 +242,7 @@ func TestAvailabilityGraceExpiresAtTheDeadline(t *testing.T) {
 		f.git.samples["/repo/wt"] = gitSampleExisting(volumeA)
 
 		allocated := f.entry(f.reconcile(), "wt")
-		if allocated.State != store_sqlite.CheckoutStateReady {
+		if allocated.State != store_turso.CheckoutStateReady {
 			t.Fatalf("fresh identity is in state %q", allocated.State)
 		}
 
@@ -253,7 +253,7 @@ func TestAvailabilityGraceExpiresAtTheDeadline(t *testing.T) {
 		f.git.samples["/repo/wt"] = gitSampleAbsent(volumeB)
 
 		entry := f.entry(f.reconcile(), "wt")
-		if entry.Action != ActionAvailabilityGraceStarted || entry.State != store_sqlite.CheckoutStateAvailabilityGrace {
+		if entry.Action != ActionAvailabilityGraceStarted || entry.State != store_turso.CheckoutStateAvailabilityGrace {
 			t.Fatalf("first unreachable pass = %+v", entry)
 		}
 		row := f.checkout(allocated.CheckoutID)
@@ -268,7 +268,7 @@ func TestAvailabilityGraceExpiresAtTheDeadline(t *testing.T) {
 
 		synctest.Sleep(cfg.AvailabilityGrace - time.Second)
 		entry = f.entry(f.reconcile(), "wt")
-		if entry.Action != ActionAvailabilityHeld || entry.State != store_sqlite.CheckoutStateAvailabilityGrace {
+		if entry.Action != ActionAvailabilityHeld || entry.State != store_turso.CheckoutStateAvailabilityGrace {
 			t.Fatalf("one second before the deadline = %+v", entry)
 		}
 		if entry.RetryAt != wantDeadline {
@@ -323,7 +323,7 @@ func TestAvailabilityRecoveryKeepsIdentity(t *testing.T) {
 		f.git.samples["/repo/wt"] = gitSampleExisting(volumeA)
 
 		entry := f.entry(f.reconcile(), "wt")
-		if entry.Action != ActionAvailabilityRecovered || entry.State != store_sqlite.CheckoutStateReconciling {
+		if entry.Action != ActionAvailabilityRecovered || entry.State != store_turso.CheckoutStateReconciling {
 			t.Fatalf("recovery = %+v", entry)
 		}
 		if entry.CheckoutID != allocated.CheckoutID || entry.Incarnation != allocated.Incarnation {
@@ -377,7 +377,7 @@ func TestRemovalClockIsIndependentOfAvailability(t *testing.T) {
 			t.Fatalf("evidence = %q", entry.Classification.Evidence)
 		}
 		row := f.checkout(allocated.CheckoutID)
-		if entry.State != store_sqlite.CheckoutStateRemovalGrace || row.State != store_sqlite.CheckoutStateRemovalGrace {
+		if entry.State != store_turso.CheckoutStateRemovalGrace || row.State != store_turso.CheckoutStateRemovalGrace {
 			t.Fatalf("removal grace state = report %q catalog %q", entry.State, row.State)
 		}
 		if row.RemovalDetectedAt != removalStarted.Unix() {
@@ -442,7 +442,7 @@ func TestRemovalCancelledBySameIncarnation(t *testing.T) {
 		synctest.Sleep(cfg.RemovalGrace - time.Second)
 		f.git.setRecords(presentRecord("wt", "/repo/wt"))
 		entry := f.entry(f.reconcile(), "wt")
-		if entry.Action != ActionRemovalCancelled || entry.State != store_sqlite.CheckoutStateReconciling {
+		if entry.Action != ActionRemovalCancelled || entry.State != store_turso.CheckoutStateReconciling {
 			t.Fatalf("reappearance = %+v", entry)
 		}
 		if entry.CheckoutID != allocated.CheckoutID || entry.Incarnation != allocated.Incarnation {
@@ -453,7 +453,7 @@ func TestRemovalCancelledBySameIncarnation(t *testing.T) {
 			t.Fatalf("removal clock survived the reappearance: %+v", row)
 		}
 
-		if err := f.catalog.UpdateCheckoutRecoveryState(context.Background(), entry.CheckoutID, entry.Incarnation, store_sqlite.CheckoutStateReconciling, store_sqlite.CheckoutStateReady, "", time.Now().Unix()); err != nil {
+		if err := f.catalog.UpdateCheckoutRecoveryState(context.Background(), entry.CheckoutID, entry.Incarnation, store_turso.CheckoutStateReconciling, store_turso.CheckoutStateReady, "", time.Now().Unix()); err != nil {
 			t.Fatal(err)
 		}
 		// Well past the original deadline, nothing is deleted.
@@ -533,20 +533,20 @@ func TestStaleIncarnationCannotAdvanceOrDelete(t *testing.T) {
 
 	// The first reconciler's own view of the row is now stale. Writing it back
 	// must be refused rather than silently reverting the other actor.
-	stale := observationFrom(store_sqlite.Checkout{
+	stale := observationFrom(store_turso.Checkout{
 		CheckoutID: first.CheckoutID, Incarnation: first.Incarnation,
-		State: store_sqlite.CheckoutStateUnavailable,
+		State: store_turso.CheckoutStateUnavailable,
 	})
-	if err := f.catalog.UpdateCheckoutObservation(ctx, stale); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := f.catalog.UpdateCheckoutObservation(ctx, stale); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale observation = %v, want a stale guard", err)
 	}
-	if got := f.checkout(first.CheckoutID); got.State != store_sqlite.CheckoutStateReady {
+	if got := f.checkout(first.CheckoutID); got.State != store_turso.CheckoutStateReady {
 		t.Fatalf("a stale write advanced the state to %q", got.State)
 	}
 
 	// The same guard protects deletion.
 	err := f.rec.ForgetCheckout(ctx, first.CheckoutID, first.Incarnation)
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("ForgetCheckout with a stale incarnation = %v, want a stale guard", err)
 	}
 	f.checkout(first.CheckoutID)
@@ -610,7 +610,7 @@ func TestAllocationRaceLeavesOneIdentity(t *testing.T) {
 	f.git.samples["/repo/wt"] = gitSampleExisting(volumeA)
 
 	racing := &racingSampler{root: "/repo/wt", sample: f.git.sample, race: func() {
-		f.seedCheckout("co-rival", "inc-rival", "wt", store_sqlite.CheckoutModeAutomatic)
+		f.seedCheckout("co-rival", "inc-rival", "wt", store_turso.CheckoutModeAutomatic)
 	}}
 	WithPathSampler(racing.sampleAndRace)(f.rec)
 
@@ -645,17 +645,17 @@ func TestAllocationRaceLeavesOneIdentity(t *testing.T) {
 func TestObservationKeepsTheModeAxis(t *testing.T) {
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("co-1", "inc-1", "wt", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("co-1", "inc-1", "wt", store_turso.CheckoutModeAutomatic)
 	f.git.setRecords(presentRecord("wt", "/repo/wt"))
 	f.git.samples["/repo/wt"] = gitSampleExisting(volumeA)
 
 	racing := &racingSampler{root: "/repo/wt", sample: f.git.sample, race: func() {
-		err := f.catalog.UpdateCheckoutState(context.Background(), store_sqlite.UpdateCheckoutStateRequest{
+		err := f.catalog.UpdateCheckoutState(context.Background(), store_turso.UpdateCheckoutStateRequest{
 			CheckoutID:    "co-1",
 			Incarnation:   "inc-1",
-			State:         store_sqlite.CheckoutStateReady,
-			DesiredMode:   store_sqlite.CheckoutModeDedicated,
-			EffectiveMode: store_sqlite.CheckoutModeDedicated,
+			State:         store_turso.CheckoutStateReady,
+			DesiredMode:   store_turso.CheckoutModeDedicated,
+			EffectiveMode: store_turso.CheckoutModeDedicated,
 		})
 		if err != nil {
 			t.Fatalf("promote mid-pass: %v", err)
@@ -667,11 +667,11 @@ func TestObservationKeepsTheModeAxis(t *testing.T) {
 		t.Fatalf("action = %q", entry.Action)
 	}
 	row := f.checkout("co-1")
-	if row.DesiredMode != store_sqlite.CheckoutModeDedicated ||
-		row.EffectiveMode != store_sqlite.CheckoutModeDedicated {
+	if row.DesiredMode != store_turso.CheckoutModeDedicated ||
+		row.EffectiveMode != store_turso.CheckoutModeDedicated {
 		t.Fatalf("the pass reverted a promotion it never saw: %q/%q", row.DesiredMode, row.EffectiveMode)
 	}
-	if row.State != store_sqlite.CheckoutStateReady || row.LastSeen == 0 {
+	if row.State != store_turso.CheckoutStateReady || row.LastSeen == 0 {
 		t.Fatalf("the observation itself did not land: %+v", row)
 	}
 }
@@ -796,14 +796,14 @@ func TestDeferredPrimaryClosureMintsNothingUnderIt(t *testing.T) {
 		first := f.reconcile()
 		owner := f.entry(first, "wt")
 		ded := f.entry(first, "ded")
-		if err := f.catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+		if err := f.catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 			GraphID: "graph-primary", OwnerCheckoutID: owner.CheckoutID, RepoPrefix: "prefix-graph-primary",
 			FamilyID: f.familyID, IsPrimaryBase: true, State: "graph_ready",
 		}); err != nil {
 			t.Fatalf("give the primary an owner: %v", err)
 		}
 		row := f.checkout(ded.CheckoutID)
-		row.DesiredMode, row.EffectiveMode = store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutModeDedicated
+		row.DesiredMode, row.EffectiveMode = store_turso.CheckoutModeDedicated, store_turso.CheckoutModeDedicated
 		if err := f.catalog.UpsertCheckout(ctx, row); err != nil {
 			t.Fatalf("make ded dedicated: %v", err)
 		}
@@ -851,7 +851,7 @@ func TestPrimaryClosureGuardLossIsReported(t *testing.T) {
 	seedForgettableCheckout(f, "co-primary", "inc-p", "wt", "graph-primary")
 	stale := f.promoteToPrimary("graph-primary")
 	f.promoteToPrimary("graph-primary")
-	if err := f.rec.RetirePrimaryClosure(context.Background(), "graph-primary", stale); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := f.rec.RetirePrimaryClosure(context.Background(), "graph-primary", stale); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale explicit primary epoch=%v", err)
 	}
 	f.checkout("co-primary")
@@ -994,7 +994,7 @@ func TestWithClockDrivesEveryTimestamp(t *testing.T) {
 func TestRemovalOfThePrimaryOwnerKeepsClosureUnavailable(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1900000000, 0)}
 	f := newFixture(t, Default(), WithClock(clock.Now))
-	f.seedCheckout("primary", "inc", "main", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("primary", "inc", "main", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("graph-primary", "primary")
 	f.promoteToPrimary("graph-primary")
 	f.seedRefView("graph-primary-main", "graph-primary")
@@ -1002,7 +1002,7 @@ func TestRemovalOfThePrimaryOwnerKeepsClosureUnavailable(t *testing.T) {
 	f.reconcile()
 	clock.advance(31 * time.Second)
 	entry := f.entry(f.reconcile(), "main")
-	if entry.Action != ActionPrimaryRetirementRefused || entry.State != store_sqlite.CheckoutStateUnavailable {
+	if entry.Action != ActionPrimaryRetirementRefused || entry.State != store_turso.CheckoutStateUnavailable {
 		t.Fatalf("primary expiry=%+v", entry)
 	}
 	if !f.graphExists("graph-primary") || !f.refViewExists("graph-primary-main") || !f.familyExists() {
@@ -1049,7 +1049,7 @@ func TestReconcileKeepsTheRecordedHeadTree(t *testing.T) {
 	if row.HeadTree != "t1" {
 		t.Fatalf("an unsampled pass rewrote head_tree to %q, want t1 preserved", row.HeadTree)
 	}
-	if row.State != store_sqlite.CheckoutStateReady {
+	if row.State != store_turso.CheckoutStateReady {
 		t.Fatalf("state = %q, want the checkout still ready", row.State)
 	}
 

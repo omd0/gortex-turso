@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -66,7 +66,7 @@ func TestTextSearchProducerIsDeclaredPerIdentityKind(t *testing.T) {
 		name        string
 		identity    GenerationIdentity
 		wantDeclare bool
-		wantState   store_sqlite.ProducerState
+		wantState   store_turso.ProducerState
 		wantServes  bool
 		wantReason  string
 	}{
@@ -78,7 +78,7 @@ func TestTextSearchProducerIsDeclaredPerIdentityKind(t *testing.T) {
 				CheckoutID:     "checkout-worktree",
 			},
 			wantDeclare: true,
-			wantState:   store_sqlite.ProducerStateComplete,
+			wantState:   store_turso.ProducerStateComplete,
 			wantServes:  true,
 		},
 		{
@@ -109,7 +109,7 @@ func TestTextSearchProducerIsDeclaredPerIdentityKind(t *testing.T) {
 				TreeOID:        strings.Repeat("c", 40),
 			},
 			wantDeclare: true,
-			wantState:   store_sqlite.ProducerStateUnavailable,
+			wantState:   store_turso.ProducerStateUnavailable,
 			wantReason:  noWorkingCopyTextSearchReason,
 		},
 		{
@@ -120,7 +120,7 @@ func TestTextSearchProducerIsDeclaredPerIdentityKind(t *testing.T) {
 				TreeOID:        strings.Repeat("d", 40),
 			},
 			wantDeclare: true,
-			wantState:   store_sqlite.ProducerStateUnavailable,
+			wantState:   store_turso.ProducerStateUnavailable,
 			wantReason:  noWorkingCopyTextSearchReason,
 		},
 		{
@@ -140,7 +140,7 @@ func TestTextSearchProducerIsDeclaredPerIdentityKind(t *testing.T) {
 				t.Fatalf("declared = %v (row %+v), want %v", declared, row, tc.wantDeclare)
 			}
 			if !declared {
-				if row != (store_sqlite.ProducerCompleteness{}) {
+				if row != (store_turso.ProducerCompleteness{}) {
 					t.Errorf("an undeclared identity returned a row: %+v", row)
 				}
 				if servesTextSearch(tc.identity) {
@@ -216,7 +216,7 @@ func TestCommittedIdentityNeverClaimsCompleteTextSearch(t *testing.T) {
 			t.Errorf("%s/%s declared producer %q, want %q",
 				identity.OwnerKind, identity.GenerationKind, row.Producer, graphview.CapSearchText)
 		}
-		if row.State == store_sqlite.ProducerStateComplete {
+		if row.State == store_turso.ProducerStateComplete {
 			t.Errorf("%s/%s claims complete text search",
 				identity.OwnerKind, identity.GenerationKind)
 		}

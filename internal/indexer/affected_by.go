@@ -229,7 +229,7 @@ func receiptFanoutTruncationFor(pass string, fact affectedByTruncation) graph.Re
 // must NOT be the one a single mutation's caller reads, for two reasons the
 // store's own modules state:
 //
-//   - A receipt window is STORE-WIDE. store_sqlite/mutation_receipt.go records
+//   - A receipt window is STORE-WIDE. store_turso/mutation_receipt.go records
 //     a cut into every receipt open on the store, so under MultiWatcher one
 //     repository's bounded pass would land on a sibling repository's window and
 //     that sibling's edit response would name a hole that is not its own.

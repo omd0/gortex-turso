@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -20,11 +20,11 @@ func TestContractCoordinatorFillContinuationDoesNotReservePayload(t *testing.T) 
 		files[fmt.Sprintf("helper%02d.go", i)] = fmt.Sprintf("package fixture\nfunc Helper%d() int { return %d }\n", i, i)
 	}
 	f := newContractJobFixture(t, files)
-	var retired []store_sqlite.ViewGeneration
+	var retired []store_turso.ViewGeneration
 	c, err := NewContractAnalysisCoordinator(ContractAnalysisCoordinatorOptions{
 		Store: f.store, Leases: f.options.Materializer.Leases, Registry: f.options.Registry,
 		Config: f.options.Config, Capture: NewContractFollowupSourceCapture(f.options), Yield: f.options.Yield,
-		RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, generation int64, inUse func(int64) bool) error {
+		RetireReservation: func(ctx context.Context, catalog *store_turso.Store, generation int64, inUse func(int64) bool) error {
 			row, found, err := catalog.Catalog().GetViewGeneration(ctx, generation)
 			require.NoError(t, err)
 			require.True(t, found, "retirement must refer to an actual catalog generation")
@@ -56,7 +56,7 @@ func TestContractCoordinatorCompletedFillKeepsPublishedPayload(t *testing.T) {
 	c, err := NewContractAnalysisCoordinator(ContractAnalysisCoordinatorOptions{
 		Store: f.store, Leases: f.options.Materializer.Leases, Registry: f.options.Registry,
 		Config: f.options.Config, Capture: NewContractFollowupSourceCapture(f.options), Yield: f.options.Yield,
-		RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, generation int64, inUse func(int64) bool) error {
+		RetireReservation: func(ctx context.Context, catalog *store_turso.Store, generation int64, inUse func(int64) bool) error {
 			retired = append(retired, generation)
 			return catalog.RetirePayloadGeneration(ctx, generation, inUse)
 		},

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/reach"
 )
@@ -33,9 +33,9 @@ var impactReachHidden = []string{
 	"repo/api.yaml::Contract",
 }
 
-func newImpactReachStore(t *testing.T) *store_sqlite.Store {
+func newImpactReachStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "impact.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "impact.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	node := func(id string, kind graph.NodeKind) *graph.Node {
@@ -146,7 +146,7 @@ func TestImpactThroughContractCoreReaderReachesEveryDepth(t *testing.T) {
 // An overlay is not the store, so its wrapper reports a reach miss and impact
 // walks the overlay's own edges: a caller only the buffer has is counted.
 func TestImpactThroughContractCoreOverlayReaderWalksLive(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "overlay.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "overlay.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{

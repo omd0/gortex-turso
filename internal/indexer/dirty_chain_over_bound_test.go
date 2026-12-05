@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -69,7 +69,7 @@ func TestDirtyChainDeeperThanTheBoundOnDisk(t *testing.T) {
 		c.cycleMu.Lock()
 		defer c.cycleMu.Unlock()
 		current := f.route()
-		if err := c.flip(ctx, &current, store_sqlite.RouteSlotDirty, chain[len(chain)-1]); err != nil {
+		if err := c.flip(ctx, &current, store_turso.RouteSlotDirty, chain[len(chain)-1]); err != nil {
 			t.Fatalf("route the %d-deep chain: %v", onDisk, err)
 		}
 	}()

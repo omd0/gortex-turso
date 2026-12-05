@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // foldWiringEdits are the working-tree edits of tree A the stepped-fold tests
@@ -302,14 +302,14 @@ func TestSteppedFoldCanceledHalfWayIsSweptAndTheNextFoldStartsClean(t *testing.T
 	if len(c.foldingChain()) != 0 {
 		t.Fatal("the canceled fold is still published as folding")
 	}
-	var abandoned []store_sqlite.ViewGeneration
+	var abandoned []store_turso.ViewGeneration
 	for _, row := range chainDirtyGenerations(t, f) {
-		if row.LayerID == dirtyLayerID(f.checkoutID) && row.State != store_sqlite.ViewGenerationReady &&
-			row.State != store_sqlite.ViewGenerationSuperseded {
+		if row.LayerID == dirtyLayerID(f.checkoutID) && row.State != store_turso.ViewGenerationReady &&
+			row.State != store_turso.ViewGenerationSuperseded {
 			abandoned = append(abandoned, row)
 		}
 	}
-	if len(abandoned) != 1 || abandoned[0].State != store_sqlite.ViewGenerationFailed {
+	if len(abandoned) != 1 || abandoned[0].State != store_turso.ViewGenerationFailed {
 		t.Fatalf("the canceled fold left %+v, want one failed generation", abandoned)
 	}
 	if f.store.PayloadBuildFlightActive(abandoned[0].GenerationID) {
@@ -326,7 +326,7 @@ func TestSteppedFoldCanceledHalfWayIsSweptAndTheNextFoldStartsClean(t *testing.T
 	folded := c.dirtyChainMembers(context.Background(), trigger.DirtyGenerationID)
 	slices.Reverse(folded)
 	head, _ := f.generation(trigger.DirtyGenerationID)
-	to, _, err := f.store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	to, _, err := f.store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind: head.OwnerKind, GraphID: head.GraphID, LayerID: head.LayerID, CheckoutID: head.CheckoutID,
 		GenerationKind: head.GenerationKind, BaseGenerationID: trigger.CommitGenerationID, TreeOID: head.TreeOID,
 		LowerViewFingerprint: "crash", CreatedAt: time.Now().Unix(),
@@ -400,7 +400,7 @@ func TestSteppedFoldOverALargeChainObeysTheWALMark(t *testing.T) {
 			wanted[builderRepoPrefix+"/"+accumulatedDirtyUnitPath(accumulatedDirtyIndependent, u)] = struct{}{}
 		}
 		for _, mask := range masks {
-			if _, ok := wanted[mask.FilePath]; !ok || mask.Mode != store_sqlite.OwnershipReplace {
+			if _, ok := wanted[mask.FilePath]; !ok || mask.Mode != store_turso.OwnershipReplace {
 				t.Fatalf("edit %d layer has an unexpected file claim: %+v", e, mask)
 			}
 			delete(wanted, mask.FilePath)
@@ -435,7 +435,7 @@ func TestSteppedFoldOverALargeChainObeysTheWALMark(t *testing.T) {
 // fold, and whether the step committed or was refused over the mark.
 type walMarkProbe struct {
 	inner chainFoldBackend
-	store *store_sqlite.Store
+	store *store_turso.Store
 	mark  int64
 
 	steps, refused, overCommitted int
@@ -469,7 +469,7 @@ func (f *walMarkProbeFold) Step(ctx context.Context) (bool, error) {
 	}
 	done, err := f.chainFoldSteps.Step(ctx)
 	switch {
-	case errors.Is(err, store_sqlite.ErrChainFoldWALMark):
+	case errors.Is(err, store_turso.ErrChainFoldWALMark):
 		f.p.refused++
 	case err == nil:
 		f.p.steps++
@@ -547,7 +547,7 @@ func TestSteppedFoldKeepsTheStackKeyAcrossItsLanding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	to, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	to, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: top.OwnerKind, GraphID: top.GraphID, LayerID: top.LayerID, CheckoutID: top.CheckoutID,
 		GenerationKind: top.GenerationKind, TreeOID: top.TreeOID, LowerViewFingerprint: top.LowerViewFingerprint,
 		ConfigHash: top.ConfigHash, ExtractorVersions: top.ExtractorVersions, ResolverVersion: top.ResolverVersion,
@@ -577,13 +577,13 @@ func TestSteppedFoldKeepsTheStackKeyAcrossItsLanding(t *testing.T) {
 	if why != "" {
 		t.Fatalf("the lower chain's manifest: %s", why)
 	}
-	entries := make([]store_sqlite.InputManifestEntry, 0, len(manifest.entries))
+	entries := make([]store_turso.InputManifestEntry, 0, len(manifest.entries))
 	for _, e := range manifest.entries {
 		entries = append(entries, e)
 	}
-	slices.SortFunc(entries, func(a, b store_sqlite.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
-	if err := handle.WriteInputManifest(ctx, store_sqlite.InputManifestMeta{
-		ManifestVersion: store_sqlite.InputManifestVersion, IsFull: true, EntryCount: len(entries), PolicyDigest: manifest.policy,
+	slices.SortFunc(entries, func(a, b store_turso.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
+	if err := handle.WriteInputManifest(ctx, store_turso.InputManifestMeta{
+		ManifestVersion: store_turso.InputManifestVersion, IsFull: true, EntryCount: len(entries), PolicyDigest: manifest.policy,
 	}, entries); err != nil {
 		t.Fatal(err)
 	}

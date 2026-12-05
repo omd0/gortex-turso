@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -18,9 +18,9 @@ import (
 // to visible neighbours and to edges the contract-core filter hides: a
 // contract endpoint (calls in both directions, imported by the file) and a
 // spring.Bean injection call.
-func newContractCoreEditingStore(t *testing.T) *store_sqlite.Store {
+func newContractCoreEditingStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "editing.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "editing.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	node := func(id, name string, kind graph.NodeKind, path string) *graph.Node {
@@ -89,7 +89,7 @@ func TestContractCoreEditingContextFiltersHiddenEdges(t *testing.T) {
 // contractCoreEditingSpy counts the adjacency reads that tell the batched
 // fast path from the engine's per-node caller walk.
 type contractCoreEditingSpy struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	inEdges, inEdgeBatches int
 }
 

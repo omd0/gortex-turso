@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/reconcile"
@@ -59,7 +59,7 @@ func TestCheckoutControlReceiptBypassesUnreadyGraph(t *testing.T) {
 }
 
 func TestCheckoutControlScopesBeforeReadiness(t *testing.T) {
-	for _, state := range []store_sqlite.CheckoutState{store_sqlite.CheckoutStateReady, store_sqlite.CheckoutStateUnavailable} {
+	for _, state := range []store_turso.CheckoutState{store_turso.CheckoutStateReady, store_turso.CheckoutStateUnavailable} {
 		t.Run(string(state), func(t *testing.T) {
 			stack := newViewStack(t)
 			stack.setWorktreeState(t, state)
@@ -115,7 +115,7 @@ func TestCheckoutControlDoesNotAdmitImmutableRecovery(t *testing.T) {
 
 func TestCheckoutControlPathAndScopeConfinement(t *testing.T) {
 	stack := newViewStack(t)
-	scope := &checkoutControlScope{RepoPrefix: "repo", Checkout: store_sqlite.Checkout{RootPath: stack.worktreeRoot}}
+	scope := &checkoutControlScope{RepoPrefix: "repo", Checkout: store_turso.Checkout{RootPath: stack.worktreeRoot}}
 	for _, paths := range [][]string{{"../repo/edit.go"}, {filepath.Join(stack.repoRoot, "edit.go")}, {filepath.Join(stack.otherRoot, "other.go")}} {
 		require.Error(t, scope.validateReindexPaths("", paths))
 	}
@@ -295,7 +295,7 @@ func TestCheckoutAdmissionPreservesPrefixCatalogFailure(t *testing.T) {
 	var catalogErr error
 	called := false
 	workspace, project, prefix, served, err := stack.srv.scopeForAutomaticCheckoutWithPrefix(
-		context.Background(), stack.worktreeRoot, func(_ context.Context, checkout store_sqlite.Checkout) (string, error) {
+		context.Background(), stack.worktreeRoot, func(_ context.Context, checkout store_turso.Checkout) (string, error) {
 			called = true
 			require.Equal(t, viewTestWorktree, checkout.CheckoutID, "checkout lookup must succeed before this injected catalog failure")
 			canceled, cancel := context.WithCancel(context.Background())

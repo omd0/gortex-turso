@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -23,7 +23,7 @@ import (
 // newCatalogMCPServer builds a Server over a real sqlite store, which is
 // what gives it a checkout catalog. The in-memory graph used elsewhere has
 // none, so only this shape can show the tools recording identities.
-func newCatalogMCPServer(t *testing.T) (*Server, *indexer.MultiIndexer, *store_sqlite.Catalog, string) {
+func newCatalogMCPServer(t *testing.T) (*Server, *indexer.MultiIndexer, *store_turso.Catalog, string) {
 	t.Helper()
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
@@ -33,7 +33,7 @@ func newCatalogMCPServer(t *testing.T) (*Server, *indexer.MultiIndexer, *store_s
 	cm, err := config.NewConfigManager(cfgPath)
 	require.NoError(t, err)
 
-	store, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -98,7 +98,7 @@ func TestTrackUntrackRepositoryDrivesTheCheckoutLifecycle(t *testing.T) {
 	intents, err := catalog.ListTrackingIntents(ctx, binding.OwnerCheckoutID)
 	require.NoError(t, err)
 	require.Len(t, intents, 1)
-	assert.Equal(t, store_sqlite.IntentSourceMCPTrack, intents[0].SourceKind,
+	assert.Equal(t, store_turso.IntentSourceMCPTrack, intents[0].SourceKind,
 		"the tool call is what is recorded as having asked")
 
 	// The lone tracked repository owns its family's primary corpus, so the
@@ -129,7 +129,7 @@ func TestTrackUntrackRepositoryDrivesTheCheckoutLifecycle(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(extractTextFromContent(t, res.Content)), &payload))
 	assert.Equal(t, "untracked", payload.Status)
 	assert.Equal(t, prefix, payload.Prefix)
-	assert.Equal(t, []string{string(store_sqlite.IntentSourceMCPTrack)}, payload.Revoked)
+	assert.Equal(t, []string{string(store_turso.IntentSourceMCPTrack)}, payload.Revoked)
 
 	assert.Nil(t, mi.GetMetadata(prefix), "the repo leaves the corpus")
 	checkouts, err := catalog.ListCheckouts(ctx, binding.FamilyID)

@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"go.uber.org/zap"
@@ -66,7 +66,7 @@ func runRegisteredLocalBatchImmediateRelations(t *testing.T, crossFile, removeCa
 		after = strings.Replace(after, "value + Callee()", "value + 1", 1)
 	}
 	require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	idx := newProjectionTestIndexer(t, sql)

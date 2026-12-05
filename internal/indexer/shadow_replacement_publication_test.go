@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -25,7 +25,7 @@ func TestShadowReplacementPublishesBaselineOnlyAfterSuccessfulDrain(t *testing.T
 				writeFile(t, file, "package shadow\nfunc Before() int { return 1 }\n")
 				store := builderOpenStore(t, "shadow-publication")
 				if managed {
-					_, handle, beginErr := store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "shadow-positive", LayerID: "shadow-positive-layer", GenerationKind: "commit", TreeOID: "tree", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "resolver", CreatedAt: 1})
+					_, handle, beginErr := store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "shadow-positive", LayerID: "shadow-positive-layer", GenerationKind: "commit", TreeOID: "tree", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "resolver", CreatedAt: 1})
 					require.NoError(t, beginErr)
 					store = handle
 				}

@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // selectedBackendOverBuildingTarget is the production shape of a working-tree
 // delta's contract journal: a selected backend over a building generation
 // whose predecessor (physical0 here) holds an accepted receipt for path.
-func selectedBackendOverBuildingTarget(t *testing.T, path string) (*store_sqlite.Store, *contractCoreStorageBackend) {
+func selectedBackendOverBuildingTarget(t *testing.T, path string) (*store_turso.Store, *contractCoreStorageBackend) {
 	t.Helper()
 	ctx := context.Background()
 	_, store := newSQLiteIndexer(t)
@@ -20,7 +20,7 @@ func selectedBackendOverBuildingTarget(t *testing.T, path string) (*store_sqlite
 	seed := retryReceiptChange(path, "v0", nil)
 	require.NoError(t, primary.BeginBoundaryMutation(ctx, []contractCoreInputChange{seed}))
 	require.NoError(t, primary.AcceptBoundaryMutation(ctx))
-	generation, target, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generation, target, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: "ref_view", GraphID: "graph-retry", LayerID: "retry", CheckoutID: "linked",
 		GenerationKind: DirtyLayerGenerationKind, TreeOID: "tree-retry", CreatedAt: 10,
 	})

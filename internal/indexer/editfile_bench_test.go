@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -47,14 +47,14 @@ func BenchmarkEditFileReindex(b *testing.B) {
 
 	targetRel := os.Getenv("GORTEX_BENCH_TARGET")
 	if targetRel == "" {
-		targetRel = "internal/graph/store_sqlite/store.go"
+		targetRel = "internal/graph/store_turso/store.go"
 	}
 	target := filepath.Join(corpus, targetRel)
 	if _, err := os.Stat(target); err != nil {
 		b.Skipf("target %s not available: %v", target, err)
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "bench.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "bench.sqlite"))
 	if err != nil {
 		b.Fatalf("open sqlite: %v", err)
 	}

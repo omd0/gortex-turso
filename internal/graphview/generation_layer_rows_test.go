@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // writeRowsGeneration publishes a small generation whose rows exercise every
@@ -14,10 +14,10 @@ import (
 // different lines, several kinds into one target, and edges to a target the
 // generation does not carry. (A published generation cannot hold payload at a
 // context path, so the serve filter is exercised by the stack fixture only.)
-func writeRowsGeneration(t *testing.T, store *store_sqlite.Store) int64 {
+func writeRowsGeneration(t *testing.T, store *store_turso.Store) int64 {
 	t.Helper()
 	ctx := context.Background()
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "layer-rows",
 		CheckoutID: testCheckoutID, GenerationKind: "dedicated", TreeOID: "tree-rows", CreatedAt: 900,
 	})
@@ -42,8 +42,8 @@ func writeRowsGeneration(t *testing.T, store *store_sqlite.Store) int64 {
 		edges = append(edges, stackEdge(from, "unresolved::Missing", graph.EdgeCalls, file, 60))
 	}
 	handle.AddBatch(nodes, edges)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: stackRepo, FilePath: file, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: stackRepo, FilePath: file, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}

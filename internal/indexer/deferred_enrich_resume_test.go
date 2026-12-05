@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
@@ -29,9 +29,9 @@ func commitGitRepo(t *testing.T) string {
 	return repo
 }
 
-func openTestSqlite(t *testing.T) *store_sqlite.Store {
+func openTestSqlite(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store

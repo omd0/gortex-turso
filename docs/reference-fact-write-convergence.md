@@ -59,8 +59,8 @@ asserts zero row mutations and WAL growth for identical facts. The changed-targe
 is 92.3%; these figures must not be extrapolated directly to whole-daemon or SSD NAND writes.
 
 ```sh
-go test ./internal/graph/store_sqlite -run '^$' -bench '^BenchmarkRefFactRefreshWrites$' -benchtime=20x -count=3 -benchmem
-go test -race ./internal/graph/store_sqlite -timeout=30m
+go test ./internal/graph/store_turso -run '^$' -bench '^BenchmarkRefFactRefreshWrites$' -benchtime=20x -count=3 -benchmem
+go test -race ./internal/graph/store_turso -timeout=30m
 ```
 
 Correctness tests cover generation/source/target isolation, eligibility boundaries, duplicate-edge

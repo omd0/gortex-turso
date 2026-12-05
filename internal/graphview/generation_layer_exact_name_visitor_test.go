@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestGenerationLayerExactNameVisitorFiltersContextPayloadAndStops(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestGenerationLayerExactNameVisitorFiltersContextPayloadAndStops(t *testing
 }
 
 func TestGenerationLayerExactNamesVisitorPreservesContextBaseAndMasks(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestGenerationLayerExactNamesVisitorPreservesContextBaseAndMasks(t *testing
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	layer := &GenerationLayer{handle: gen, contextPaths: map[string]struct{}{"ctx.go": {}}, covered: map[string]store_sqlite.OwnershipMode{"covered.go": store_sqlite.OwnershipReplace, "deleted.go": store_sqlite.OwnershipDelete}}
+	layer := &GenerationLayer{handle: gen, contextPaths: map[string]struct{}{"ctx.go": {}}, covered: map[string]store_turso.OwnershipMode{"covered.go": store_turso.OwnershipReplace, "deleted.go": store_turso.OwnershipDelete}}
 	view := graph.NewOverlaidViewWithLayer(store, layer)
 	var got []string
 	err = graph.VisitNodesByNamesContext(context.Background(), view, []string{"Shared", "Other"}, func(node *graph.Node) bool { got = append(got, node.ID); return true })
@@ -66,7 +66,7 @@ func TestGenerationLayerExactNamesVisitorPreservesContextBaseAndMasks(t *testing
 }
 
 func TestGenerationLayerExactDeclarationsPreserveContextBaseAndMasks(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestGenerationLayerExactDeclarationsPreserveContextBaseAndMasks(t *testing.
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	layer := &GenerationLayer{handle: gen, contextPaths: map[string]struct{}{"ctx.go": {}}, covered: map[string]store_sqlite.OwnershipMode{"covered.go": store_sqlite.OwnershipReplace, "deleted.go": store_sqlite.OwnershipDelete}}
+	layer := &GenerationLayer{handle: gen, contextPaths: map[string]struct{}{"ctx.go": {}}, covered: map[string]store_turso.OwnershipMode{"covered.go": store_turso.OwnershipReplace, "deleted.go": store_turso.OwnershipDelete}}
 	view := graph.NewOverlaidViewWithLayer(store, layer)
 	var got []string
 	err = graph.VisitNodeDeclarationsByNamesContext(context.Background(), view, []string{"Shared", "Other"}, func(node *graph.Node) bool { got = append(got, node.ID); return true })
@@ -96,7 +96,7 @@ func TestGenerationLayerExactDeclarationsPreserveContextBaseAndMasks(t *testing.
 }
 
 func TestGenerationLayerRepoDeclarationsPreserveContextBaseAndMasks(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestGenerationLayerRepoDeclarationsPreserveContextBaseAndMasks(t *testing.T
 	if err := h.AddBatchChecked([]*graph.Node{base[0], {ID: "repo/covered.go::new", Name: "Shared", RepoPrefix: "repo", FilePath: "repo/covered.go"}, {ID: "foreign/new.go::other", Name: "Shared", RepoPrefix: "foreign", FilePath: "foreign/new.go"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	layer := &GenerationLayer{handle: h, contextPaths: map[string]struct{}{"repo/context.go": {}}, covered: map[string]store_sqlite.OwnershipMode{"repo/covered.go": store_sqlite.OwnershipReplace, "repo/deleted.go": store_sqlite.OwnershipDelete}}
+	layer := &GenerationLayer{handle: h, contextPaths: map[string]struct{}{"repo/context.go": {}}, covered: map[string]store_turso.OwnershipMode{"repo/covered.go": store_turso.OwnershipReplace, "repo/deleted.go": store_turso.OwnershipDelete}}
 	view := graph.NewOverlaidViewWithLayer(store, layer)
 	var got []string
 	if err := graph.VisitNodeDeclarationsByNamesInRepoContext(t.Context(), view, []string{"Shared", "Missing"}, "repo", func(n *graph.Node) bool { got = append(got, n.ID); return true }); err != nil {

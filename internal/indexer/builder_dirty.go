@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -284,8 +284,8 @@ func (b *SparseGenerationBuilder) BuildDirtyLayer(
 		changes = delta
 		entries := manifestDeltaEntries(req.parentManifest, next)
 		manifest = &generationInputManifest{
-			meta: store_sqlite.InputManifestMeta{
-				ManifestVersion: store_sqlite.InputManifestVersion,
+			meta: store_turso.InputManifestMeta{
+				ManifestVersion: store_turso.InputManifestVersion,
 				IsFull:          false,
 				EntryCount:      len(entries),
 				PolicyDigest:    policy,
@@ -452,7 +452,7 @@ func (b *SparseGenerationBuilder) BuildDirtyLayer(
 	report.BatchRemaining = remaining
 	report.outpacedSample = outpaced && err == nil && generationID > 0
 	report.dirtySample = before
-	report.WAL = store_sqlite.WALWrittenBetween(walMark, b.Store.WALWriteMark())
+	report.WAL = store_turso.WALWrittenBetween(walMark, b.Store.WALWriteMark())
 	b.logWorkingTreeBuild(req, generationID, report, err)
 	report.ChainFallbackReason = req.chainFallbackReason
 	report.ChainDepth = 1
@@ -475,7 +475,7 @@ func (b *SparseGenerationBuilder) BuildDirtyLayer(
 // grouped projection, no node decoding), the newest generation winning per
 // file. It walks at most maxChainWalkDepth working-tree generations and stops
 // at the first row that is not one.
-func dirtyChainLanguageCensus(ctx context.Context, store *store_sqlite.Store, top int64, repoPrefix string) map[string]map[string]int {
+func dirtyChainLanguageCensus(ctx context.Context, store *store_turso.Store, top int64, repoPrefix string) map[string]map[string]int {
 	census := map[string]map[string]int{}
 	if store == nil {
 		return census
@@ -529,14 +529,14 @@ func chainManifestAdmitter(parent resolvedManifest, snap gitstate.DirtySnapshot,
 	for _, content := range snap.Contents {
 		contents[path.Clean(content.Path)] = content
 	}
-	return func(p string) store_sqlite.InputManifestAdmission {
-		if prior, ok := parent.entry(p); ok && prior.State == store_sqlite.InputManifestPresent {
+	return func(p string) store_turso.InputManifestAdmission {
+		if prior, ok := parent.entry(p); ok && prior.State == store_turso.InputManifestPresent {
 			if content, sampled := contents[p]; sampled && prior.Mode == content.Mode && prior.ContentSHA256 == content.SHA256 {
 				return prior.Admission
 			}
 		}
 		if admit == nil {
-			return store_sqlite.InputManifestAdmitted
+			return store_turso.InputManifestAdmitted
 		}
 		return admit(p)
 	}
@@ -916,7 +916,7 @@ func partialWorkingTreeManifest(
 	batch []LayerPathChange,
 	policy string,
 ) (*generationInputManifest, string) {
-	state := resolvedManifest{policy: policy, entries: map[string]store_sqlite.InputManifestEntry{}}
+	state := resolvedManifest{policy: policy, entries: map[string]store_turso.InputManifestEntry{}}
 	if chained {
 		for p, e := range parent.entries {
 			state.entries[p] = e
@@ -929,11 +929,11 @@ func partialWorkingTreeManifest(
 			delete(state.entries, change.Path)
 		}
 	}
-	var entries []store_sqlite.InputManifestEntry
+	var entries []store_turso.InputManifestEntry
 	if chained {
 		entries = manifestDeltaEntries(parent, state)
 	} else {
-		entries = make([]store_sqlite.InputManifestEntry, 0, len(state.entries))
+		entries = make([]store_turso.InputManifestEntry, 0, len(state.entries))
 		for _, e := range state.entries {
 			entries = append(entries, e)
 		}
@@ -951,8 +951,8 @@ func partialWorkingTreeManifest(
 		fmt.Fprintf(h, "\x00%s\x00%s\x00%s\x00%s\x00%s", p, e.State, e.Mode, e.ContentSHA256, e.Admission)
 	}
 	return &generationInputManifest{
-		meta: store_sqlite.InputManifestMeta{
-			ManifestVersion: store_sqlite.InputManifestVersion,
+		meta: store_turso.InputManifestMeta{
+			ManifestVersion: store_turso.InputManifestVersion,
 			IsFull:          !chained,
 			EntryCount:      len(entries),
 			PolicyDigest:    policy,

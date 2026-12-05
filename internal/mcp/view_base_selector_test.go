@@ -16,7 +16,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -487,7 +487,7 @@ func TestBaseSelectorStillAdmitsSourceEdits(t *testing.T) {
 
 	// The gate is not disarmed: an unresolved automatic checkout now waits
 	// within this request's budget and refuses without reaching a write leaf.
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 	fallbackReached := false
 	refused, err := stack.callWithView(t, stack.worktreeRoot, "edit_file",
 		map[string]any{"wait_deadline": time.Now().Add(100 * time.Millisecond).Format(time.RFC3339Nano)},
@@ -566,7 +566,7 @@ func TestBaseSelectorDeclinesToClaimLanguageServerCompleteness(t *testing.T) {
 // exemption is observable rather than byte-identical.
 func TestNonStrictFallbackEvaluatesItsCapabilityContract(t *testing.T) {
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol",
 		map[string]any{optionalCapabilitiesArgName: string(graphview.CapSearchText)},

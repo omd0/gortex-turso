@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type contractAttachmentReadFunc func(context.Context, graph.ContractAttachmentKey) (*graph.ContractAttachment, error)
@@ -58,7 +58,7 @@ func TestContractAnalysisCheckedShapeRefusesCorrectionAfterSelection(t *testing.
 	require.NoError(t, err)
 	defer v.Close()
 	// An administrative correction cannot be mistaken for an empty shape.
-	correction, err := s.BeginDerivedCorrection(context.Background(), store_sqlite.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := s.BeginDerivedCorrection(context.Background(), store_turso.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(context.Background(), nil, nil, []*graph.Node{{ID: shape.ID, Kind: shape.Kind, FilePath: shape.FilePath, RepoPrefix: "repo", Meta: map[string]any{"shape": &contracts.Shape{Kind: "string"}}}}))
 	got, err := v.ShapeNode(context.Background(), shape.ID)
@@ -92,7 +92,7 @@ func TestContractAnalysisCheckedTraversalRefusesCorrectionAfterSelection(t *test
 	require.Len(t, all, 2)
 	_, err = v.NodesContext(t.Context(), 1)
 	require.Error(t, err)
-	correction, err := s.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := s.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(t.Context(), nil, nil, []*graph.Node{{ID: shape.ID, Kind: shape.Kind, FilePath: shape.FilePath, RepoPrefix: "repo", Meta: map[string]any{"shape": &contracts.Shape{Kind: "string"}}}}))
 	nodes, err = v.NodesByKindsContext(t.Context(), []graph.NodeKind{graph.KindContract})
@@ -108,7 +108,7 @@ func TestContractAnalysisCheckedTraversalRefusesCorrectionAfterSelection(t *test
 	require.NoError(t, err)
 }
 
-func isolatedContractPayload(t *testing.T, s *store_sqlite.Store, route string, complete bool) (*store_sqlite.Store, *graph.Node, *graph.Node) {
+func isolatedContractPayload(t *testing.T, s *store_turso.Store, route string, complete bool) (*store_turso.Store, *graph.Node, *graph.Node) {
 	t.Helper()
 	id, handle := beginTestGeneration(t, s, "isolated-contract-analysis")
 	source := &graph.Node{ID: "repo/handler.go::serve", Kind: graph.KindFunction, FilePath: "repo/handler.go", RepoPrefix: "repo", Meta: map[string]any{"body": "selected-core"}}
@@ -119,11 +119,11 @@ func isolatedContractPayload(t *testing.T, s *store_sqlite.Store, route string, 
 		"contract_owner_repo_prefix": "repo", "contract_owner_type": "http", "contract_owner_symbol_id": source.ID, "contract_owner_meta": target.Meta["contract_meta"],
 	}}
 	handle.AddBatch([]*graph.Node{target, shape}, []*graph.Edge{edge})
-	state := store_sqlite.ProducerStateIncomplete
+	state := store_turso.ProducerStateIncomplete
 	if complete {
-		state = store_sqlite.ProducerStateComplete
+		state = store_turso.ProducerStateComplete
 	}
-	require.NoError(t, handle.SetProducerState(store_sqlite.ProducerCompleteness{Producer: string(CapContracts), State: state}))
+	require.NoError(t, handle.SetProducerState(store_turso.ProducerCompleteness{Producer: string(CapContracts), State: state}))
 	publishTestGeneration(t, s, id)
 	return handle, source, shape
 }

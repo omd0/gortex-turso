@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -91,7 +91,7 @@ func requireMeasuredWriterWrite(t *testing.T, name string, record *PublicationPh
 // unrelated writer committing a larger transaction while the first attempt is
 // held mid-patch, neither receipt counts the other's or the unrelated writes.
 func TestEditWriterWriteBelongsToServingAttempt(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "writer.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "writer.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	root, idx, w := writerWriteFixture(t, store, map[string]string{
@@ -148,7 +148,7 @@ func TestEditWriterWriteBelongsToServingAttempt(t *testing.T) {
 	for i := range 200 {
 		fmt.Fprintf(&body, "func Large%03d() { Small(); Large() }\n", i)
 	}
-	runStart := store_sqlite.WriteMark()
+	runStart := store_turso.WriteMark()
 	first, firstTicket := edit("large.go", body.String())
 	select {
 	case <-entered:
@@ -170,7 +170,7 @@ func TestEditWriterWriteBelongsToServingAttempt(t *testing.T) {
 		nodes = append(nodes, &graph.Node{ID: fmt.Sprintf("unrelated/u.go::U%04d", i), Kind: graph.KindFunction, Name: fmt.Sprintf("U%04d", i),
 			FilePath: "unrelated/u.go", StartLine: i + 1, EndLine: i + 1, Language: "go", Meta: map[string]any{"doc": strings.Repeat("x", 512)}})
 	}
-	mark := store_sqlite.WriteMark()
+	mark := store_turso.WriteMark()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -181,7 +181,7 @@ func TestEditWriterWriteBelongsToServingAttempt(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the unrelated writer did not commit while the first attempt was held")
 	}
-	unrelated := store_sqlite.WriteMark().Since(mark)
+	unrelated := store_turso.WriteMark().Since(mark)
 	unrelatedBytes := float64(unrelated.WriterMainWriteBytes + unrelated.WriterWALWriteBytes)
 	require.Positive(t, unrelatedBytes, "the unrelated batch wrote through the writer connection")
 	unblock()
@@ -190,7 +190,7 @@ func TestEditWriterWriteBelongsToServingAttempt(t *testing.T) {
 	}
 
 	firstWriter, secondWriter := writerWriteOf(t, first), writerWriteOf(t, second)
-	run := store_sqlite.WriteMark().Since(runStart)
+	run := store_turso.WriteMark().Since(runStart)
 	runBytes := float64(run.WriterMainWriteBytes + run.WriterWALWriteBytes)
 	owned := writerNumber(t, firstWriter, "xwrite_bytes") + writerNumber(t, secondWriter, "xwrite_bytes")
 	t.Logf("writer bytes: run=%.0f first+second=%.0f unrelated=%.0f; first=%v second=%v", runBytes, owned, unrelatedBytes, firstWriter, secondWriter)
@@ -214,7 +214,7 @@ func TestEditWriterWriteUnavailableIsNull(t *testing.T) {
 	}{
 		{"in_memory_graph", "not_a_sqlite_store", func(*testing.T) graph.Store { return graph.New() }},
 		{"sqlite_without_writer_connection", "no_dedicated_writer_connection", func(t *testing.T) graph.Store {
-			s, err := store_sqlite.Open(":memory:")
+			s, err := store_turso.Open(":memory:")
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 			return s

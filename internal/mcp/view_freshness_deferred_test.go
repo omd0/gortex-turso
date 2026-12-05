@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -22,12 +22,12 @@ func TestRequireFreshComposesTheStackOnlyAfterTheWait(t *testing.T) {
 	stack := newViewStack(t)
 	caughtUp := writeCaughtUpDirtyGeneration(t, stack)
 	require.NoError(t, stack.store.Catalog().SetViewGenerationState(
-		context.Background(), stack.dirty, store_sqlite.ViewGenerationFailed))
+		context.Background(), stack.dirty, store_turso.ViewGenerationFailed))
 	heldDuringWait := -1
 	waiter := &fakeFreshnessWaiter{
 		answer: func(call int, checkoutID, root string) (*indexer.CheckoutRefreshTicket, error) {
 			heldDuringWait = stack.leases.Held()
-			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_sqlite.RouteActive)
+			routeViewCheckout(t, stack.store, stack.graphID, stack.commit, caughtUp, store_turso.RouteActive)
 			return settledTicket(checkoutID, root, uint64(caughtUp)), nil
 		},
 	}
@@ -53,7 +53,7 @@ func TestRequireFreshComposesTheStackOnlyAfterTheWait(t *testing.T) {
 func TestAnOrdinaryRequestStillComposesTheStackItAnswersFrom(t *testing.T) {
 	stack := newViewStack(t)
 	require.NoError(t, stack.store.Catalog().SetViewGenerationState(
-		context.Background(), stack.dirty, store_sqlite.ViewGenerationFailed))
+		context.Background(), stack.dirty, store_turso.ViewGenerationFailed))
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol", map[string]any{
 		"view": map[string]any{"kind": "worktree", "path": stack.worktreeRoot},
 	}, captureReader(stack.srv, new(graph.Reader)))

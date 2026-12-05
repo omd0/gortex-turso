@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -66,9 +66,9 @@ func TestContractCoordinatorRetiresDuplicateLoserAndKeepsWinner(t *testing.T) {
 	require.Equal(t, winner.Payload.ViewGeneration(), header.PayloadGeneration)
 	require.NoError(t, f.store.RetirePayloadGeneration(t.Context(), a.Payload.ViewGeneration(), f.leases.InUse))
 	require.NoError(t, f.store.RetirePayloadGeneration(t.Context(), b.Payload.ViewGeneration(), f.leases.InUse))
-	generations, err := f.store.Catalog().ListViewGenerations(t.Context(), store_sqlite.ViewGenerationFilter{OwnerKind: "dedicated_graph"})
+	generations, err := f.store.Catalog().ListViewGenerations(t.Context(), store_turso.ViewGenerationFilter{OwnerKind: "dedicated_graph"})
 	require.NoError(t, err)
 	for _, generation := range generations {
-		require.NotEqual(t, store_sqlite.ViewGenerationBuilding, generation.State, "the duplicate reservation must retire after the worker releases its lease")
+		require.NotEqual(t, store_turso.ViewGenerationBuilding, generation.State, "the duplicate reservation must retire after the worker releases its lease")
 	}
 }

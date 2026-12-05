@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -29,7 +29,7 @@ import (
 )
 
 type searchMetadataPoolStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed    atomic.Bool
 	entered  chan struct{}
 	query    chan struct{}
@@ -62,7 +62,7 @@ func searchReaderWaitFixture(t *testing.T) (*Server, *searchMetadataPoolStore, c
 	root := t.TempDir()
 	path := filepath.Join(root, "main.go")
 	require.NoError(t, os.WriteFile(path, []byte("package probe\n\nfunc TargetBefore() int { return 1 }\n\nfunc NeighborBefore() int { return 2 }\n"), 0o600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "search-reader.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "search-reader.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	backend := &searchMetadataPoolStore{Store: sql, entered: make(chan struct{}), query: make(chan struct{}), returned: make(chan error, 1)}

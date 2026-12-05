@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
@@ -23,7 +23,7 @@ import (
 
 type ContractFollowupCaptureOptions struct {
 	Context             context.Context
-	Store               *store_sqlite.Store
+	Store               *store_turso.Store
 	Materializer        *graphview.Materializer
 	MultiIndexer        *MultiIndexer
 	Registry            *parser.Registry
@@ -148,7 +148,7 @@ func NewContractFollowupSourceCapture(options ContractFollowupCaptureOptions) Co
 			}
 			receiver = prepared.sources[len(prepared.sources)-1].Handle
 		}
-		publicationSources := make(map[string]*store_sqlite.Store, len(names))
+		publicationSources := make(map[string]*store_turso.Store, len(names))
 		for _, name := range names {
 			state, sourceErr := graph.ComposeContractInputState(name, checkout, inputs.Witnesses)
 			if sourceErr != nil {
@@ -260,7 +260,7 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 			releaseSnapshot()
 		}
 	}()
-	handles := []*store_sqlite.Store{}
+	handles := []*store_turso.Store{}
 	if prepared == nil {
 		lease := options.Materializer.Leases.Acquire(0)
 		release = append(release, lease.Release)
@@ -277,7 +277,7 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 		}
 	}
 	readers := make(map[string]graph.Reader)
-	handlesByRepo := make(map[string][]*store_sqlite.Store)
+	handlesByRepo := make(map[string][]*store_turso.Store)
 	if options.selectedInputs != nil {
 		readers = options.selectedInputs.SourceReaders()
 		ids := []int64{}
@@ -571,7 +571,7 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 						// complete. A row whose core-write window is open is
 						// admitted in flight: the job's stamp scans see the window,
 						// and its first read of the file waits for it to close.
-						var state store_sqlite.ContractReceiptWriteState
+						var state store_turso.ContractReceiptWriteState
 						if !row.Deleted && !row.Accepted {
 							state = repoHandles[i].ContractReceiptWriteStates(repo, actor, []string{path})[path]
 						}
@@ -704,8 +704,8 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 				break
 			}
 		}
-		snapshot.WindowLastCloses = func(paths []string, before time.Time) ([]store_sqlite.ContractCoreWindowClose, []string) {
-			var closes []store_sqlite.ContractCoreWindowClose
+		snapshot.WindowLastCloses = func(paths []string, before time.Time) ([]store_turso.ContractCoreWindowClose, []string) {
+			var closes []store_turso.ContractCoreWindowClose
 			var missing []string
 			for _, path := range paths {
 				found := false
@@ -830,7 +830,7 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 		}
 	}
 	sort.Slice(projectionIDs, func(i, j int) bool { return projectionIDs[i] < projectionIDs[j] })
-	snapshot.CaptureProjectionWitness = func(ctx context.Context) (*store_sqlite.PayloadInputWitness, error) {
+	snapshot.CaptureProjectionWitness = func(ctx context.Context) (*store_turso.PayloadInputWitness, error) {
 		return options.Store.CapturePayloadInputWitness(ctx, projectionIDs)
 	}
 	snapshot.positiveNameCapture = func(ctx context.Context, budget int64) (*contractPositiveNameProjection, error) {
@@ -863,11 +863,11 @@ func captureAcceptedContractFiles(ctx context.Context, options ContractFollowupC
 // projection completes DI ownership across edge-only layers and aliases. Spring
 // and Java candidates are reselected through the same captured source reader;
 // replacements and file/identity masks can remove or change a physical candidate.
-func readContractFollowupSeeds(ctx context.Context, reader graph.Reader, handles []*store_sqlite.Store, repo string) ([]*graph.Node, []*graph.Edge, bool, error) {
+func readContractFollowupSeeds(ctx context.Context, reader graph.Reader, handles []*store_turso.Store, repo string) ([]*graph.Node, []*graph.Edge, bool, error) {
 	if len(handles) == 0 {
 		return nil, nil, false, nil
 	}
-	native, nativeReader := reader.(*store_sqlite.Store)
+	native, nativeReader := reader.(*store_turso.Store)
 	if reader == nil || nativeReader && native == nil {
 		return nil, nil, false, graph.ErrContractProjectionUnsupported
 	}
@@ -1017,7 +1017,7 @@ const (
 // row as captured and could not wait for the window. An unaccepted row this
 // process never wrote (seq 0) was left by a mutation of an earlier process,
 // and a deleted row in the census contradicts it: both are stuck.
-func contractCaptureRowAdmission(row *graph.ContractBoundaryReceipt, state store_sqlite.ContractReceiptWriteState, scanned bool) contractCaptureAdmission {
+func contractCaptureRowAdmission(row *graph.ContractBoundaryReceipt, state store_turso.ContractReceiptWriteState, scanned bool) contractCaptureAdmission {
 	switch {
 	case row.Deleted:
 		return contractCaptureStuck
@@ -1035,7 +1035,7 @@ func contractCaptureRowAdmission(row *graph.ContractBoundaryReceipt, state store
 // Inventory discovery uses physical indexed rows, while ownership is selected
 // through the same checked file masks as constant sidecars. An accepted empty
 // file has an inventory row; a tombstoned file does not.
-func captureAcceptedContractInventory(ctx context.Context, core graph.Reader, handles []*store_sqlite.Store, repo string) (map[string]graph.FileMetaRow, error) {
+func captureAcceptedContractInventory(ctx context.Context, core graph.Reader, handles []*store_turso.Store, repo string) (map[string]graph.FileMetaRow, error) {
 	candidates := make(map[string]bool)
 	for _, handle := range handles {
 		rows, e := handle.FileMetasForRepoContext(ctx, repo)

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/clones"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type cloneProjectionCountingStore struct {
@@ -56,7 +56,7 @@ func TestSQLiteCloneCorpusSurvivesReloadAndWarmReplay(t *testing.T) {
 	writeFile(t, filepath.Join(repo, "main.go"), cloneRepoSource)
 	dbPath := filepath.Join(t.TempDir(), "clone.sqlite")
 
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	idx := newTestIndexer(store)
 	_, err = idx.Index(repo)
@@ -64,7 +64,7 @@ func TestSQLiteCloneCorpusSurvivesReloadAndWarmReplay(t *testing.T) {
 	require.Len(t, similarToEdges(store), 2, "cold SQLite index must emit the symmetric clone pair")
 	require.NoError(t, store.Close())
 
-	reopened, err := store_sqlite.Open(dbPath)
+	reopened, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = reopened.Close() })
 	require.Len(t, similarToEdges(reopened), 2, "clone edges must survive SQLite reopen")

@@ -7,12 +7,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search/rerank"
 )
 
 func TestCentralityPresenceTimingUsesRealCoreAndPreservesScores(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{{ID: "repo/a.go::A", Kind: graph.KindFunction, FilePath: "repo/a.go", RepoPrefix: "repo"}, {ID: "repo/b.go::B", Kind: graph.KindFunction, FilePath: "repo/b.go", RepoPrefix: "repo"}}, []*graph.Edge{{From: "repo/a.go::A", To: "repo/b.go::B", Kind: graph.EdgeCalls, Meta: map[string]any{"origin": "static"}}})

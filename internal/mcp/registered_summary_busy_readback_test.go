@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/pathkey"
 	"github.com/zzet/gortex/internal/query"
@@ -45,7 +45,7 @@ func testRegisteredFullAckSummaryStoreDeadline(t *testing.T, scenario string) {
 	const own = "func OwnSummaryEdit() int { return 2 }"
 	const ownID = "main.go::OwnSummaryEdit"
 	require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "summary.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "summary.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	idx := newProjectionTestIndexer(t, sql)

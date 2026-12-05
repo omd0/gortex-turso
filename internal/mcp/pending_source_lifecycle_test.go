@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/reconcile"
 )
@@ -129,18 +129,18 @@ func TestPendingSourceRegistryDropsDeadCheckoutIncarnation(t *testing.T) {
 	for _, scenario := range []string{"removed", "reincarnated", "grace", "catalog error"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
-			store, err := store_sqlite.Open(filepath.Join(root, "store.sqlite"))
+			store, err := store_turso.Open(filepath.Join(root, "store.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = store.Close() })
 			catalog := store.Catalog()
 			ctx := context.Background()
-			require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+			require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 				FamilyID: "family", CommonDirIdentity: filepath.Join(root, ".git"), State: reconcile.FamilyStateReady,
 			}))
-			checkout := store_sqlite.Checkout{
+			checkout := store_turso.Checkout{
 				CheckoutID: "checkout", Incarnation: "old", FamilyID: "family", RootPath: root,
-				GitDir: filepath.Join(root, ".git"), AdminName: "primary", State: store_sqlite.CheckoutStateReady,
-				DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+				GitDir: filepath.Join(root, ".git"), AdminName: "primary", State: store_turso.CheckoutStateReady,
+				DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 			}
 			require.NoError(t, catalog.UpsertCheckout(ctx, checkout))
 			s := &Server{graph: store}
@@ -160,7 +160,7 @@ func TestPendingSourceRegistryDropsDeadCheckoutIncarnation(t *testing.T) {
 				current.markCommitted("new bytes", 9)
 				current.recordGraph(checkoutOutcome(current, mutationReindexOutcome{Err: context.DeadlineExceeded}))
 			case "grace":
-				checkout.State = store_sqlite.CheckoutStateRemovalGrace
+				checkout.State = store_turso.CheckoutStateRemovalGrace
 				require.NoError(t, catalog.UpsertCheckout(ctx, checkout))
 			case "catalog error":
 				require.NoError(t, store.Close())

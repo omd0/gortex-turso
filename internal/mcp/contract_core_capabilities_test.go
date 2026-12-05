@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
 	"github.com/zzet/gortex/internal/search/rerank"
@@ -20,7 +20,7 @@ import (
 // SQLite store whose content index holds one section.
 func newContractCoreContentServer(t *testing.T) *Server {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "content.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "content.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddNode(&graph.Node{
@@ -68,7 +68,7 @@ func TestContractCoreContentChannelKeepsDocNodeOnPrimarySession(t *testing.T) {
 // Binding a wrapped reader to a request context binds the selected reader and
 // keeps the contract filter, the contract set and the edge timing.
 func TestContractCoreBindReadContextKeepsEdgeFilter(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "bind.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "bind.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{
@@ -113,7 +113,7 @@ func TestContractCoreBindReadContextKeepsEdgeFilter(t *testing.T) {
 			core := bound.(contractCoreWrapped).contractCore()
 			require.Equal(t, tc.ids, core.contractIDs)
 			require.Same(t, timing, core.edgeTiming)
-			boundStore, ok := contractCoreSelectedReader(bound).(*store_sqlite.Store)
+			boundStore, ok := contractCoreSelectedReader(bound).(*store_turso.Store)
 			require.True(t, ok)
 			require.NotSame(t, store, boundStore, "the selected store is bound to the request")
 			require.ElementsMatch(t, tc.want, callers(bound), "the bound reader still filters adjacency")
@@ -128,7 +128,7 @@ func TestContractCoreBindReadContextKeepsEdgeFilter(t *testing.T) {
 
 // allNodesCountingStore counts full node-table reads behind the wrapper.
 type allNodesCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	allNodes int
 }
 
@@ -141,7 +141,7 @@ func (s *allNodesCountingStore) AllNodes() []*graph.Node {
 // through the wrapper without reading the whole node table, and a selected
 // reader without the ID projection answers from its own kind iterators.
 func TestContractCoreNodeIDsByKindsSkipsAllNodes(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "ids.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "ids.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{
@@ -187,7 +187,7 @@ func (e fixedQueryEmbedder) Close() error    { return nil }
 // The post-rerank cosine refinement reads the selected reader's stored
 // vectors through the wrapper, and refines nothing when that reader has none.
 func TestContractCoreCosineRefinementReadsSelectedVectors(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "vectors.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "vectors.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	ids := []string{"repo/a.go::A", "repo/a.go::B", "repo/a.go::C"}
@@ -229,7 +229,7 @@ func TestContractCoreSearchAssistKeepsExactNameRescue(t *testing.T) {
 	for _, installed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("runtime_installed_%v", installed), func(t *testing.T) {
 			s := newContractCoreContentServer(t)
-			store := s.graph.(*store_sqlite.Store)
+			store := s.graph.(*store_turso.Store)
 			store.AddNode(&graph.Node{ID: "repo/a.go::BillingInvoice", Name: "BillingInvoice", Kind: graph.KindFunction, FilePath: "repo/a.go", RepoPrefix: "repo"})
 			s.engine = query.NewEngine(store)
 			s.engine.SetSearch(search.NewSwappable(search.NewNull()))
@@ -270,7 +270,7 @@ func TestContractCoreFileNodesContextKeepsDeadline(t *testing.T) {
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "files.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "files.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddNode(node)

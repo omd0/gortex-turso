@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const attributionCensusBenchmarkEdges = 100_000
@@ -57,9 +57,9 @@ func BenchmarkPostBareAttributionCensusSQLite100K(b *testing.B) {
 	}
 }
 
-func buildAttributionCensusSQLiteBenchmarkStore(b *testing.B) *store_sqlite.Store {
+func buildAttributionCensusSQLiteBenchmarkStore(b *testing.B) *store_turso.Store {
 	b.Helper()
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "attribution-census.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "attribution-census.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}

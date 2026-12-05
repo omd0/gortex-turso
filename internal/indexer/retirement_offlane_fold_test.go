@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A stepped fold releases its build permit before copying. Its exact source
@@ -29,7 +29,7 @@ func TestAgedRetirementDrainsUnrelatedGenerationDuringAPausedOffLaneFold(t *test
 	oldest, found, err := f.catalog.GetViewGeneration(t.Context(), trigger.DirtyGenerationID)
 	require.NoError(t, err)
 	require.True(t, found)
-	obsolete, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	obsolete, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: oldest.OwnerKind, GraphID: oldest.GraphID, LayerID: oldest.LayerID,
 		CheckoutID: oldest.CheckoutID, GenerationKind: oldest.GenerationKind,
 		ConfigHash: "unrelated-retirement", ExtractorVersions: oldest.ExtractorVersions,
@@ -39,7 +39,7 @@ func TestAgedRetirementDrainsUnrelatedGenerationDuringAPausedOffLaneFold(t *test
 	node := &graph.Node{ID: builderRepoPrefix + "/obsolete.go::Obsolete", Kind: graph.KindFunction,
 		Name: "Obsolete", FilePath: builderRepoPrefix + "/obsolete.go", RepoPrefix: builderRepoPrefix}
 	handle.AddNode(node)
-	require.NoError(t, f.catalog.SetViewGenerationState(t.Context(), obsolete, store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationBuilding))
+	require.NoError(t, f.catalog.SetViewGenerationState(t.Context(), obsolete, store_turso.ViewGenerationFailed, store_turso.ViewGenerationBuilding))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	entered, permit, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
@@ -81,7 +81,7 @@ func TestAgedRetirementDrainsUnrelatedGenerationDuringAPausedOffLaneFold(t *test
 	require.False(t, c.gate.Stats().Active, "the real stepped fold released its permit before pausing")
 	sources := c.foldingChain()
 	require.Len(t, sources, trigger.DirtyChainDepth)
-	building, err := f.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{States: []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationBuilding}})
+	building, err := f.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{States: []store_turso.ViewGenerationState{store_turso.ViewGenerationBuilding}})
 	require.NoError(t, err)
 	var output int64
 	for _, row := range building {
@@ -97,7 +97,7 @@ func TestAgedRetirementDrainsUnrelatedGenerationDuringAPausedOffLaneFold(t *test
 		require.NoError(t, err)
 		require.True(t, found)
 		progress, err := f.store.RetirePayloadGenerationQuantum(ctx, id, l.deferredRetirementInUse)
-		require.True(t, errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) || errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced), "generation %d protection: %v", id, err)
+		require.True(t, errors.Is(err, store_turso.ErrPayloadGenerationInUse) || errors.Is(err, store_turso.ErrCatalogGenerationReferenced), "generation %d protection: %v", id, err)
 		require.Zero(t, progress.ChunksCommitted)
 		require.Zero(t, progress.RowsDeleted)
 		require.False(t, progress.CatalogRemoved)

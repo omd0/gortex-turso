@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -23,7 +23,7 @@ func TestNameOnlySearchKeepsLiteralSubstringAndPathScope(t *testing.T) {
 			root := t.TempDir()
 			require.NoError(t, os.WriteFile(filepath.Join(root, "selected.go"), []byte("package probe\n\nfunc AlphaNeed_leHandler() {}\nfunc AlphaNeedXleHandler() {}\nfunc HiddenBody() { _ = `AbsentLiteral` }\nfunc KeyHandler() {}\n"), 0o600))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "other.go"), []byte("package probe\n\nfunc OtherNeed_leHandler() {}\n"), 0o600))
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "names.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "names.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			idx := newProjectionTestIndexer(t, store)

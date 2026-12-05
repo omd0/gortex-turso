@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Additional acceptance for the named-error cleanup seam. This uses the real
@@ -40,7 +40,7 @@ func TestClaimedPanickedPhysicalLeaderMarksAttemptFailed(t *testing.T) {
 	}
 	catalog := f.builder.Store.Catalog()
 	row, found, err := catalog.GetViewGeneration(ctx, generationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationFailed {
+	if err != nil || !found || row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("panicked payload did not finish abandonment: %+v found=%v err=%v", row, found, err)
 	}
 	publication, found, err := catalog.DedicatedBasePublication(ctx, f.publisher.authority.GraphID)

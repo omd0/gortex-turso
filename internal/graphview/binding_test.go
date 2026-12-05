@@ -6,13 +6,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // seedBindingCheckout writes one checkout row under the shared test family.
-func seedBindingCheckout(t *testing.T, store *store_sqlite.Store, id, root string, mode store_sqlite.CheckoutMode, state store_sqlite.CheckoutState) {
+func seedBindingCheckout(t *testing.T, store *store_turso.Store, id, root string, mode store_turso.CheckoutMode, state store_turso.CheckoutState) {
 	t.Helper()
-	if err := store.Catalog().UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	if err := store.Catalog().UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID:    id,
 		Incarnation:   "inc-" + id,
 		FamilyID:      testFamilyID,
@@ -37,8 +37,8 @@ func TestCheckoutForPathPicksTheInnermostCheckout(t *testing.T) {
 	base := t.TempDir()
 	outer := filepath.Join(base, "repo")
 	inner := filepath.Join(outer, "worktrees", "feature")
-	seedBindingCheckout(t, store, "co-outer", outer, store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutStateReady)
-	seedBindingCheckout(t, store, "co-inner", inner, store_sqlite.CheckoutModeAutomatic, store_sqlite.CheckoutStateReady)
+	seedBindingCheckout(t, store, "co-outer", outer, store_turso.CheckoutModeDedicated, store_turso.CheckoutStateReady)
+	seedBindingCheckout(t, store, "co-inner", inner, store_turso.CheckoutModeAutomatic, store_turso.CheckoutStateReady)
 
 	ctx := context.Background()
 	families := []string{testFamilyID}
@@ -87,7 +87,7 @@ func TestCheckoutForPathResolvesCanonicalAlias(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	seedBindingCheckout(t, store, "co-real", realRoot,
-		store_sqlite.CheckoutModeAutomatic, store_sqlite.CheckoutStateReady)
+		store_turso.CheckoutModeAutomatic, store_turso.CheckoutStateReady)
 
 	checkout, found, err := CheckoutForPath(context.Background(), store.Catalog(),
 		[]string{testFamilyID}, filepath.Join(aliasParent, "repo", "internal"))
@@ -129,9 +129,9 @@ func TestCheckoutForPathRanksCanonicalNestedAliases(t *testing.T) {
 		}
 	}
 	seedBindingCheckout(t, store, "co-outer", filepath.Join(longAlias, "outer"),
-		store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutStateReady)
+		store_turso.CheckoutModeDedicated, store_turso.CheckoutStateReady)
 	seedBindingCheckout(t, store, "co-inner", filepath.Join(shortAlias, "outer", "inner"),
-		store_sqlite.CheckoutModeAutomatic, store_sqlite.CheckoutStateReady)
+		store_turso.CheckoutModeAutomatic, store_turso.CheckoutStateReady)
 
 	checkout, found, err := CheckoutForPath(context.Background(), store.Catalog(),
 		[]string{testFamilyID}, filepath.Join(queryAlias, "outer", "inner", "file.go"))
@@ -146,16 +146,16 @@ func TestCheckoutForPathRanksCanonicalNestedAliases(t *testing.T) {
 func TestServesAutomaticViewRequiresLiveAndAutomatic(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		state store_sqlite.CheckoutState
-		mode  store_sqlite.CheckoutMode
+		state store_turso.CheckoutState
+		mode  store_turso.CheckoutMode
 		want  bool
 	}{
-		{"live automatic", store_sqlite.CheckoutStateReady, store_sqlite.CheckoutModeAutomatic, true},
-		{"live dedicated", store_sqlite.CheckoutStateReady, store_sqlite.CheckoutModeDedicated, false},
-		{"unavailable automatic", store_sqlite.CheckoutStateUnavailable, store_sqlite.CheckoutModeAutomatic, false},
-		{"reconciling automatic", store_sqlite.CheckoutStateReconciling, store_sqlite.CheckoutModeAutomatic, false},
+		{"live automatic", store_turso.CheckoutStateReady, store_turso.CheckoutModeAutomatic, true},
+		{"live dedicated", store_turso.CheckoutStateReady, store_turso.CheckoutModeDedicated, false},
+		{"unavailable automatic", store_turso.CheckoutStateUnavailable, store_turso.CheckoutModeAutomatic, false},
+		{"reconciling automatic", store_turso.CheckoutStateReconciling, store_turso.CheckoutModeAutomatic, false},
 	} {
-		got := ServesAutomaticView(store_sqlite.Checkout{State: tc.state, EffectiveMode: tc.mode})
+		got := ServesAutomaticView(store_turso.Checkout{State: tc.state, EffectiveMode: tc.mode})
 		if got != tc.want {
 			t.Errorf("%s: ServesAutomaticView = %v, want %v", tc.name, got, tc.want)
 		}
@@ -165,14 +165,14 @@ func TestServesAutomaticViewRequiresLiveAndAutomatic(t *testing.T) {
 func TestRouteReadyRequiresBothSlots(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		route store_sqlite.CheckoutRoute
+		route store_turso.CheckoutRoute
 		want  bool
 	}{
-		{"active with both slots", store_sqlite.CheckoutRoute{State: store_sqlite.RouteActive, CommitGenerationID: 1, DirtyGenerationID: 2}, true},
-		{"active without the working tree", store_sqlite.CheckoutRoute{State: store_sqlite.RouteActive, CommitGenerationID: 1}, false},
-		{"active without a commit", store_sqlite.CheckoutRoute{State: store_sqlite.RouteActive, DirtyGenerationID: 2}, false},
-		{"pending with both slots", store_sqlite.CheckoutRoute{State: store_sqlite.RoutePending, CommitGenerationID: 1, DirtyGenerationID: 2}, false},
-		{"retired with both slots", store_sqlite.CheckoutRoute{State: store_sqlite.RouteRetired, CommitGenerationID: 1, DirtyGenerationID: 2}, false},
+		{"active with both slots", store_turso.CheckoutRoute{State: store_turso.RouteActive, CommitGenerationID: 1, DirtyGenerationID: 2}, true},
+		{"active without the working tree", store_turso.CheckoutRoute{State: store_turso.RouteActive, CommitGenerationID: 1}, false},
+		{"active without a commit", store_turso.CheckoutRoute{State: store_turso.RouteActive, DirtyGenerationID: 2}, false},
+		{"pending with both slots", store_turso.CheckoutRoute{State: store_turso.RoutePending, CommitGenerationID: 1, DirtyGenerationID: 2}, false},
+		{"retired with both slots", store_turso.CheckoutRoute{State: store_turso.RouteRetired, CommitGenerationID: 1, DirtyGenerationID: 2}, false},
 	} {
 		if got := RouteReady(tc.route); got != tc.want {
 			t.Errorf("%s: RouteReady = %v, want %v", tc.name, got, tc.want)

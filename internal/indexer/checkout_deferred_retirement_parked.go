@@ -8,7 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -139,13 +139,13 @@ type retirementPark struct {
 // retirementStillReferenced reports a refusal for a reference the catalog
 // still holds.
 func retirementStillReferenced(err error) bool {
-	return errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced)
+	return errors.Is(err, store_turso.ErrCatalogGenerationReferenced)
 }
 
 // retirementRefusedOnlyBased reports a refusal that says the generation was
 // held by nothing but generations built on it.
 func retirementRefusedOnlyBased(err error) bool {
-	var referenced *store_sqlite.GenerationReferencedError
+	var referenced *store_turso.GenerationReferencedError
 	return errors.As(err, &referenced) && referenced.Refs.OnlyBased()
 }
 
@@ -329,14 +329,14 @@ func (l *CheckoutLifecycle) owedRetirementSet() map[int64]struct{} {
 }
 
 // The Store reports every committed release of a generation reference
-// (store_sqlite.OnGenerationReferencesReleased): a removal's base, whichever
+// (store_turso.OnGenerationReferencesReleased): a removal's base, whichever
 // path removed it, and the catalog writes that drop a route, ref view or
 // dedicated reference.
 func init() {
-	store_sqlite.OnGenerationReferencesReleased(noteRetirementStoreRelease)
+	store_turso.OnGenerationReferencesReleased(noteRetirementStoreRelease)
 }
 
-func noteRetirementStoreRelease(release store_sqlite.GenerationReferenceRelease) {
+func noteRetirementStoreRelease(release store_turso.GenerationReferenceRelease) {
 	switch {
 	case release.Any:
 		noteRetirementReferenceReleased()
@@ -358,14 +358,14 @@ var retirementOwedCounted struct {
 }
 
 type retirementOwedKey struct {
-	store *store_sqlite.Store
+	store *store_turso.Store
 	id    int64
 }
 
 const retirementOwedCountedMax = 4096
 
 // countRetirementOwed counts a generation becoming owed a retirement, once.
-func countRetirementOwed(store *store_sqlite.Store, generationID int64, why string) {
+func countRetirementOwed(store *store_turso.Store, generationID int64, why string) {
 	key := retirementOwedKey{store: store, id: generationID}
 	retirementOwedCounted.mu.Lock()
 	if _, counted := retirementOwedCounted.ids[key]; counted {

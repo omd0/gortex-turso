@@ -450,7 +450,7 @@ const (
 )
 
 // Checkout lifecycle states, as a metric label sees them. They mirror
-// store_sqlite's CheckoutState vocabulary; StateNone is the state a checkout
+// store_turso's CheckoutState vocabulary; StateNone is the state a checkout
 // that does not exist yet — or no longer does — is in, so a transition label
 // is never the empty string.
 const (

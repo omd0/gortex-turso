@@ -306,8 +306,8 @@ func jsTSExt(p string) string {
 //
 // Keep this extension list in sync with indexer.closureJSTSPath
 // (internal/indexer/builder_closure.go) and
-// store_sqlite.(*Store).MayHaveTSAliasCallers
-// (internal/graph/store_sqlite/store_ts_alias_state.go).
+// store_turso.(*Store).MayHaveTSAliasCallers
+// (internal/graph/store_turso/store_ts_alias_state.go).
 func isJSTSPath(p string) bool {
 	switch jsTSExt(p) {
 	case ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs",

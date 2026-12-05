@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Embedding Reader hides optional capabilities to exercise the original
@@ -22,7 +22,7 @@ import (
 type legacyOutlineReader struct{ graph.Reader }
 
 type outlineCountingReader struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	allNodes, allNodesLight, allEdges, aggregates int
 	lookedUp                                      []string
 	lookupBatches                                 [][]string
@@ -79,9 +79,9 @@ func (r *outlineCountingReader) BindReadContext(ctx context.Context) graph.Reade
 	return &outlineCountingReader{Store: r.WithReadContext(ctx), source: r.counters()}
 }
 
-func outlineFixture(t *testing.T) (*Server, *store_sqlite.Store) {
+func outlineFixture(t *testing.T) (*Server, *store_turso.Store) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "outline.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "outline.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	nodes := []*graph.Node{

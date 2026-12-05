@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -100,7 +100,7 @@ func TestDaemonWarmupCommittedBaseCarriesTheDerivedEdges(t *testing.T) {
 	if moduleSeed < 0 || moduleSeed > released {
 		t.Errorf("module seed (%d) must finish before publication release (%d)", moduleSeed, released)
 	}
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	if !ok {
 		t.Fatal("the daemon's backend is not the sqlite store")
 	}

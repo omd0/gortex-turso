@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // refusingFoldBackend is a fold backend whose every step is refused with err.
@@ -49,7 +49,7 @@ func TestFoldStepWatchLogsRefusalsAndReportsStarvation(t *testing.T) {
 		now: func() time.Time { return clock }, started: clock, progress: clock}
 	for i := 0; i < 5; i++ {
 		clock = clock.Add(time.Second)
-		if err := w.refused(store_sqlite.ErrChainFoldWALMark); err != nil {
+		if err := w.refused(store_turso.ErrChainFoldWALMark); err != nil {
 			t.Fatalf("starved after %d s", i+1)
 		}
 	}
@@ -57,9 +57,9 @@ func TestFoldStepWatchLogsRefusalsAndReportsStarvation(t *testing.T) {
 		t.Fatalf("%d refusal lines for five refusals of one cause within the interval, want 1", n)
 	}
 	clock = clock.Add(time.Second)
-	_ = w.refused(store_sqlite.ErrChainFoldYielded)
+	_ = w.refused(store_turso.ErrChainFoldYielded)
 	clock = clock.Add(dirtyChainFoldWaitLog)
-	_ = w.refused(store_sqlite.ErrChainFoldYielded)
+	_ = w.refused(store_turso.ErrChainFoldYielded)
 	if n := logs.FilterMessage("checkout coordinator: chain fold step refused; retrying").Len(); n != 3 {
 		t.Fatalf("%d refusal lines, want 3 (first, change of cause, interval)", n)
 	}
@@ -68,7 +68,7 @@ func TestFoldStepWatchLogsRefusalsAndReportsStarvation(t *testing.T) {
 		t.Fatal("no line when the fold stepped again")
 	}
 	clock = clock.Add(time.Minute)
-	if err := w.refused(store_sqlite.ErrChainFoldWALMark); !errors.Is(err, errChainFoldStarved) {
+	if err := w.refused(store_turso.ErrChainFoldWALMark); !errors.Is(err, errChainFoldStarved) {
 		t.Fatalf("a fold without a step for the limit: %v, want starvation", err)
 	}
 	if logs.FilterLevelExact(zapcore.WarnLevel).Len() != 1 {
@@ -90,7 +90,7 @@ func TestStarvedSteppedFoldGivesUp(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
 	c.logger = zap.New(core)
 	c.compaction.mu.Lock()
-	c.compaction.backend = refusingFoldBackend{inner: storeChainFoldBackend{store: f.store}, err: store_sqlite.ErrChainFoldWALMark}
+	c.compaction.backend = refusingFoldBackend{inner: storeChainFoldBackend{store: f.store}, err: store_turso.ErrChainFoldWALMark}
 	c.compaction.starvation = 300 * time.Millisecond
 	c.compaction.mu.Unlock()
 	started := time.Now()

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	store_sqlite "github.com/zzet/gortex/internal/graph/store_sqlite"
+	store_turso "github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestFrameworkCensusProbe is a diagnostic, not a regression test: it times
@@ -18,7 +18,7 @@ func TestFrameworkCensusProbe(t *testing.T) {
 	if path == "" {
 		t.Skip("set GORTEX_BENCH_STORE to a copied store.sqlite to run")
 	}
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestFrameworkSynthesisScopedProbe(t *testing.T) {
 	if path == "" {
 		t.Skip("set GORTEX_BENCH_STORE to a copied store.sqlite to run")
 	}
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

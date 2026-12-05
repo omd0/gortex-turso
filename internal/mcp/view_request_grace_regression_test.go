@@ -7,13 +7,13 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func putViewWorktreeInAvailabilityGrace(t *testing.T, stack *viewStack) {
 	t.Helper()
-	stack.setWorktreeState(t, store_sqlite.CheckoutStateAvailabilityGrace)
+	stack.setWorktreeState(t, store_turso.CheckoutStateAvailabilityGrace)
 	if err := stack.store.Catalog().DeleteCheckoutRoute(context.Background(), viewTestWorktree); err != nil {
 		t.Fatalf("withdraw worktree route: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestAvailabilityGraceRetainsIdentityForEligiblePrimaryFallback(t *testing.T
 	if rider["requested_view"] != "worktree:"+viewTestWorktree || rider["actual_view"] != wantActual {
 		t.Errorf("rider = %v, want retained worktree request and %q answer", rider, wantActual)
 	}
-	if rider["exact"] != false || rider["fallback_reason"] != string(store_sqlite.CheckoutStateAvailabilityGrace) {
+	if rider["exact"] != false || rider["fallback_reason"] != string(store_turso.CheckoutStateAvailabilityGrace) {
 		t.Errorf("rider = %v, want labeled availability-grace fallback", rider)
 	}
 	if rider["graph_id"] != stack.graphID || rider["checkout_id"] != viewTestWorktree {

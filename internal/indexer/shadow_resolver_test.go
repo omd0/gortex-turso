@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -76,7 +76,7 @@ def fetch(url):
 	memIDs := indexAndCollect(t, memG)
 
 	sqliteDir := t.TempDir()
-	sqliteStore, err := store_sqlite.Open(filepath.Join(sqliteDir, "store.sqlite"))
+	sqliteStore, err := store_turso.Open(filepath.Join(sqliteDir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqliteStore.Close() })
 

@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/semantic/goanalysis"
 )
@@ -108,13 +108,13 @@ func TestCommittedParentReuseBuildsOnlyTheNewBranchDelta(t *testing.T) {
 	assertViewIsItsOwnTree(t, f, third.checkoutID, thirdRoot)
 }
 
-func committedParentReuseFixture(t *testing.T) (*committedBaseFixture, string, store_sqlite.ViewGeneration) {
+func committedParentReuseFixture(t *testing.T) (*committedBaseFixture, string, store_turso.ViewGeneration) {
 	t.Helper()
 	f := newCommittedBaseFixture(t)
 	return committedParentReuseFixtureOver(t, f)
 }
 
-func committedParentReuseFixtureOver(t *testing.T, f *committedBaseFixture) (*committedBaseFixture, string, store_sqlite.ViewGeneration) {
+func committedParentReuseFixtureOver(t *testing.T, f *committedBaseFixture) (*committedBaseFixture, string, store_turso.ViewGeneration) {
 	t.Helper()
 	parent, root := f.pinDependent(t, "parent")
 	for i := range 20 {
@@ -190,7 +190,7 @@ func TestCommittedParentReusePreservesSemanticQuality(t *testing.T) {
 			f := newUnpublishedCommittedBaseFixture(t)
 			if baselineComplete {
 				manager := goTypesManager(t)
-				f.newBuilder = func(store *store_sqlite.Store) *SparseGenerationBuilder {
+				f.newBuilder = func(store *store_turso.Store) *SparseGenerationBuilder {
 					b := builderNewBuilder(store)
 					b.Semantic = manager
 					return b
@@ -343,9 +343,9 @@ func TestCommittedParentReuseReleaseDuringBuildIsNotPublished(t *testing.T) {
 }
 
 func TestCommittedParentProducersRequireExplicitCompleteness(t *testing.T) {
-	complete := []store_sqlite.ProducerCompleteness{
-		{Producer: string(graphview.CapResolutionLocal), State: store_sqlite.ProducerStateComplete},
-		{Producer: string(graphview.CapIncomingEdges), State: store_sqlite.ProducerStateComplete},
+	complete := []store_turso.ProducerCompleteness{
+		{Producer: string(graphview.CapResolutionLocal), State: store_turso.ProducerStateComplete},
+		{Producer: string(graphview.CapIncomingEdges), State: store_turso.ProducerStateComplete},
 	}
 	if !completeCommittedParentProducers(complete) {
 		t.Fatal("complete pair refused")
@@ -353,9 +353,9 @@ func TestCommittedParentProducersRequireExplicitCompleteness(t *testing.T) {
 	if completeCommittedParentProducers(nil) || completeCommittedParentProducers(complete[:1]) {
 		t.Fatal("unknown completeness accepted")
 	}
-	for _, state := range []store_sqlite.ProducerState{store_sqlite.ProducerStateIncomplete, store_sqlite.ProducerStateBuilding, store_sqlite.ProducerStateUnavailable, store_sqlite.ProducerStateDisabledByConfig} {
+	for _, state := range []store_turso.ProducerState{store_turso.ProducerStateIncomplete, store_turso.ProducerStateBuilding, store_turso.ProducerStateUnavailable, store_turso.ProducerStateDisabledByConfig} {
 		for i := range complete {
-			rows := append([]store_sqlite.ProducerCompleteness(nil), complete...)
+			rows := append([]store_turso.ProducerCompleteness(nil), complete...)
 			rows[i].State = state
 			if completeCommittedParentProducers(rows) {
 				t.Fatalf("accepted %s for %s", state, rows[i].Producer)
@@ -368,7 +368,7 @@ func TestCommittedParentReusePreservesCompilerBindingsAndPathMasks(t *testing.T)
 	t.Setenv("GORTEX_ENRICH_MIN_NODES", "1")
 	f := newUnpublishedCommittedBaseFixture(t)
 	manager := goTypesManager(t)
-	f.newBuilder = func(store *store_sqlite.Store) *SparseGenerationBuilder {
+	f.newBuilder = func(store *store_turso.Store) *SparseGenerationBuilder {
 		b := builderNewBuilder(store)
 		b.Semantic = manager
 		return b
@@ -422,7 +422,7 @@ func TestCommittedParentReusePreservesCompilerBindingsAndPathMasks(t *testing.T)
 		t.Fatal(err)
 	}
 	for _, mask := range masks {
-		if mask.FilePath == inherited.FilePath && mask.Mode != store_sqlite.OwnershipContext {
+		if mask.FilePath == inherited.FilePath && mask.Mode != store_turso.OwnershipContext {
 			t.Fatal("child owns the parent-only binding fixture; inheritance check would be vacuous")
 		}
 	}
@@ -544,11 +544,11 @@ func TestCommittedParentReuseKeepsOldOwnExactAfterInterruptedPublication(t *test
 		t.Fatalf("sibling did not protect exact published row: %+v", out)
 	}
 	for i := range maxSharedCommitLayerCandidates + 1 {
-		id, err := f.catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+		id, err := f.catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 			OwnerKind: checkoutLayerOwnerKind, GraphID: f.graphID,
 			LayerID: fmt.Sprintf("noise-%d", i), CheckoutID: c.checkoutID,
 			GenerationKind: CommitLayerGenerationKind, TreeOID: fmt.Sprintf("%040x", i+1),
-			ConfigHash: "unrelated", State: store_sqlite.ViewGenerationBuilding, CreatedAt: int64(i + 1),
+			ConfigHash: "unrelated", State: store_turso.ViewGenerationBuilding, CreatedAt: int64(i + 1),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -627,7 +627,7 @@ func TestBorrowedCommittedParentCollectsAfterLastChildRetires(t *testing.T) {
 	if err := f.store.RetirePayloadGeneration(ctx, ownerRoute.DirtyGenerationID, f.leases.InUse); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.RetirePayloadGeneration(ctx, parent.GenerationID, f.leases.InUse); !errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced) {
+	if err := f.store.RetirePayloadGeneration(ctx, parent.GenerationID, f.leases.InUse); !errors.Is(err, store_turso.ErrCatalogGenerationReferenced) {
 		t.Fatalf("borrowed parent lost protection: %v", err)
 	}
 	assertViewIsItsOwnTree(t, f, child.checkoutID, childRoot)
@@ -640,7 +640,7 @@ func TestBorrowedCommittedParentCollectsAfterLastChildRetires(t *testing.T) {
 	if err := f.store.RetirePayloadGeneration(ctx, borrowed.DirtyGenerationID, f.leases.InUse); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.RetirePayloadGeneration(ctx, parent.GenerationID, f.leases.InUse); !errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced) {
+	if err := f.store.RetirePayloadGeneration(ctx, parent.GenerationID, f.leases.InUse); !errors.Is(err, store_turso.ErrCatalogGenerationReferenced) {
 		t.Fatalf("cached child no longer protects parent: %v", err)
 	}
 	// Once cache retention ends, collecting the superseded child releases

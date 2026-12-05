@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -17,10 +17,10 @@ import (
 // the real per-language extractors, and loads the nodes/edges into a
 // fresh on-disk SQLite store at dbPath. Returns the store and the on-disk
 // source root.
-func buildSQLiteFixture(t testing.TB, dbPath string, files map[string]string) (*store_sqlite.Store, string) {
+func buildSQLiteFixture(t testing.TB, dbPath string, files map[string]string) (*store_turso.Store, string) {
 	t.Helper()
 	dir := t.TempDir()
-	s, err := store_sqlite.Open(dbPath)
+	s, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open sqlite store: %v", err)
 	}
@@ -96,7 +96,7 @@ public class App {
 
 	// Reopen from disk: every confirmed attribute must have persisted, not
 	// just origin/tier.
-	s2, err := store_sqlite.Open(dbPath)
+	s2, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
@@ -120,7 +120,7 @@ public class App {
 	}
 }
 
-func outEdgeTo(s *store_sqlite.Store, fromID, toID string) *graph.Edge {
+func outEdgeTo(s *store_turso.Store, fromID, toID string) *graph.Edge {
 	for _, e := range s.GetOutEdges(fromID) {
 		if e.Kind == graph.EdgeCalls && e.To == toID {
 			return e

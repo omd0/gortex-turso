@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestRetirementBoundedBudgetStillStopsForWriterAndDeadline(t *testing.T) {
@@ -15,16 +15,16 @@ func TestRetirementBoundedBudgetStillStopsForWriterAndDeadline(t *testing.T) {
 			l, gate, id := agedRetirementFixture(t)
 			l.owed[id] = struct{}{}
 			calls := 0
-			l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+			l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 				calls++
 				if calls == 1 {
-					return store_sqlite.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, nil
+					return store_turso.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, nil
 				}
 				if reason == "writer" {
-					return store_sqlite.PayloadRetirementProgress{}, store_sqlite.ErrPayloadRetirementWriteWanted
+					return store_turso.PayloadRetirementProgress{}, store_turso.ErrPayloadRetirementWriteWanted
 				}
 				<-ctx.Done()
-				return store_sqlite.PayloadRetirementProgress{}, ctx.Err()
+				return store_turso.PayloadRetirementProgress{}, ctx.Err()
 			}
 			began := time.Now()
 			_, pending, err := l.serveDeferredRetirementBurst(t.Context(), gate, []int64{id}, nil, nil)

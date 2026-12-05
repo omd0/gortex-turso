@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testenv"
 )
 
@@ -37,7 +37,7 @@ func TestStartupReporterCancelDoesNotJoinPublicationMutexAndRefusesLateWrites(t 
 	require.NoError(t, os.Remove(path))
 	r.Serving("late.sqlite")
 	r.Fail(errors.New("late startup error"))
-	r.ObserveMigration(store_sqlite.MigrationProgress{Phase: store_sqlite.MigrationStarted, Version: 1})
+	r.ObserveMigration(store_turso.MigrationProgress{Phase: store_turso.MigrationStarted, Version: 1})
 	_, err := os.Lstat(path)
 	require.ErrorIs(t, err, os.ErrNotExist, "a canceled reporter recreated removed runtime")
 }

@@ -17,7 +17,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -52,7 +52,7 @@ func TestDispatcher_PendingDiscoveryStaysInItsWorktree(t *testing.T) {
 	require.NoError(t, gc.Save())
 	cm, err := config.NewConfigManager(gc.ConfigPath())
 	require.NoError(t, err)
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	registry := parser.NewRegistry()

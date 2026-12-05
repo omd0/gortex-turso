@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 )
 
@@ -67,11 +67,11 @@ func newLeaseStack(t *testing.T) *SharedServer {
 
 // seedLeaseRoute publishes one commit generation and routes a checkout at it,
 // returning the generation id.
-func seedLeaseRoute(t *testing.T, store *store_sqlite.Store) int64 {
+func seedLeaseRoute(t *testing.T, store *store_turso.Store) int64 {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          leaseTestFamily,
 		CommonDirIdentity: "/lease/.git",
 		State:             reconcile.FamilyStateReady,
@@ -80,18 +80,18 @@ func seedLeaseRoute(t *testing.T, store *store_sqlite.Store) int64 {
 	}); err != nil {
 		t.Fatalf("UpsertRepositoryFamily: %v", err)
 	}
-	for id, mode := range map[string]store_sqlite.CheckoutMode{
-		leaseTestPrimary:  store_sqlite.CheckoutModeDedicated,
-		leaseTestCheckout: store_sqlite.CheckoutModeAutomatic,
+	for id, mode := range map[string]store_turso.CheckoutMode{
+		leaseTestPrimary:  store_turso.CheckoutModeDedicated,
+		leaseTestCheckout: store_turso.CheckoutModeAutomatic,
 	} {
-		if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+		if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 			CheckoutID:    id,
 			Incarnation:   "inc-" + id,
 			FamilyID:      leaseTestFamily,
 			RootPath:      filepath.Join("/lease", id),
 			GitDir:        "/lease/.git",
 			AdminName:     id,
-			State:         store_sqlite.CheckoutStateReady,
+			State:         store_turso.CheckoutStateReady,
 			DesiredMode:   mode,
 			EffectiveMode: mode,
 			LastSeen:      101,
@@ -99,7 +99,7 @@ func seedLeaseRoute(t *testing.T, store *store_sqlite.Store) int64 {
 			t.Fatalf("UpsertCheckout(%s): %v", id, err)
 		}
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         leaseTestGraph,
 		OwnerCheckoutID: leaseTestPrimary,
 		RepoPrefix:      "repo",
@@ -110,7 +110,7 @@ func seedLeaseRoute(t *testing.T, store *store_sqlite.Store) int64 {
 		t.Fatalf("UpsertDedicatedGraph: %v", err)
 	}
 
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        leaseTestGraph,
 		LayerID:        leaseTestLayer,
@@ -131,19 +131,19 @@ func seedLeaseRoute(t *testing.T, store *store_sqlite.Store) int64 {
 		Language:   "go",
 		EndLine:    4,
 	}}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/lease.go", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/lease.go", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
 	if err := store.PublishPayloadGeneration(ctx, generationID, 2000); err != nil {
 		t.Fatalf("PublishPayloadGeneration: %v", err)
 	}
-	if err := catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	if err := catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         leaseTestCheckout,
 		GraphID:            leaseTestGraph,
 		CommitGenerationID: generationID,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("UpsertCheckoutRoute: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestRequestLeaseRefusesLifecycleRetirement(t *testing.T) {
 	if stack.CheckoutLifecycle == nil {
 		t.Fatal("the stack grew no checkout lifecycle, so nothing owns retirement")
 	}
-	store, ok := stack.Graph.(*store_sqlite.Store)
+	store, ok := stack.Graph.(*store_turso.Store)
 	if !ok {
 		t.Fatalf("the stack opened a %T, not the sqlite store", stack.Graph)
 	}
@@ -182,8 +182,8 @@ func TestRequestLeaseRefusesLifecycleRetirement(t *testing.T) {
 
 	// The predicate every coordinator hands to retirement.
 	inUse := stack.CheckoutLifecycle.ViewLeases().InUse
-	if err := store.RetirePayloadGeneration(ctx, generationID, inUse); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while the view is live = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := store.RetirePayloadGeneration(ctx, generationID, inUse); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while the view is live = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 
 	view.Close()

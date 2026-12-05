@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/tools/go/packages"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The loadability probe exists for the doomed shape only (manifest below the
@@ -19,7 +19,7 @@ import (
 func TestEnrichProbeGatedToNonRootManifests(t *testing.T) {
 	t.Setenv("GORTEX_GOTYPES_PROBE_TIMEOUT", "30s")
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 

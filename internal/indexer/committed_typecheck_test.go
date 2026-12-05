@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -141,7 +141,7 @@ func overlayKeys(files map[string][]byte) []string {
 // buildCommittedFixtureLayer builds the commit layer from committedTreeA to
 // committedTreeB over a checkout whose working copy committedWorkingCopy
 // changed, after extra has changed it further.
-func buildCommittedFixtureLayer(t *testing.T, extra func(dir string)) (*store_sqlite.Store, int64, BuildReport) {
+func buildCommittedFixtureLayer(t *testing.T, extra func(dir string)) (*store_turso.Store, int64, BuildReport) {
 	t.Helper()
 	builderIsolateGit(t)
 	t.Setenv("GORTEX_ENRICH_MIN_NODES", "1")
@@ -223,13 +223,13 @@ func TestCommitLayerTypeChecksTheCommittedTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProducerStates: %v", err)
 	}
-	var semanticRow *store_sqlite.ProducerCompleteness
+	var semanticRow *store_turso.ProducerCompleteness
 	for i := range states {
 		if states[i].Producer == string(graphview.CapSemantic) {
 			semanticRow = &states[i]
 		}
 	}
-	if semanticRow == nil || semanticRow.State != store_sqlite.ProducerStateComplete {
+	if semanticRow == nil || semanticRow.State != store_turso.ProducerStateComplete {
 		t.Errorf("graph.semantic row %+v, want complete", semanticRow)
 	}
 }
@@ -252,7 +252,7 @@ func TestCommitLayerDeclaresARefusedStageIncomplete(t *testing.T) {
 		if row.Producer != string(graphview.CapSemantic) {
 			continue
 		}
-		if row.State != store_sqlite.ProducerStateIncomplete || !strings.Contains(row.Reason, "q/go.mod") {
+		if row.State != store_turso.ProducerStateIncomplete || !strings.Contains(row.Reason, "q/go.mod") {
 			t.Fatalf("graph.semantic row %+v, want incomplete naming q/go.mod", row)
 		}
 		return
@@ -301,7 +301,7 @@ func TestCommitLayerWithoutGoFilesIsComplete(t *testing.T) {
 		t.Fatalf("ProducerStates: %v", err)
 	}
 	for _, row := range states {
-		if row.Producer == string(graphview.CapSemantic) && row.State != store_sqlite.ProducerStateComplete {
+		if row.Producer == string(graphview.CapSemantic) && row.State != store_turso.ProducerStateComplete {
 			t.Errorf("graph.semantic row %+v, want complete", row)
 		}
 	}

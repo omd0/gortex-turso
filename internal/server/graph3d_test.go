@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -20,7 +20,7 @@ func TestGraph3DSnapshotCacheAndFilters(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var store graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				store = db

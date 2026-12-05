@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
 
@@ -168,7 +168,7 @@ func TestImportEvidence_ModuleLoaderLocalsKeepBinding(t *testing.T) {
 					var store graph.Store
 					if backend == "sqlite" {
 						rawNodes, rawEdges := extractRawSources(t, files)
-						sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						defer sq.Close()
 						sq.AddBatch(rawNodes, rawEdges)
@@ -241,7 +241,7 @@ func TestImportEvidence_LocalRequireBindsOwnModuleNotFileImport(t *testing.T) {
 				"b/index" + ext:  "export * from './real'",
 				"app/main" + ext: "import { work } from '../a/one'\nexport function run() { const { work } = require('../b/index'); return work() }\n",
 			})
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			defer store.Close()
 			store.AddBatch(g.AllNodes(), g.AllEdges())
@@ -335,7 +335,7 @@ func TestImportEvidence_LexicalShadowSurvivesSQLite(t *testing.T) {
 		"a/one.ts":    "export function work() { return 1 }",
 		"app/main.ts": "import { work } from '../a/one'\nexport function run(work) { return work() }\n",
 	})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
 	store.AddBatch(g.AllNodes(), g.AllEdges())
@@ -800,7 +800,7 @@ func TestImportEvidence_CrossRepoTrackedNpmRequireRestubsOnProviderChange(t *tes
 				}
 				var store graph.Store = graph.New()
 				if backend == "sqlite" {
-					sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					defer sq.Close()
 					store = sq
@@ -912,7 +912,7 @@ func TestImportEvidence_CrossRepoScopedPassPreservesOutOfScopeRequire(t *testing
 			}
 			var store graph.Store = graph.New()
 			if backend == "sqlite" {
-				sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				defer sq.Close()
 				store = sq
@@ -997,7 +997,7 @@ func TestImportEvidence_CrossRepoMixedAliasedImportAndLocalRequire(t *testing.T)
 			}
 			var store graph.Store = graph.New()
 			if backend == "sqlite" {
-				sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				defer sq.Close()
 				store = sq
@@ -1182,7 +1182,7 @@ func TestImportEvidence_CrossRepoRestubRequirePaginationAndCancel(t *testing.T) 
 			t.Run(backend, func(t *testing.T) {
 				var base graph.Store = graph.New()
 				if backend == "sqlite" {
-					sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					defer sq.Close()
 					base = sq
@@ -1243,7 +1243,7 @@ func TestImportEvidence_CrossRepoRestubRequirePaginationAndCancel(t *testing.T) 
 	})
 
 	t.Run("duplicate EdgeCrossRepoCalls on same site straddling page boundary reindexes once on SQLite", func(t *testing.T) {
-		sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		require.NoError(t, err)
 		defer sq.Close()
 
@@ -1369,7 +1369,7 @@ func TestImportEvidence_CrossRepoNpmPrepassSkipsNonImportEdges(t *testing.T) {
 				}
 				var store graph.Store = graph.New()
 				if backend == "sqlite" {
-					sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					defer sq.Close()
 					store = sq
@@ -1573,7 +1573,7 @@ func TestImportEvidence_CollapsedSameLineNormalization(t *testing.T) {
 						}
 					}
 					require.True(t, hasCollision, "expected raw colliding EdgeCalls for SQLite dedup test")
-					sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					defer sq.Close()
 					sq.AddBatch(rawNodes, rawEdges)
@@ -1864,7 +1864,7 @@ func buildRawStore(t *testing.T, backend string, files map[string]string, prefix
 	t.Helper()
 	var store graph.Store = graph.New()
 	if backend == "sqlite" {
-		sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = sq.Close() })
 		store = sq

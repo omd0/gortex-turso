@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/semantic"
 )
@@ -97,16 +97,16 @@ func (f *coordinatorFixture) secondWorktree(
 	builderGit(t, f.primary, "worktree", "add", "-b", adminName, root)
 
 	now := time.Now().Unix()
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:     "checkout-" + adminName,
 		Incarnation:    "incarnation-" + adminName,
 		FamilyID:       f.familyID,
 		RootPath:       root,
 		GitDir:         filepath.Join(f.primary, ".git", "worktrees", adminName),
 		AdminName:      adminName,
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode:  store_sqlite.CheckoutModeAutomatic,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeAutomatic,
+		EffectiveMode:  store_turso.CheckoutModeAutomatic,
 		HeadRef:        "refs/heads/" + adminName,
 		HeadTree:       f.treeA,
 		LastAccessible: now,
@@ -144,7 +144,7 @@ func (f *coordinatorFixture) secondWorktree(
 // lspStates reads what one generation declared for the language-server
 // capabilities. They are declared as one row per capability from one decision,
 // so a disagreement between them is itself a failure.
-func lspStates(t *testing.T, store *store_sqlite.Store, generationID int64) store_sqlite.ProducerCompleteness {
+func lspStates(t *testing.T, store *store_turso.Store, generationID int64) store_turso.ProducerCompleteness {
 	t.Helper()
 	rows, err := store.AtGeneration(generationID).ProducerStates()
 	if err != nil {
@@ -157,7 +157,7 @@ func lspStates(t *testing.T, store *store_sqlite.Store, generationID int64) stor
 	} {
 		lspCapabilities[string(capability)] = true
 	}
-	var found []store_sqlite.ProducerCompleteness
+	var found []store_turso.ProducerCompleteness
 	for _, row := range rows {
 		if lspCapabilities[row.Producer] {
 			found = append(found, row)
@@ -178,7 +178,7 @@ func lspStates(t *testing.T, store *store_sqlite.Store, generationID int64) stor
 // enrichmentMarker reads the completion marker one generation's pass left,
 // under the key the checkout scope spells.
 func enrichmentMarker(
-	t *testing.T, store *store_sqlite.Store, generationID int64, checkoutID string,
+	t *testing.T, store *store_turso.Store, generationID int64, checkoutID string,
 ) (graph.EnrichmentState, bool) {
 	t.Helper()
 	state, found, err := store.AtGeneration(generationID).GetEnrichmentState(
@@ -226,7 +226,7 @@ func TestTwoCheckoutsOfOneFamilyEnrichIndependently(t *testing.T) {
 	}
 
 	for _, generation := range []int64{firstCycle.DirtyGenerationID, secondCycle.DirtyGenerationID} {
-		if row := lspStates(t, f.store, generation); row.State != store_sqlite.ProducerStateComplete {
+		if row := lspStates(t, f.store, generation); row.State != store_turso.ProducerStateComplete {
 			t.Errorf("generation %d declares lsp %q (%s), want complete",
 				generation, row.State, row.Reason)
 		}
@@ -280,7 +280,7 @@ func TestCheckoutEnrichmentEvictsTheLeastRecentlyUsedWorkspace(t *testing.T) {
 	// Eviction is about the server, not about the facts: a generation that
 	// enriched keeps saying so after its workspace is reclaimed.
 	for _, generation := range []int64{firstCycle.DirtyGenerationID, secondCycle.DirtyGenerationID} {
-		if row := lspStates(t, f.store, generation); row.State != store_sqlite.ProducerStateComplete {
+		if row := lspStates(t, f.store, generation); row.State != store_turso.ProducerStateComplete {
 			t.Errorf("generation %d declares lsp %q (%s), want complete",
 				generation, row.State, row.Reason)
 		}
@@ -312,7 +312,7 @@ func TestStarvedCheckoutBuildPublishesWithHonestStates(t *testing.T) {
 
 	// Structurally whole: published, routed, and readable.
 	row, found := f.generation(starved.DirtyGenerationID)
-	if !found || row.State != store_sqlite.ViewGenerationReady {
+	if !found || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("the starved build's generation is %q (found=%v), want ready", row.State, found)
 	}
 	if f.route().DirtyGenerationID != starved.DirtyGenerationID {
@@ -320,7 +320,7 @@ func TestStarvedCheckoutBuildPublishesWithHonestStates(t *testing.T) {
 	}
 
 	states := lspStates(t, f.store, starved.DirtyGenerationID)
-	if states.State != store_sqlite.ProducerStateIncomplete {
+	if states.State != store_turso.ProducerStateIncomplete {
 		t.Errorf("a starved build declares lsp %q, want incomplete", states.State)
 	}
 	if states.Reason == "" {
@@ -336,7 +336,7 @@ func TestStarvedCheckoutBuildPublishesWithHonestStates(t *testing.T) {
 	if got := spy.enriched(); len(got) != 1 || got[0] != f.worktree {
 		t.Fatalf("the recovery build enriched %v, want one pass at %s", got, f.worktree)
 	}
-	if row := lspStates(t, f.store, recovered.DirtyGenerationID); row.State != store_sqlite.ProducerStateComplete {
+	if row := lspStates(t, f.store, recovered.DirtyGenerationID); row.State != store_turso.ProducerStateComplete {
 		t.Errorf("the recovery build declares lsp %q (%s), want complete", row.State, row.Reason)
 	}
 }
@@ -356,7 +356,7 @@ func TestPartialCheckoutEnrichmentNeverClaimsComplete(t *testing.T) {
 	if len(spy.enriched()) != 1 {
 		t.Fatalf("the pass did not run: %v", spy.enriched())
 	}
-	if row := lspStates(t, f.store, cycle.DirtyGenerationID); row.State != store_sqlite.ProducerStateIncomplete {
+	if row := lspStates(t, f.store, cycle.DirtyGenerationID); row.State != store_turso.ProducerStateIncomplete {
 		t.Errorf("a cut-short pass declares lsp %q (%s), want incomplete", row.State, row.Reason)
 	}
 	if _, found := enrichmentMarker(t, f.store, cycle.DirtyGenerationID, f.checkoutID); found {
@@ -383,7 +383,7 @@ func TestCheckoutEnrichmentOffLeavesTheGenerationDisabled(t *testing.T) {
 		t.Fatalf("a switched-off stage still enriched %v", got)
 	}
 	row := lspStates(t, f.store, cycle.DirtyGenerationID)
-	if row.State != store_sqlite.ProducerStateDisabledByConfig {
+	if row.State != store_turso.ProducerStateDisabledByConfig {
 		t.Errorf("a switched-off stage declares lsp %q, want disabled_by_config", row.State)
 	}
 }
@@ -400,23 +400,23 @@ func TestLSPProducerRowTruthTable(t *testing.T) {
 		name     string
 		identity GenerationIdentity
 		outcome  EnrichmentOutcome
-		want     store_sqlite.ProducerState
+		want     store_turso.ProducerState
 	}{
 		{"a ref view has no working copy", refView, EnrichmentOutcome{Requested: true, Ran: []string{"go"}},
-			store_sqlite.ProducerStateDisabledByConfig},
+			store_turso.ProducerStateDisabledByConfig},
 		{"a build that never asked", checkout, EnrichmentOutcome{},
-			store_sqlite.ProducerStateDisabledByConfig},
+			store_turso.ProducerStateDisabledByConfig},
 		{"switched off", checkout, EnrichmentOutcome{Requested: true, Disabled: true, Reason: "off"},
-			store_sqlite.ProducerStateDisabledByConfig},
+			store_turso.ProducerStateDisabledByConfig},
 		{"nothing ran", checkout, EnrichmentOutcome{Requested: true, Starved: []string{"go"}},
-			store_sqlite.ProducerStateIncomplete},
+			store_turso.ProducerStateIncomplete},
 		{"cut short", checkout, EnrichmentOutcome{Requested: true, Ran: []string{"go"}, Partial: true},
-			store_sqlite.ProducerStateIncomplete},
+			store_turso.ProducerStateIncomplete},
 		{"one language starved", checkout,
 			EnrichmentOutcome{Requested: true, Ran: []string{"go"}, Starved: []string{"typescript"}},
-			store_sqlite.ProducerStateIncomplete},
+			store_turso.ProducerStateIncomplete},
 		{"whole", checkout, EnrichmentOutcome{Requested: true, Ran: []string{"go"}},
-			store_sqlite.ProducerStateComplete},
+			store_turso.ProducerStateComplete},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -424,7 +424,7 @@ func TestLSPProducerRowTruthTable(t *testing.T) {
 			if row.State != tc.want {
 				t.Errorf("state = %q, want %q", row.State, tc.want)
 			}
-			if tc.want == store_sqlite.ProducerStateComplete {
+			if tc.want == store_turso.ProducerStateComplete {
 				if row.Reason != "" {
 					t.Errorf("a complete capability carries a reason: %q", row.Reason)
 				}

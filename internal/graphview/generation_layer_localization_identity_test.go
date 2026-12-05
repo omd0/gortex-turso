@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func assertLocalizationIdentityPage(t testing.TB, page graph.BoundedNodeProjection, want map[string]string, total int, truncated bool) {
@@ -209,9 +209,9 @@ func TestGenerationLayerLocalizationIdentityMatchingWorkBudget(t *testing.T) {
 				f := newNodeMaskFixture(t)
 				allocate := func(base int64) int64 {
 					t.Helper()
-					id, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_sqlite.ViewGeneration{
+					id, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_turso.ViewGeneration{
 						OwnerKind: "dedicated_graph", GraphID: "localization-budget-fixture", GenerationKind: "dedicated", BaseGenerationID: base,
-						TreeOID: "budget-source", ConfigHash: "budget-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1,
+						TreeOID: "budget-source", ConfigHash: "budget-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1,
 					})
 					if err != nil {
 						t.Fatal(err)

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestIncrementalTerminalCarryRechecksExactPriorProof(t *testing.T) {
@@ -16,7 +16,7 @@ func TestIncrementalTerminalCarryRechecksExactPriorProof(t *testing.T) {
 			t.Run(backend+"/"+mode, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(t.TempDir() + "/graph.sqlite")
+					s, err := store_turso.Open(t.TempDir() + "/graph.sqlite")
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					g = s

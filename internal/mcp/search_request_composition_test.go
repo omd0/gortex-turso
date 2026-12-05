@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
 )
 
-func registeredSymbolCompositionFixture(t *testing.T) (*Server, *store_sqlite.Store, context.Context, string) {
+func registeredSymbolCompositionFixture(t *testing.T) (*Server, *store_turso.Store, context.Context, string) {
 	t.Helper()
 	selectedProjectionRegistry(t)
 	root := t.TempDir()
@@ -28,7 +28,7 @@ func registeredSymbolCompositionFixture(t *testing.T) (*Server, *store_sqlite.St
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, file), []byte(raw), 0o600))
 	}
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "symbols.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "symbols.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	idx := newProjectionTestIndexer(t, sql)

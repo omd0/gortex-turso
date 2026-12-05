@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 	"go.uber.org/zap"
 )
@@ -121,7 +121,7 @@ func prepareContractDemandDeferredCase(t *testing.T) *contractDemandDeferredCase
 	require.Equal(t, uint64(f.route().DirtyGenerationID), result.AppliedGeneration)
 	failed, found := f.generation(p.generation.Load())
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, failed.State)
+	require.Equal(t, store_turso.ViewGenerationFailed, failed.State)
 	require.NotEqual(t, p.generation.Load(), f.route().DirtyGenerationID)
 	require.EqualValues(t, 1, p.calls.Load(), "the retry owes enrichment rather than reentering the provider")
 	require.False(t, c.enrichmentDeferredByMotion(), "unchanged contract demand must not be labeled motion")
@@ -418,7 +418,7 @@ func TestContractDemandRealManagerPreservesProviderTerminalIdentity(t *testing.T
 			require.EqualValues(t, 1, p.calls.Load())
 			failed, found := f.generation(p.generation.Load())
 			require.True(t, found)
-			require.Equal(t, store_sqlite.ViewGenerationFailed, failed.State)
+			require.Equal(t, store_turso.ViewGenerationFailed, failed.State)
 			require.NotEqual(t, p.generation.Load(), f.route().DirtyGenerationID)
 		})
 	}
@@ -578,7 +578,7 @@ func contractDemandFollowupAuthority(t *testing.T, foreignCause bool) {
 	require.Equal(t, before, f.route())
 	failed, found := f.generation(failedGeneration)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, failed.State)
+	require.Equal(t, store_turso.ViewGenerationFailed, failed.State)
 	pending, err := c.SemanticPending(parent)
 	require.NoError(t, err)
 	require.NotEmpty(t, pending.Paths, "failed follow-up must retain truthful debt")

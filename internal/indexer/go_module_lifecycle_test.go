@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -32,7 +32,7 @@ func goModuleLifecycleFixture(t *testing.T, backend string) (*MultiIndexer, grap
 	}
 	var g graph.Store = graph.New()
 	if backend == "sqlite" {
-		s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, s.Close()) })
 		g = s

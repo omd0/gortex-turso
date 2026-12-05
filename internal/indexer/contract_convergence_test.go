@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
@@ -38,7 +38,7 @@ import (
 // proven against real receipt stamps, and saves go through the real door.
 type contractJobFixture struct {
 	t         *testing.T
-	store     *store_sqlite.Store
+	store     *store_turso.Store
 	root      string
 	mi        *MultiIndexer
 	options   ContractFollowupCaptureOptions
@@ -335,7 +335,7 @@ func runFixtureContractJob(t *testing.T, options ContractFollowupCaptureOptions,
 	if job.adjust != nil {
 		job.adjust(&snapshot)
 	}
-	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-job", LayerID: "job-" + time.Now().Format(time.RFC3339Nano), GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: int64(job.layer)})
+	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-job", LayerID: "job-" + time.Now().Format(time.RFC3339Nano), GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: int64(job.layer)})
 	require.NoError(t, err)
 	yield := job.yield
 	if yield == nil {
@@ -884,7 +884,7 @@ func newFixtureScanner(t *testing.T, f *contractJobFixture) *contractStampScanne
 	t.Helper()
 	inputs, err := f.options.Materializer.CaptureContractInputs(t.Context(), nil, "fixture", "")
 	require.NoError(t, err)
-	return newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {f.store.AtGeneration(0)}}, nil)
+	return newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {f.store.AtGeneration(0)}}, nil)
 }
 
 // rewriteReceipt stages path's receipt with a new identity: one gen-0
@@ -942,7 +942,7 @@ func contractStampScanPlacement(t *testing.T, path, at string, warm bool) {
 		// rows, and stays undone (done not bumped) across the second scan's
 		// sample: the first scan's bracket was not quiet.
 		began, firstDone, committed, release := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
-		restore := store_sqlite.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
+		restore := store_turso.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
 			if len(paths) != 1 || paths[0] != path {
 				return
 			}
@@ -1077,7 +1077,7 @@ func TestContractStampScanSeesALinkedWorktreeGenerationPublishedBetweenJobs(t *t
 		t.Run(placement, func(t *testing.T) {
 			f := newRouteConstantFixture(t)
 			ctx := t.Context()
-			generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-" + placement, GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
+			generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-" + placement, GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
 			require.NoError(t, err)
 			writeLinked := func() {
 				row, _, err := f.store.ContractBoundaryReceiptContext(ctx, "fixture", "", path)
@@ -1109,13 +1109,13 @@ func TestContractStampScanSeesALinkedWorktreeGenerationPublishedBetweenJobs(t *t
 				{GenerationID: 0, State: graph.ContractInputState{RepoPrefix: "fixture"}},
 				{GenerationID: generation, State: graph.ContractInputState{RepoPrefix: "fixture", CheckoutID: "linked"}},
 			}}
-			job2 := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil)
+			job2 := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil)
 			second, err := job2.scan(ctx, nil)
 			require.NoError(t, err)
 			require.NotEqual(t, first.Stamps[path], second.Stamps[path], "the next job sees the worktree generation's rows")
 			require.Equal(t, generation, second.Stamps[path].Generation)
 			require.Equal(t, "linked", second.Stamps[path].Actor)
-			truth, err := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil).scan(ctx, []string{path})
+			truth, err := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil).scan(ctx, []string{path})
 			require.NoError(t, err)
 			require.Equal(t, truth.Stamps[path], second.Stamps[path])
 		})
@@ -1302,7 +1302,7 @@ func TestContractJobEnrichmentReadTornByAnApplyIsRetried(t *testing.T) {
 			}
 			hooks := &contractConvergenceHooks{
 				beforeR1: func([]string) { armed = true },
-				openedEvidence: func(*store_sqlite.Store) {
+				openedEvidence: func(*store_turso.Store) {
 					if armed && !held && !row.beforeR0 {
 						hold()
 					}
@@ -1356,7 +1356,7 @@ func TestContractJobProvesRetriedUnitsOneByOneUnderAWriter(t *testing.T) {
 				// Each retry pass opens its evidence once before it proves
 				// anything (an extraction or a revalidation): only that open
 				// is slow.
-				openedEvidence: func(*store_sqlite.Store) {
+				openedEvidence: func(*store_turso.Store) {
 					if slow && writing && woke {
 						woke = false
 						slowPasses++
@@ -1645,22 +1645,22 @@ func TestContractStampScanHidesRowsBelowAClaimingGeneration(t *testing.T) {
 	const path = "fixture/consts.go"
 	for _, row := range []struct {
 		name    string
-		mode    store_sqlite.OwnershipMode
+		mode    store_turso.OwnershipMode
 		ownRow  bool
 		visible bool
 	}{
-		{"replace_without_row", store_sqlite.OwnershipReplace, false, false},
-		{"delete_without_row", store_sqlite.OwnershipDelete, false, false},
-		{"context_claims_nothing", store_sqlite.OwnershipContext, false, true},
-		{"replace_with_row", store_sqlite.OwnershipReplace, true, true},
+		{"replace_without_row", store_turso.OwnershipReplace, false, false},
+		{"delete_without_row", store_turso.OwnershipDelete, false, false},
+		{"context_claims_nothing", store_turso.OwnershipContext, false, true},
+		{"replace_with_row", store_turso.OwnershipReplace, true, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			f := newRouteConstantFixture(t)
 			ctx := t.Context()
-			generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-" + row.name, GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
+			generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-" + row.name, GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
 			require.NoError(t, err)
-			require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "fixture", FilePath: path, Mode: row.mode}}))
-			if row.mode == store_sqlite.OwnershipReplace {
+			require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "fixture", FilePath: path, Mode: row.mode}}))
+			if row.mode == store_turso.OwnershipReplace {
 				// A replace mask stands for the generation's own payload of
 				// the path; whether it also carries a receipt row is the row's
 				// subject.
@@ -1683,7 +1683,7 @@ func TestContractStampScanHidesRowsBelowAClaimingGeneration(t *testing.T) {
 				name  string
 				paths []string
 			}{{"full", nil}, {"point", []string{path}}} {
-				got, err := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil).scan(ctx, scan.paths)
+				got, err := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(generation)}}, nil).scan(ctx, scan.paths)
 				require.NoError(t, err)
 				stamp, ok := got.Stamps[path]
 				require.Equal(t, row.visible, ok, "%s scan", scan.name)
@@ -1707,7 +1707,7 @@ func TestContractStampScanHidesRowsBelowAClaimingGeneration(t *testing.T) {
 func TestContractStampScanFoldLeavesEveryStampEqual(t *testing.T) {
 	f := newRouteConstantFixture(t)
 	ctx := t.Context()
-	generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-member", GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
+	generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-member", GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked", CreatedAt: 1})
 	require.NoError(t, err)
 	var linked []graph.ContractBoundaryReceipt
 	for _, path := range []string{"fixture/consts.go", "fixture/routes.go"} {
@@ -1726,14 +1726,14 @@ func TestContractStampScanFoldLeavesEveryStampEqual(t *testing.T) {
 			{GenerationID: 0, State: graph.ContractInputState{RepoPrefix: "fixture"}},
 			{GenerationID: gen, State: graph.ContractInputState{RepoPrefix: "fixture", CheckoutID: "linked"}},
 		}}
-		scan, err := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(gen)}}, nil).scan(ctx, nil)
+		scan, err := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {f.store.AtGeneration(0), f.store.AtGeneration(gen)}}, nil).scan(ctx, nil)
 		require.NoError(t, err)
 		return scan
 	}
 	before := scanOver(generation)
 	begun, done := f.store.ContractReceiptWriteSample("fixture")
 	seqs := f.store.ContractReceiptWriteSeqs("fixture", "linked", []string{"fixture/consts.go", "fixture/routes.go"})
-	folded, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-folded", GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked-folded", CreatedAt: 2})
+	folded, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "linked-worktree", CheckoutID: "linked", LayerID: "linked-folded", GenerationKind: "commit", BaseGenerationID: 0, TreeOID: "tree-linked-folded", CreatedAt: 2})
 	require.NoError(t, err)
 	_, err = f.store.FlattenGenerationChain(ctx, []int64{generation}, folded)
 	require.NoError(t, err)
@@ -2142,12 +2142,12 @@ func newContractLinkedWorktree(t *testing.T, f *contractJobFixture, files map[st
 	w.builder = &SparseGenerationBuilder{Store: f.store, Registry: f.mi.registry, Config: f.mi.configMgr.GetRepoConfig("fixture").Index, Logger: zap.NewNop()}
 	w.builder.SetContractCoreRuntime(ContractCoreRuntimeHooks{Published: func(context.Context, string, string) { f.announce() }})
 	catalog := f.store.Catalog()
-	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{FamilyID: "family-linked", CommonDirIdentity: filepath.Join(f.root, ".git"), State: reconcile.FamilyStateReady, CreatedAt: 1, LastSeen: 1}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{CheckoutID: "primary", Incarnation: "inc-primary", FamilyID: "family-linked", RootPath: f.root, GitDir: filepath.Join(f.root, ".git"), AdminName: "primary",
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated, LastSeen: 1}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{CheckoutID: contractLinkedCheckout, Incarnation: "inc-linked", FamilyID: "family-linked", RootPath: w.root, GitDir: filepath.Join(f.root, ".git", "worktrees", "linked"), AdminName: "linked",
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeAutomatic, EffectiveMode: store_sqlite.CheckoutModeAutomatic, LastSeen: 1}))
-	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{GraphID: w.graphID, OwnerCheckoutID: "primary", RepoPrefix: "fixture", FamilyID: "family-linked", IsPrimaryBase: true, State: reconcile.GraphStateReady}))
+	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{FamilyID: "family-linked", CommonDirIdentity: filepath.Join(f.root, ".git"), State: reconcile.FamilyStateReady, CreatedAt: 1, LastSeen: 1}))
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{CheckoutID: "primary", Incarnation: "inc-primary", FamilyID: "family-linked", RootPath: f.root, GitDir: filepath.Join(f.root, ".git"), AdminName: "primary",
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated, LastSeen: 1}))
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{CheckoutID: contractLinkedCheckout, Incarnation: "inc-linked", FamilyID: "family-linked", RootPath: w.root, GitDir: filepath.Join(f.root, ".git", "worktrees", "linked"), AdminName: "linked",
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeAutomatic, EffectiveMode: store_turso.CheckoutModeAutomatic, LastSeen: 1}))
+	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{GraphID: w.graphID, OwnerCheckoutID: "primary", RepoPrefix: "fixture", FamilyID: "family-linked", IsPrimaryBase: true, State: reconcile.GraphStateReady}))
 	w.commit = w.build(t, CommitLayerGenerationKind, 0, nil, changed...)
 	w.route(t, w.commit, 0)
 	return w
@@ -2181,7 +2181,7 @@ func (w *contractLinkedWorktree) route(t *testing.T, commit, dirty int64) {
 	t.Helper()
 	route, found, err := w.f.store.Catalog().GetCheckoutRoute(t.Context(), contractLinkedCheckout)
 	require.NoError(t, err)
-	next := store_sqlite.CheckoutRoute{CheckoutID: contractLinkedCheckout, GraphID: w.graphID, CommitGenerationID: commit, DirtyGenerationID: dirty, State: store_sqlite.RouteActive}
+	next := store_turso.CheckoutRoute{CheckoutID: contractLinkedCheckout, GraphID: w.graphID, CommitGenerationID: commit, DirtyGenerationID: dirty, State: store_turso.RouteActive}
 	if found {
 		next.RouteEpoch = route.RouteEpoch
 	}
@@ -2209,7 +2209,7 @@ func (w *contractLinkedWorktree) job(t *testing.T, view *graphview.RepoView, hoo
 	require.NoError(t, err)
 	require.Len(t, targets, 1)
 	snapshot.Work = targets[0].Work
-	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-linked", LayerID: "job-" + time.Now().Format(time.RFC3339Nano), GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: time.Now().UnixNano()})
+	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-linked", LayerID: "job-" + time.Now().Format(time.RFC3339Nano), GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	req := ContractFollowupRequest{RebuildReason: ContractFollowupUnknownInterval, Snapshot: snapshot, Payload: payload, Catalog: targets[0].Catalog, Registry: options.Registry, Config: options.Config, RepoConfigs: snapshot.RepoConfigs, Leases: options.Materializer.Leases, Logger: zap.NewNop(), Yield: options.Yield,
 		PublishedEpoch: w.f.epoch.Load, WaitPublished: w.f.waitPublished, convergenceHooks: hooks}
@@ -2529,7 +2529,7 @@ func TestContractJobFenceDefersAMoveAfterItsLastRead(t *testing.T) {
 						stage = 2
 					}
 				},
-				openedEvidence: func(*store_sqlite.Store) {
+				openedEvidence: func(*store_turso.Store) {
 					// The first evidence opened after the route's second proof
 					// is the enrichment round's.
 					if row == "during_the_enrichment_round" && stage == 2 {
@@ -2648,7 +2648,7 @@ func TestContractJobWithoutProgressIsSuperseded(t *testing.T) {
 		proven:    func(*contractUnit) { proven++ },
 		// The first evidence opened after both units are proven is the
 		// enrichment round's.
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if proven == 2 && !held {
 				held = true
 				f.beginHeld("fixture/serve.go")
@@ -2796,7 +2796,7 @@ func TestContractJobProvesAnOvertakenSave(t *testing.T) {
 	authority, target := idx.outputGenerationAuthority(), idx.legacyOutputTarget()
 	newer := make(chan *OutputMutationReceipt, 1)
 	overtaken := false
-	restore := store_sqlite.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
+	restore := store_turso.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
 		if overtaken || stage != "ending" || !slices.Contains(paths, "fixture/consts.go") {
 			return
 		}
@@ -2961,7 +2961,7 @@ func TestContractJobRevalidationAsksAMoveItsOpeningScanFound(t *testing.T) {
 	stage, proven := 0, 0
 	hooks := &contractConvergenceHooks{
 		proven: func(*contractUnit) { proven++ },
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			// The first evidence opened after every first unit is proven is
 			// the enrichment round's.
 			if stage == 0 && proven == len(files) {
@@ -3129,7 +3129,7 @@ func TestContractJobEnrichmentIgnoresAnUnreadFileInFlight(t *testing.T) {
 		proven:    func(*contractUnit) { proven++ },
 		// The first evidence opened after every unit is proven is the
 		// enrichment round's, after its R0.
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if proven == len(files) && !saved {
 				saved = true
 				files["helper.go"] = jobHelper + "// in flight\n"
@@ -3352,7 +3352,7 @@ func TestContractMutationEndsItsWindowsWithoutSettlingARefusedComplete(t *testin
 	f.mi.SetOutputGenerationAuthority(NewOutputGenerationAuthority(leases))
 	moved := false
 	var moveErr error
-	restore := store_sqlite.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
+	restore := store_turso.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
 		if moved || stage != "ending" || !slices.Contains(paths, "fixture/consts.go") {
 			return
 		}
@@ -3500,14 +3500,14 @@ func TestContractCaptureAdmitsAnUnacceptedRowOnTheRuleAJobProvesItsReadsBy(t *te
 		// process saw no mutation of it end (seq 0: a row left by the
 		// process before a restart).
 		for _, row := range []struct {
-			state    store_sqlite.ContractReceiptWriteState
+			state    store_turso.ContractReceiptWriteState
 			complete bool
 		}{
-			{store_sqlite.ContractReceiptWriteState{}, false},
-			{store_sqlite.ContractReceiptWriteState{Seq: 2}, true},
-			{store_sqlite.ContractReceiptWriteState{Seq: 2, Settled: true}, true},
-			{store_sqlite.ContractReceiptWriteState{Seq: 2, Writing: true}, false},
-			{store_sqlite.ContractReceiptWriteState{Seq: 2, Settled: true, Writing: true}, false},
+			{store_turso.ContractReceiptWriteState{}, false},
+			{store_turso.ContractReceiptWriteState{Seq: 2}, true},
+			{store_turso.ContractReceiptWriteState{Seq: 2, Settled: true}, true},
+			{store_turso.ContractReceiptWriteState{Seq: 2, Writing: true}, false},
+			{store_turso.ContractReceiptWriteState{Seq: 2, Settled: true, Writing: true}, false},
 		} {
 			require.Equal(t, row.complete, contractReceiptRowsComplete(row.state), "%+v", row.state)
 		}
@@ -3608,7 +3608,7 @@ func TestContractJobEnrichmentRecheckWaitsOutAnApplysWindow(t *testing.T) {
 		beforeR1: func([]string) { armed = true },
 		// The first evidence after the units' round is the enrichment
 		// round's, after its R0.
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if armed && !staged {
 				staged = true
 				f.stageInFlight("fixture/routes.go")
@@ -3660,7 +3660,7 @@ func TestContractJobEnrichmentRoundTornAcrossAnEvictIsRetried(t *testing.T) {
 			hooks := &contractConvergenceHooks{
 				roundWait: 200 * time.Millisecond,
 				beforeR1:  func([]string) { armed = true },
-				openedEvidence: func(*store_sqlite.Store) {
+				openedEvidence: func(*store_turso.Store) {
 					if armed && !held {
 						held = true
 						release = f.beginHeld("fixture/routes.go")
@@ -3714,7 +3714,7 @@ func TestContractJobEnrichmentSeedCarrierTornAwayIsRechecked(t *testing.T) {
 		proven: func(*contractUnit) { proven++ },
 		// The first evidence opened after every unit is proven is the
 		// enrichment round's, after its R0.
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if proven == len(files) && release == nil {
 				release = f.beginHeld("fixture/g.go")
 			}
@@ -4620,7 +4620,7 @@ func TestContractJobEnrichmentRecheckTornByAnEvictBegunDuringItsAsksIsAskedAgain
 	}
 	hooks := &contractConvergenceHooks{
 		beforeR1: func([]string) { armed = true },
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if !armed {
 				return
 			}
@@ -4894,7 +4894,7 @@ func TestContractJobEnrichmentFailureNoMovingReadExplainsIsFailed(t *testing.T) 
 		beforeR1:  func([]string) { armed = true },
 		// The first evidence after the units' round is the enrichment
 		// round's, after its R0.
-		openedEvidence: func(*store_sqlite.Store) {
+		openedEvidence: func(*store_turso.Store) {
 			if armed && !staged {
 				staged = true
 				f.stageInFlight("fixture/helper.go")
@@ -4925,7 +4925,7 @@ func TestContractMutationClosesAnAcceptedSavesWindowWithItsAccept(t *testing.T) 
 			const file = "fixture/consts.go"
 			var mu sync.Mutex
 			var open []bool
-			restore := store_sqlite.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
+			restore := store_turso.SetContractReceiptWriteHookForTest(func(stage string, paths []string) {
 				if stage != "begun" || !slices.Contains(paths, file) {
 					return
 				}

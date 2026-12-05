@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -733,7 +733,7 @@ func TestContractStuckRepairKeptWriteOverAnOpenWindow(t *testing.T) {
 		require.NoError(t, err)
 		refused := *current
 		refused.Fingerprint = "refused"
-		require.ErrorIs(t, f.store.AcceptContractBoundaryReceiptsContext(t.Context(), []graph.ContractBoundaryReceipt{refused}), store_sqlite.ErrCatalogStaleGuard)
+		require.ErrorIs(t, f.store.AcceptContractBoundaryReceiptsContext(t.Context(), []graph.ContractBoundaryReceipt{refused}), store_turso.ErrCatalogStaleGuard)
 		state := f.store.ContractReceiptWriteStates("fixture", "", []string{"fixture/consts.go"})["fixture/consts.go"]
 		require.True(t, state.Writing)
 	})
@@ -764,6 +764,49 @@ func stuckRepairMeasured(t *testing.T, stick func(*contractRepairFixture), obser
 	}
 	require.Equal(t, repaired+1, repairCount("stuck_receipt"))
 	require.Equal(t, contractIDs(coldContracts(t, map[string]string{"routes.go": jobRoutes, "consts.go": jobConsts, "helper.go": jobHelper})), contractIDs(f.strict(t, 20*time.Second)))
+}
+
+func TestContractStuckRepairWaitsForWarmupThenReleasesLaneBetweenBatches(t *testing.T) {
+	job := newRouteConstantFixture(t)
+	job.mi.BeginParallelBatch()
+	row := job.stagedReceipt("fixture/consts.go", "restart-left")
+	rows := make([]graph.ContractBoundaryReceipt, contractRepairBatchPaths+1)
+	paths := make([]string, len(rows))
+	for i := range rows {
+		paths[i] = fmt.Sprintf("fixture/restart-%03d.go", i)
+		rows[i] = row
+		rows[i].FilePath = paths[i]
+	}
+	require.NoError(t, job.store.SetContractBoundaryReceiptsContext(t.Context(), rows))
+	job.store.ForgetContractReceiptWritesForTest("fixture", "", paths)
+	r := &ContractStuckRepair{
+		options: ContractStuckRepairOptions{Store: job.store, MultiIndexer: job.mi, Baseline: job.options, Logger: zap.NewNop()},
+		ctx:     t.Context(),
+		period:  contractRepairTestPeriod,
+		reindex: func(ctx context.Context, _ string, paths []string) error {
+			var accepted []graph.ContractBoundaryReceipt
+			for _, path := range paths {
+				stored, _, err := job.store.ContractBoundaryReceiptContext(ctx, "fixture", "", path)
+				if err != nil {
+					return err
+				}
+				accepted = append(accepted, *stored)
+			}
+			return job.store.AcceptContractBoundaryReceiptsContext(ctx, accepted)
+		},
+	}
+	state := &contractRepoRepair{repo: "fixture", scan: true, attempts: make(map[string]int)}
+	pending := func() int { return len(r.unacceptedRows(t.Context(), job.store, "fixture")) }
+	r.pass(state)
+	require.Equal(t, len(rows), pending(), "warm-up leaves the scan queued")
+	job.mi.ResetBatch()
+	r.pass(state)
+	require.Equal(t, 1, pending(), "one pass repairs only a bounded batch")
+	release, ok := job.mi.TryRepositoryMutationLanes([]string{"fixture"})
+	require.True(t, ok, "a foreground mutation can take the lane between repair batches")
+	release()
+	r.pass(state)
+	require.Zero(t, pending())
 }
 
 func TestContractStuckRepairRetainsRestartLeftRetries(t *testing.T) {
@@ -1045,7 +1088,7 @@ func TestContractPendingHeaderRepair(t *testing.T) {
 func TestContractReceiptWindowsOpenOnlyUnderTheRepositoryLane(t *testing.T) {
 	var mi atomic.Pointer[MultiIndexer]
 	var opened, unheld atomic.Int64
-	restore := store_sqlite.SetContractCoreWindowOpenHookForTest(func(repo, checkout, path string) {
+	restore := store_turso.SetContractCoreWindowOpenHookForTest(func(repo, checkout, path string) {
 		owner := mi.Load()
 		if owner == nil || checkout != "" {
 			return

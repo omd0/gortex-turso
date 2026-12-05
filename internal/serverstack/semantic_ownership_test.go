@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 	"github.com/zzet/gortex/internal/semantic/lsp"
 	"go.uber.org/zap"
@@ -203,7 +203,7 @@ func TestSharedSemanticOwnerJoinsTerminalWritesBeforeActualBackendClose(t *testi
 	require.Equal(t, int32(1), cooperative.closeCalls.Load())
 	// Persisted markers prove actual final writes reached SQLite before the
 	// real backend closer, rather than a channel merely claiming completion.
-	reopened, err := store_sqlite.Open(s.StorePath)
+	reopened, err := store_turso.Open(s.StorePath)
 	require.NoError(t, err)
 	defer func() { _ = reopened.Close() }()
 	require.NotNil(t, reopened.GetNode(legacy.name))

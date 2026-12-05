@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -21,7 +21,7 @@ import (
 // connections and an in-memory sqlite DB is per-connection.
 func newSqliteGraph(t *testing.T) graph.Store {
 	t.Helper()
-	st, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	st, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 	return st

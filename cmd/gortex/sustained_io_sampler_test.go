@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -25,6 +24,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/testdsn"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The instrument the sustained-workload harness measures with: a 1 Hz
@@ -845,7 +845,7 @@ func TestSustainedIOCheckpointCounterCountsResetsNotAppends(t *testing.T) {
 func TestSustainedIOWALCheckpointSequenceAdvancesOnReset(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "probe.sqlite")
-	db, err := sql.Open("sqlite", testdsn.FileURI(path, ""))
+	db, err := tursotest.Open(testdsn.FileURI(path, ""))
 	if err != nil {
 		t.Fatal(err)
 	}

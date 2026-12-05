@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
@@ -274,7 +274,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 			t.Run(backend+"/"+mode, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -351,7 +351,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 			t.Run(backend, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -406,7 +406,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 			t.Run(backend, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -448,7 +448,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 				t.Run(ext+"/"+backend, func(t *testing.T) {
 					var g graph.Store = graph.New()
 					if backend == "sqlite" {
-						db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						t.Cleanup(func() { require.NoError(t, db.Close()) })
 						g = db
@@ -523,7 +523,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 			t.Run(backend, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -589,7 +589,7 @@ func TestTrackedNpmLocalRequireSurvivesEvictionAndRebinds(t *testing.T) {
 			t.Run(backend, func(t *testing.T) {
 				var base graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					base = db
@@ -697,7 +697,7 @@ func TestNpmConsumerFilesForRepoSkipsCrossRepoCallScanForSoleProvider(t *testing
 			t.Run(backend, func(t *testing.T) {
 				var base graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					base = db
@@ -778,7 +778,7 @@ func TestNpmConsumerFilesForRepoSkipsCrossRepoCallScanForSoleProvider(t *testing
 				t.Run(ord.name+"/"+backend, func(t *testing.T) {
 					var g graph.Store = graph.New()
 					if backend == "sqlite" {
-						db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						t.Cleanup(func() { require.NoError(t, db.Close()) })
 						g = db
@@ -934,7 +934,7 @@ func TestImportEvidence_LocalRequireRenamedDestructuringAndMember(t *testing.T) 
 				t.Run(backend+"/"+mode, func(t *testing.T) {
 					var g graph.Store = graph.New()
 					if backend == "sqlite" {
-						db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						t.Cleanup(func() { require.NoError(t, db.Close()) })
 						g = db
@@ -1055,7 +1055,7 @@ func TestImportEvidence_LocalRequireRenamedDestructuringAndMember(t *testing.T) 
 					}
 
 					// Verify SQLite ref_facts dropped stale rows for caller.js when impl.js disappeared.
-					if sq, ok := g.(*store_sqlite.Store); ok {
+					if sq, ok := g.(*store_turso.Store); ok {
 						facts, err := sq.LoadRefFactsByFiles(builderRepoPrefix, []string{p("src/app/caller.js")})
 						require.NoError(t, err)
 						for _, f := range facts {
@@ -1145,7 +1145,7 @@ func TestImportEvidence_LocalRequireRenamedDestructuringAndMember(t *testing.T) 
 	})
 
 	t.Run("cross-repo bare-dir renamed require rebind and stateless SQLite ref_facts + concurrent lanes", func(t *testing.T) {
-		db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "multi.sqlite"))
+		db, err := store_turso.Open(filepath.Join(t.TempDir(), "multi.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, db.Close()) })
 
@@ -1294,7 +1294,7 @@ func TestNpmConsumerFilesForRepoNonProviderFastPaths(t *testing.T) {
 	openStore := func(t *testing.T, backend string) graph.Store {
 		t.Helper()
 		if backend == "sqlite" {
-			sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "consumer-fast.sqlite"))
+			sq, err := store_turso.Open(filepath.Join(t.TempDir(), "consumer-fast.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sq.Close()) })
 			return sq

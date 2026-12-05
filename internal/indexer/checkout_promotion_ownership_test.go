@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 )
 
@@ -18,7 +18,7 @@ func TestPromotionCollisionKeepsOtherCorpus(t *testing.T) {
 			t.Cleanup(f.close)
 			prefix := f.mainPrefix + "@" + f.automatic.AdminName
 			other := f.gitRepo("other-owner")
-			var binding store_sqlite.DedicatedGraph
+			var binding store_turso.DedicatedGraph
 			var configBytes []byte
 			var watcherCalls []string
 			var nodes, edges int
@@ -54,7 +54,7 @@ func TestPromotionCollisionKeepsOtherCorpus(t *testing.T) {
 				nodes, edges = f.store.NodeCount(), f.store.EdgeCount()
 			}
 			transition, err := f.lc.beginModeChange(t.Context(), f.automatic,
-				store_sqlite.CheckoutModeDedicated, promotionTransitionCause, nil)
+				store_turso.CheckoutModeDedicated, promotionTransitionCause, nil)
 			require.NoError(t, err)
 			// Run the real durable transition on the test goroutine so a failed
 			// fixture assertion inside the scheduling hook cannot strand a waiter.
@@ -65,7 +65,7 @@ func TestPromotionCollisionKeepsOtherCorpus(t *testing.T) {
 			require.True(t, out.Retryable)
 			require.Equal(t, prefix, collision.Prefix)
 			if replacement == "catalog-authority" {
-				require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+				require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 				_, published, err := f.catalog.DedicatedBasePublication(t.Context(), binding.GraphID)
 				require.NoError(t, err)
 				require.True(t, published, "rollback must retain the replacement authority")
@@ -89,7 +89,7 @@ func TestPromotionCollisionKeepsOtherCorpus(t *testing.T) {
 			checkout, found, err := f.catalog.GetCheckout(t.Context(), f.automatic.CheckoutID)
 			require.NoError(t, err)
 			require.True(t, found)
-			require.Equal(t, store_sqlite.CheckoutModeAutomatic, checkout.EffectiveMode)
+			require.Equal(t, store_turso.CheckoutModeAutomatic, checkout.EffectiveMode)
 		})
 	}
 }
@@ -137,7 +137,7 @@ func TestPromotionRollbackRemovesOnlyItsUnpublishedCorpus(t *testing.T) {
 	require.NoError(t, err)
 	owned, err := f.mi.prefixOwnerForRoot(t.Context(), prefix, f.automatic.RootPath)
 	require.NoError(t, err)
-	binding := store_sqlite.DedicatedGraph{
+	binding := store_turso.DedicatedGraph{
 		GraphID: GraphIDFor(prefix), RepoPrefix: prefix, OwnerCheckoutID: f.automatic.CheckoutID,
 		FamilyID: f.automatic.FamilyID, State: reconcile.GraphStateReady,
 	}

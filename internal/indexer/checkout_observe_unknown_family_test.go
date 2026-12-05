@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -118,7 +118,7 @@ func TestObserveCheckoutPathTrackedNonGitUnknownAncestorSkipsInventory(t *testin
 	require.NotEmpty(t, checkout.CheckoutID)
 	require.Equal(t, familyID, checkout.FamilyID)
 	require.True(t, pathkey.EqualPaths(root, checkout.RootPath))
-	require.Equal(t, store_sqlite.CheckoutModeAutomatic, checkout.EffectiveMode)
+	require.Equal(t, store_turso.CheckoutModeAutomatic, checkout.EffectiveMode)
 	require.EqualValues(t, 1, inventories.Load())
 	_, known, err = catalog.GetRepositoryFamily(ctx, unknownFamily)
 	require.NoError(t, err)

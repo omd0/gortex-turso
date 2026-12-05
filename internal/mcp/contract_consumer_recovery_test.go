@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
@@ -25,7 +25,7 @@ import (
 // actor, cache, source receipt or materializer state from the publication.
 func persistentConsumerFixture(t *testing.T, path string) (*contractConsumerFixture, func()) {
 	t.Helper()
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	var once sync.Once
 	closeStore := func() { once.Do(func() { require.NoError(t, store.Close()) }) }
@@ -127,9 +127,9 @@ func TestContractRecoveryTwoMovedOrOtherCohortPublicationCannotMix(t *testing.T)
 				// Discovery must not invent a matching two-repo previous vector.
 				input, err := f.srv.materializer.CaptureContractInputs(t.Context(), nil, "repo", "")
 				require.NoError(t, err)
-				generation, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "ref_view", GraphID: "other-cohort", LayerID: "single", GenerationKind: "commit", TreeOID: "other", CreatedAt: 1})
+				generation, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "ref_view", GraphID: "other-cohort", LayerID: "single", GenerationKind: "commit", TreeOID: "other", CreatedAt: 1})
 				require.NoError(t, err)
-				require.NoError(t, payload.SetProducerState(store_sqlite.ProducerCompleteness{Producer: string(graphview.CapContracts), State: store_sqlite.ProducerStateComplete}))
+				require.NoError(t, payload.SetProducerState(store_turso.ProducerCompleteness{Producer: string(graphview.CapContracts), State: store_turso.ProducerStateComplete}))
 				header := graph.ContractAttachment{RepoPrefix: "repo", InputVersion: input.State.InputVersion, InputFingerprint: input.State.InputFingerprint, PayloadGeneration: generation}
 				require.NoError(t, f.store.PublishContractAttachmentWithInputsContext(t.Context(), input.State, input.Witnesses, header, nil, 2))
 				moveCompanionInput(t, f, "b-new")
@@ -185,7 +185,7 @@ func TestContractRecoveryRetirementRefusesAndCountsOnce(t *testing.T) {
 	proof := capturedConsumerProof(t, f, 1)
 	moveConsumerInput(t, f, "new")
 	absentRecoveryRuntime(t, f)
-	require.NoError(t, f.store.Catalog().SetViewGenerationState(t.Context(), proof.Targets[1].PayloadGeneration, store_sqlite.ViewGenerationRetiring, store_sqlite.ViewGenerationReady))
+	require.NoError(t, f.store.Catalog().SetViewGenerationState(t.Context(), proof.Targets[1].PayloadGeneration, store_turso.ViewGenerationRetiring, store_turso.ViewGenerationReady))
 	before := viewmetrics.Read().Counters[viewmetrics.ContractAnalysisPredecessorRetiredTotal]
 	binding, _, err := f.srv.openContractPredecessorBinding(t.Context(), nil, "", []string{"b", "repo"}, indexer.NewContractActor("", []string{"b", "repo"}))
 	require.ErrorIs(t, err, graph.ErrContractPredecessorRetired)
@@ -236,18 +236,18 @@ func recoveryLinkedView(t *testing.T, f *contractConsumerFixture) *graphview.Rep
 	worktreeRoot := filepath.Join(f.root, "linked")
 	require.NoError(t, os.MkdirAll(worktreeRoot, 0o755))
 	seedViewCatalog(t, f.store, graphID, filepath.Join(f.root, "repo"), worktreeRoot)
-	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "recovery-core", GenerationKind: "commit", TreeOID: "recovery-tree", CreatedAt: 1000})
+	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "recovery-core", GenerationKind: "commit", TreeOID: "recovery-tree", CreatedAt: 1000})
 	require.NoError(t, err)
 	state := graph.ContractInputState{RepoPrefix: "repo", CheckoutID: viewTestWorktree, InputVersion: "boundary-v1", InputFingerprint: "linked-stable", Accepted: true}
 	require.NoError(t, handle.SetContractInputStateWithWorkContext(t.Context(), nil, state, nil))
 	handle.AddBatch([]*graph.Node{{ID: "repo/handler.go", Name: "handler.go", Kind: graph.KindFile, FilePath: "repo/handler.go", RepoPrefix: "repo"}, {ID: "repo/handler.go::Handle", Name: "SelectedLinkedHandler", Kind: graph.KindFunction, FilePath: "repo/handler.go", RepoPrefix: "repo", WorkspaceID: "ws", ProjectID: "project"}}, nil)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_turso.OwnershipReplace}}))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), generation, 2000))
-	dirty, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "recovery-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "recovery-tree", CreatedAt: 3000})
+	dirty, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "recovery-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "recovery-tree", CreatedAt: 3000})
 	require.NoError(t, err)
 	require.NoError(t, payload.SetContractInputStateWithWorkContext(t.Context(), &state, state, nil))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), dirty, 4000))
-	routeViewCheckout(t, f.store, graphID, generation, dirty, store_sqlite.RouteActive)
+	routeViewCheckout(t, f.store, graphID, generation, dirty, store_turso.RouteActive)
 	selected, err := f.srv.materializer.MaterializeCheckout(t.Context(), viewTestWorktree)
 	require.NoError(t, err)
 	t.Cleanup(selected.Close)

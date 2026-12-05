@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Two calls into one package at one site (`zap.String(...)` and
@@ -75,7 +75,7 @@ func TestExternalCallCollisionSurvivorIsIndependentOfOrder(t *testing.T) {
 	backends := map[string]func(t *testing.T) graph.Store{
 		"memory": func(t *testing.T) graph.Store { return graph.New() },
 		"sqlite": func(t *testing.T) graph.Store {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "external.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "external.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = store.Close() })
 			return store

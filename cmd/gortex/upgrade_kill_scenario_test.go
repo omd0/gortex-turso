@@ -3,7 +3,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,8 +17,9 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The upgrade-with-kill scenario runs a real gortex binary over a copy of an
@@ -160,7 +160,7 @@ func TestUpgradeKillScenario(t *testing.T) {
 	receipt.Restarted = runScenarioDaemon(t, binary, env, store, socket, repo, start, false)
 	receipt.WallMillis = receipt.Restarted.ServingAtMillis
 	receipt.StoreBytesAfter = fileSize(store)
-	receipt.BackupBytes = fileSize(store_sqlite.UpgradeBackupPath(store, from))
+	receipt.BackupBytes = fileSize(store_turso.UpgradeBackupPath(store, from))
 	for _, run := range []upgradeScenarioRun{receipt.Interrupted, receipt.Restarted} {
 		for _, s := range run.Samples {
 			if run.ServingAtMillis > 0 && s.AtMillis >= run.ServingAtMillis {
@@ -418,7 +418,7 @@ func procBytesWritten(pid int) *int64 {
 
 func scenarioUserVersion(t *testing.T, store string) int {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+store+"?mode=ro")
+	db, err := tursotest.Open("file:" + store + "?mode=ro")
 	if err != nil {
 		t.Fatal(err)
 	}

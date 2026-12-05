@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 var (
@@ -346,7 +346,7 @@ func TestRepositoryCleanupSagaRetriesConfigWriteWithoutRepeatingPayloadPurge(t *
 	// entry never parks there.
 	var (
 		failedCleanupID string
-		entries         []store_sqlite.CleanupEntry
+		entries         []store_turso.CleanupEntry
 	)
 	journalDeadline := time.Now().Add(10 * time.Second)
 	for {
@@ -356,7 +356,7 @@ func TestRepositoryCleanupSagaRetriesConfigWriteWithoutRepeatingPayloadPurge(t *
 			t.Fatalf("list cleanup journal: %v", err)
 		}
 		for _, entry := range entries {
-			if entry.Phase == store_sqlite.CleanupPhaseFailed &&
+			if entry.Phase == store_turso.CleanupPhaseFailed &&
 				strings.Contains(entry.OpaqueTargetIDs, `"phase":"release_graph"`) {
 				failedCleanupID = entry.CleanupID
 				break

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -47,7 +47,7 @@ func TestContractCoreEmptyDirtyLayerCarriesSelectedHeader(t *testing.T) {
 	pending := false
 	for _, row := range rows {
 		if row.Producer == string(graphview.CapContracts) {
-			pending = row.State == store_sqlite.ProducerStateIncomplete && row.Reason == graphview.ReasonContractsPending
+			pending = row.State == store_turso.ProducerStateIncomplete && row.Reason == graphview.ReasonContractsPending
 		}
 	}
 	require.True(t, pending, "input readiness does not falsely complete contract analysis")
@@ -183,7 +183,7 @@ func TestContractCoreEmptyDirtyLayerSourceFenceStillRejects(t *testing.T) {
 	row, found, err := builder.Store.Catalog().GetViewGeneration(ctx, generation)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, row.State)
+	require.Equal(t, store_turso.ViewGenerationFailed, row.State)
 	require.Zero(t, row.PublishedAt)
 	unchanged, found, err := physical.ContractInputStateContext(ctx, request.RepoPrefix, request.Identity.CheckoutID)
 	require.NoError(t, err)

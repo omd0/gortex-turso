@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Reopen the physical catalog with a served coordinator whose process-local
@@ -18,7 +18,7 @@ func reopenedServedReadyRetirementFixture(t *testing.T) (*CheckoutLifecycle, *Vi
 	t.Helper()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "store.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	catalog := store.Catalog()
@@ -26,13 +26,13 @@ func reopenedServedReadyRetirementFixture(t *testing.T) (*CheckoutLifecycle, *Vi
 	const family = "served-ready-family"
 	const graphID = "served-ready-graph"
 	now := time.Now().Unix()
-	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{FamilyID: family, CommonDirIdentity: "served-ready-common", State: "ready", CreatedAt: now, LastSeen: now}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{CheckoutID: checkout, Incarnation: "served-ready-incarnation", FamilyID: family, State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeAutomatic, EffectiveMode: store_sqlite.CheckoutModeAutomatic, LastSeen: now}))
-	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{GraphID: graphID, OwnerCheckoutID: checkout, RepoPrefix: "repo", FamilyID: family, State: "ready"}))
+	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{FamilyID: family, CommonDirIdentity: "served-ready-common", State: "ready", CreatedAt: now, LastSeen: now}))
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{CheckoutID: checkout, Incarnation: "served-ready-incarnation", FamilyID: family, State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeAutomatic, EffectiveMode: store_turso.CheckoutModeAutomatic, LastSeen: now}))
+	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{GraphID: graphID, OwnerCheckoutID: checkout, RepoPrefix: "repo", FamilyID: family, State: "ready"}))
 	ids := map[string]int64{}
 	publish := func(label, kind string, base int64) int64 {
 		t.Helper()
-		id, h, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: checkoutLayerOwnerKind, GraphID: graphID, CheckoutID: checkout, LayerID: label, GenerationKind: kind, BaseGenerationID: base, TreeOID: "tree-" + label, CreatedAt: now})
+		id, h, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: checkoutLayerOwnerKind, GraphID: graphID, CheckoutID: checkout, LayerID: label, GenerationKind: kind, BaseGenerationID: base, TreeOID: "tree-" + label, CreatedAt: now})
 		require.NoError(t, err)
 		require.NoError(t, h.AddBatchChecked([]*graph.Node{{ID: "repo::" + label, Name: label, Kind: graph.KindFunction, RepoPrefix: "repo", FilePath: "repo/fixture.go"}}, nil))
 		require.NoError(t, h.BatchUpsertSymbolFTS([]graph.SymbolFTSItem{{NodeID: "repo::" + label, Tokens: "restart ready " + label}}))
@@ -46,9 +46,9 @@ func reopenedServedReadyRetirementFixture(t *testing.T) (*CheckoutLifecycle, *Vi
 	publish("retained", DirtyLayerGenerationKind, commit)
 	publish("leased", DirtyLayerGenerationKind, commit)
 	routed := publish("routed", DirtyLayerGenerationKind, commit)
-	require.NoError(t, catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{CheckoutID: checkout, GraphID: graphID, CommitGenerationID: commit, DirtyGenerationID: routed, State: store_sqlite.RouteActive}))
+	require.NoError(t, catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{CheckoutID: checkout, GraphID: graphID, CommitGenerationID: commit, DirtyGenerationID: routed, State: store_turso.RouteActive}))
 	require.NoError(t, store.Close())
-	store, err = store_sqlite.Open(path)
+	store, err = store_turso.Open(path)
 	require.NoError(t, err)
 	l := newGenerationRetirementLifecycle(store, time.Now())
 	gate := NewViewBuildGate()
@@ -92,7 +92,7 @@ func TestDeferredRetirementRediscoversReadyOrphanAfterServedRestart(t *testing.T
 		row, found, err := l.catalog.GetViewGeneration(t.Context(), ids[label])
 		require.NoError(t, err)
 		require.True(t, found, label)
-		require.Equal(t, store_sqlite.ViewGenerationReady, row.State, label)
+		require.Equal(t, store_turso.ViewGenerationReady, row.State, label)
 		require.NotNil(t, l.store.AtGeneration(ids[label]).GetNode("repo::"+label), label)
 	}
 	route, found, err := l.catalog.GetCheckoutRoute(t.Context(), "served-ready-restart")

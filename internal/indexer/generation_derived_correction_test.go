@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -55,7 +55,7 @@ func (s *Store) Configure() {
 }
 
 type staleDerivationFixture struct {
-	store      *store_sqlite.Store
+	store      *store_turso.Store
 	generation int64
 	repoDir    string
 	commit     string
@@ -117,7 +117,7 @@ func newStaleDerivationFixture(t *testing.T) staleDerivationFixture {
 
 // makeGenerationStale removes a building generation's capability rows and
 // its file rows' derived fingerprints.
-func makeGenerationStale(handle *store_sqlite.Store) error {
+func makeGenerationStale(handle *store_turso.Store) error {
 	for _, kind := range capabilityDerivedEdgeKinds {
 		var rows []*graph.Edge
 		for edge := range handle.EdgesByKind(kind) {
@@ -212,7 +212,7 @@ func TestStartupCorrectionMakesAStaleBaseAWholeIndex(t *testing.T) {
 		t.Fatal("fixture: the layer's stack has no cache key")
 	}
 	lifecycle := newGenerationRetirementLifecycle(f.store, time.Now())
-	lifecycle.derivationEnvHook = func(store_sqlite.ViewGeneration) (derivationEnv, bool) { return f.env(t), true }
+	lifecycle.derivationEnvHook = func(store_turso.ViewGeneration) (derivationEnv, bool) { return f.env(t), true }
 	report, err := lifecycle.CorrectStaleDerivations(ctx)
 	if err != nil {
 		t.Fatalf("correct: %v", err)
@@ -339,7 +339,7 @@ func TestStartupCorrectionGivesAnEditTheWriterWithin100ms(t *testing.T) {
 	inView := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var blocked atomic.Bool
-	lifecycle.derivationEnvHook = func(store_sqlite.ViewGeneration) (derivationEnv, bool) {
+	lifecycle.derivationEnvHook = func(store_turso.ViewGeneration) (derivationEnv, bool) {
 		env := f.env(t)
 		inner := env.view
 		env.view = func(ctx context.Context) (graph.Reader, func(), error) {
@@ -415,7 +415,7 @@ func TestFoldedGenerationTakesTheChainsOldestStamps(t *testing.T) {
 		t.Fatal(err)
 	}
 	folded := fixture.request.Identity
-	id, handle, _, err := fixture.store.BeginPayloadGenerationWithStatus(ctx, store_sqlite.PayloadGenerationRequest{
+	id, handle, _, err := fixture.store.BeginPayloadGenerationWithStatus(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: folded.OwnerKind, GraphID: folded.GraphID, LayerID: folded.LayerID + "-folded",
 		CheckoutID: folded.CheckoutID, GenerationKind: DirtyLayerGenerationKind, BaseGenerationID: current,
 		TreeOID: folded.TreeOID, CreatedAt: time.Now().Unix(),

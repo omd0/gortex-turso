@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/semantic"
 	"github.com/zzet/gortex/internal/semantic/goanalysis"
@@ -38,13 +38,13 @@ func goTypesManager(t testing.TB) *semantic.Manager {
 }
 
 // builderIndexSemantic is builderIndex with the go/types pass enabled.
-func builderIndexSemantic(mgr *semantic.Manager) func(testing.TB, *store_sqlite.Store, string) {
+func builderIndexSemantic(mgr *semantic.Manager) func(testing.TB, *store_turso.Store, string) {
 	return semanticIndexOver(mgr, builderRegistry)
 }
 
 // builderNewBuilderOver is builderNewBuilder with the parser registry built by
 // registry.
-func builderNewBuilderOver(store *store_sqlite.Store, registry func() *parser.Registry) *SparseGenerationBuilder {
+func builderNewBuilderOver(store *store_turso.Store, registry func() *parser.Registry) *SparseGenerationBuilder {
 	return &SparseGenerationBuilder{
 		Store:    store,
 		Registry: registry(),
@@ -55,8 +55,8 @@ func builderNewBuilderOver(store *store_sqlite.Store, registry func() *parser.Re
 
 // semanticIndexOver is builderIndexSemantic with the parser registry built by
 // registry; a nil mgr makes it builderIndex over that registry.
-func semanticIndexOver(mgr *semantic.Manager, registry func() *parser.Registry) func(testing.TB, *store_sqlite.Store, string) {
-	return func(t testing.TB, store *store_sqlite.Store, dir string) {
+func semanticIndexOver(mgr *semantic.Manager, registry func() *parser.Registry) func(testing.TB, *store_turso.Store, string) {
+	return func(t testing.TB, store *store_turso.Store, dir string) {
 		t.Helper()
 		idx := New(store, registry(), config.Default().Index, zap.NewNop())
 		defer idx.Close()
@@ -264,7 +264,7 @@ func semanticParityDiffs(t *testing.T, f *coordinatorFixture, mgr *semantic.Mana
 // for it. It depends only on the worktree's content, so two fixtures whose
 // worktrees hold the same tree can share one.
 type semanticOracle struct {
-	clean    *store_sqlite.Store
+	clean    *store_turso.Store
 	bindings []string
 }
 

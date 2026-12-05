@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 	"github.com/zzet/gortex/internal/semantic/tstypes"
 	"go.uber.org/zap"
@@ -89,7 +89,7 @@ func testSustainedImportProgress(t *testing.T, inline, slowPreamble, slowFoldPla
 		// The immutable baseline already carries real semantic facts, so the
 		// final oracle can compare every node/edge with a clean semantic index.
 		builderIndexSemantic(manager)(t, fixture.store, fixture.primary)
-		fixture.newBuilder = func(store *store_sqlite.Store) *SparseGenerationBuilder {
+		fixture.newBuilder = func(store *store_turso.Store) *SparseGenerationBuilder {
 			b := builderNewBuilder(store)
 			b.Semantic = manager
 			return b
@@ -214,7 +214,7 @@ func testSustainedImportProgress(t *testing.T, inline, slowPreamble, slowFoldPla
 		route := f.route()
 		building := 0
 		for _, row := range f.generations() {
-			if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_sqlite.ViewGenerationBuilding {
+			if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_turso.ViewGenerationBuilding {
 				building++
 				if row.GenerationID == route.DirtyGenerationID {
 					t.Errorf("unfinished fold %d became routed", row.GenerationID)

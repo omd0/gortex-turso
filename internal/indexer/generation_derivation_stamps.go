@@ -5,11 +5,11 @@ import (
 	"fmt"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Derivation stamps: which version of each derived pass wrote a generation's
-// rows (store_sqlite/derivation_stamps.go).
+// rows (store_turso/derivation_stamps.go).
 //
 // A published generation is sealed, so rows an older derivation wrote stay in
 // it for as long as it lives: capability rows derived by an older pass, and —
@@ -59,7 +59,7 @@ var derivationStampsForBuild = currentDerivationStamps
 // stampBuiltGeneration records, on a building generation, the versions its
 // rows were derived with. It runs before publication (a published generation
 // refuses the write).
-func stampBuiltGeneration(ctx context.Context, handle *store_sqlite.Store) error {
+func stampBuiltGeneration(ctx context.Context, handle *store_turso.Store) error {
 	if handle == nil {
 		return nil
 	}
@@ -77,7 +77,7 @@ func stampBuiltGeneration(ctx context.Context, handle *store_sqlite.Store) error
 // each pass had across the chain it folds: its rows are theirs, so a pass one
 // of them was not stamped for is left unstamped (read as version 0) and the
 // correction re-derives it.
-func stampFoldedGeneration(ctx context.Context, store *store_sqlite.Store, chain []int64, handle *store_sqlite.Store) error {
+func stampFoldedGeneration(ctx context.Context, store *store_turso.Store, chain []int64, handle *store_turso.Store) error {
 	if store == nil || handle == nil || len(chain) == 0 {
 		return nil
 	}

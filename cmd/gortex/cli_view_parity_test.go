@@ -18,7 +18,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -50,8 +50,8 @@ type parityFixture struct {
 	controller   *realController
 	dispatcher   *mcpDispatcher
 	server       *gortexmcp.Server
-	store        *store_sqlite.Store
-	catalog      *store_sqlite.Catalog
+	store        *store_turso.Store
+	catalog      *store_turso.Catalog
 	prefix       string
 	graphID      string
 	primaryRoot  string
@@ -78,7 +78,7 @@ func newParityFixture(t *testing.T) *parityFixture {
 		require.NoError(t, os.MkdirAll(d, 0o755))
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -111,26 +111,26 @@ func newParityFixture(t *testing.T) *parityFixture {
 
 	catalog := store.Catalog()
 	graphID := indexer.GraphIDFor(prefix)
-	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          parityFamilyID,
 		CommonDirIdentity: filepath.Join(primaryRoot, ".git"),
 		State:             reconcile.FamilyStateReady,
 		CreatedAt:         100,
 		LastSeen:          100,
 	}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    parityPrimaryID,
 		Incarnation:   "inc-primary",
 		FamilyID:      parityFamilyID,
 		RootPath:      primaryRoot,
 		GitDir:        filepath.Join(primaryRoot, ".git"),
 		AdminName:     "primary",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      101,
 	}))
-	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: parityPrimaryID,
 		RepoPrefix:      prefix,
@@ -148,7 +148,7 @@ func newParityFixture(t *testing.T) *parityFixture {
 		worktreeRoot: worktreeRoot,
 		strangerRoot: strangerRoot,
 	}
-	f.upsertWorktree(t, store_sqlite.CheckoutStateReady, store_sqlite.CheckoutModeAutomatic)
+	f.upsertWorktree(t, store_turso.CheckoutStateReady, store_turso.CheckoutModeAutomatic)
 
 	lifecycle, err := indexer.NewCheckoutLifecycle(indexer.CheckoutLifecycleConfig{
 		MultiIndexer:  mi,
@@ -195,10 +195,10 @@ func newParityFixture(t *testing.T) *parityFixture {
 }
 
 func (f *parityFixture) upsertWorktree(
-	t *testing.T, state store_sqlite.CheckoutState, mode store_sqlite.CheckoutMode,
+	t *testing.T, state store_turso.CheckoutState, mode store_turso.CheckoutMode,
 ) {
 	t.Helper()
-	require.NoError(t, f.catalog.UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	require.NoError(t, f.catalog.UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID:    parityWorktreeID,
 		Incarnation:   "inc-worktree",
 		FamilyID:      parityFamilyID,
@@ -220,7 +220,7 @@ func (f *parityFixture) route(t *testing.T) {
 	ctx := context.Background()
 	key := f.prefix + "/" + parityFile
 
-	commitID, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	commitID, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        f.graphID,
 		LayerID:        "layer-parity-commit",
@@ -232,7 +232,7 @@ func (f *parityFixture) route(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.store.PublishPayloadGeneration(ctx, commitID, 2000))
 
-	dirtyID, dirtyHandle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	dirtyID, dirtyHandle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          f.graphID,
 		LayerID:          "layer-parity-dirty",
@@ -260,19 +260,19 @@ func (f *parityFixture) route(t *testing.T) {
 		StartLine:  1,
 		EndLine:    4,
 	}}, nil)
-	require.NoError(t, dirtyHandle.SetFileMasks([]store_sqlite.FileMask{{
+	require.NoError(t, dirtyHandle.SetFileMasks([]store_turso.FileMask{{
 		RepoPrefix: f.prefix,
 		FilePath:   key,
-		Mode:       store_sqlite.OwnershipReplace,
+		Mode:       store_turso.OwnershipReplace,
 	}}))
 	require.NoError(t, f.store.PublishPayloadGeneration(ctx, dirtyID, 2001))
 
-	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         parityWorktreeID,
 		GraphID:            f.graphID,
 		CommitGenerationID: commitID,
 		DirtyGenerationID:  dirtyID,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}))
 }
 
@@ -406,24 +406,24 @@ func TestCLIAndMCPAdmitTheSamePaths(t *testing.T) {
 		{
 			name: "automatic worktree in availability grace",
 			setup: func(t *testing.T, f *parityFixture) string {
-				f.upsertWorktree(t, store_sqlite.CheckoutStateAvailabilityGrace,
-					store_sqlite.CheckoutModeAutomatic)
+				f.upsertWorktree(t, store_turso.CheckoutStateAvailabilityGrace,
+					store_turso.CheckoutModeAutomatic)
 				return f.worktreeRoot
 			},
 		},
 		{
 			name: "automatic worktree in removal grace",
 			setup: func(t *testing.T, f *parityFixture) string {
-				f.upsertWorktree(t, store_sqlite.CheckoutStateRemovalGrace,
-					store_sqlite.CheckoutModeAutomatic)
+				f.upsertWorktree(t, store_turso.CheckoutStateRemovalGrace,
+					store_turso.CheckoutModeAutomatic)
 				return f.worktreeRoot
 			},
 		},
 		{
 			name: "a worktree promoted to its own dedicated graph",
 			setup: func(t *testing.T, f *parityFixture) string {
-				f.upsertWorktree(t, store_sqlite.CheckoutStateReady,
-					store_sqlite.CheckoutModeDedicated)
+				f.upsertWorktree(t, store_turso.CheckoutStateReady,
+					store_turso.CheckoutModeDedicated)
 				return f.worktreeRoot
 			},
 		},
@@ -598,7 +598,7 @@ func TestResolveExecutor_NamedButUnservedCheckoutTakesTheFamilyRemedy(t *testing
 		CheckoutID:     "chk-in-grace",
 		RepoPrefix:     "stub",
 		Exact:          false,
-		FallbackReason: string(store_sqlite.CheckoutStateAvailabilityGrace),
+		FallbackReason: string(store_turso.CheckoutStateAvailabilityGrace),
 	})
 
 	_, err := resolveExecutor(worktree)

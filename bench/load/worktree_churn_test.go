@@ -1,17 +1,18 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 func TestStoreCensusCountsCopiesAndGoneCheckouts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "store.db")
-	db, err := sql.Open("sqlite", path)
+	db, err := tursonative.OpenDB(path, "index_method")
 	if err != nil {
 		t.Fatal(err)
 	}

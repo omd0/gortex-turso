@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const retirementPaginationTestPageSize = 512
 
 func seedLifecycleListingGeneration(
 	t testing.TB,
-	store *store_sqlite.Store,
-	request store_sqlite.PayloadGenerationRequest,
-	state store_sqlite.ViewGenerationState,
+	store *store_turso.Store,
+	request store_turso.PayloadGenerationRequest,
+	state store_turso.ViewGenerationState,
 ) int64 {
 	t.Helper()
 	generationID, handle, adopted, err := store.BeginPayloadGenerationWithStatus(context.Background(), request)
@@ -28,9 +28,9 @@ func seedLifecycleListingGeneration(
 	if handle != nil {
 		_ = handle.Close()
 	}
-	if state != store_sqlite.ViewGenerationBuilding {
+	if state != store_turso.ViewGenerationBuilding {
 		if err := store.Catalog().SetViewGenerationState(
-			context.Background(), generationID, state, store_sqlite.ViewGenerationBuilding,
+			context.Background(), generationID, state, store_turso.ViewGenerationBuilding,
 		); err != nil {
 			t.Fatalf("mark generation %s %s: %v", request.LayerID, state, err)
 		}
@@ -38,7 +38,7 @@ func seedLifecycleListingGeneration(
 	return generationID
 }
 
-func requireCatalogGenerationPresent(t testing.TB, store *store_sqlite.Store, generationID int64) {
+func requireCatalogGenerationPresent(t testing.TB, store *store_turso.Store, generationID int64) {
 	t.Helper()
 	if _, found, err := store.Catalog().GetViewGeneration(context.Background(), generationID); err != nil {
 		t.Fatalf("get generation %d: %v", generationID, err)
@@ -61,14 +61,14 @@ func TestCheckoutLifecyclePaginatesDiscardedPastServedRows(t *testing.T) {
 	request.GraphID = ""
 	request.CheckoutID = "orphan-discarded"
 	request.LayerID = "discarded-orphan"
-	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationSuperseded)
 
 	request.CheckoutID = "served-discarded"
 	for i := 0; i <= retirementPaginationTestPageSize; i++ {
 		request.LayerID = fmt.Sprintf("discarded-served-%04d", i)
-		state := store_sqlite.ViewGenerationSuperseded
+		state := store_turso.ViewGenerationSuperseded
 		if i%2 != 0 {
-			state = store_sqlite.ViewGenerationRetiring
+			state = store_turso.ViewGenerationRetiring
 		}
 		seedLifecycleListingGeneration(t, fixture.store, request, state)
 	}
@@ -87,12 +87,12 @@ func TestCheckoutLifecyclePaginatesReadyLayersPastServedRows(t *testing.T) {
 	request.GenerationKind = CommitLayerGenerationKind
 	request.CheckoutID = "orphan-ready-layer"
 	request.LayerID = "ready-layer-orphan"
-	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
+	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
 
 	request.CheckoutID = "served-ready-layer"
 	for i := 0; i <= retirementPaginationTestPageSize; i++ {
 		request.LayerID = fmt.Sprintf("ready-layer-served-%04d", i)
-		seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
+		seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
 	}
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, time.Now())
@@ -110,7 +110,7 @@ func TestCheckoutLifecycleRetirementPreservesRouteRefBaseAndLease(t *testing.T) 
 		graphID    = "graph-retirement-protection"
 	)
 	now := time.Now().Unix()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          familyID,
 		CommonDirIdentity: "common-retirement-protection",
 		State:             "ready",
@@ -119,18 +119,18 @@ func TestCheckoutLifecycleRetirementPreservesRouteRefBaseAndLease(t *testing.T) 
 	}); err != nil {
 		t.Fatalf("upsert family: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    checkoutID,
 		Incarnation:   "incarnation-retirement-protection",
 		FamilyID:      familyID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      now,
 	}); err != nil {
 		t.Fatalf("upsert checkout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: checkoutID,
 		RepoPrefix:      "repo-retirement-protection",
@@ -147,12 +147,12 @@ func TestCheckoutLifecycleRetirementPreservesRouteRefBaseAndLease(t *testing.T) 
 	request.OwnerKind = checkoutLayerOwnerKind
 	request.GenerationKind = CommitLayerGenerationKind
 	request.LayerID = "route-protected"
-	routeProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
-	if err := catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	routeProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
+	if err := catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         checkoutID,
 		GraphID:            graphID,
 		CommitGenerationID: routeProtected,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("upsert route: %v", err)
 	}
@@ -160,30 +160,30 @@ func TestCheckoutLifecycleRetirementPreservesRouteRefBaseAndLease(t *testing.T) 
 	request.OwnerKind = "dedicated_graph"
 	request.GenerationKind = "base"
 	request.LayerID = "base-protected"
-	baseProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+	baseProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationSuperseded)
 	request.LayerID = "base-child"
 	request.BaseGenerationID = baseProtected
-	baseChild := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
+	baseChild := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
 	request.BaseGenerationID = 0
 
 	request.LayerID = "ref-protected"
-	refProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
-	if err := catalog.UpsertRefView(ctx, store_sqlite.RefView{
+	refProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationSuperseded)
+	if err := catalog.UpsertRefView(ctx, store_turso.RefView{
 		RefViewID:          "ref-retirement-protection",
 		GraphID:            graphID,
 		SelectorKind:       "branch",
 		SelectorValue:      "main",
 		ActiveGenerationID: refProtected,
 		EnrichmentProfile:  "default",
-		State:              store_sqlite.RefViewReady,
+		State:              store_turso.RefViewReady,
 	}); err != nil {
 		t.Fatalf("upsert ref view: %v", err)
 	}
 
 	request.LayerID = "lease-protected"
-	leaseProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+	leaseProtected := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationSuperseded)
 	request.LayerID = "unreferenced-orphan"
-	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+	orphan := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationSuperseded)
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, time.Now())
 	lease := lifecycle.leases.Acquire(leaseProtected)
@@ -199,22 +199,22 @@ func TestCheckoutLifecycleRetirementPreservesRouteRefBaseAndLease(t *testing.T) 
 
 func TestReadyLayerRetirementCandidatesReadOncePerPageAndCacheMissing(t *testing.T) {
 	const pageSize = retirementPaginationTestPageSize
-	pageOne := make([]store_sqlite.ViewGeneration, pageSize)
+	pageOne := make([]store_turso.ViewGeneration, pageSize)
 	for i := range pageOne {
-		pageOne[i] = store_sqlite.ViewGeneration{
+		pageOne[i] = store_turso.ViewGeneration{
 			GenerationID:   int64(i + 1),
 			CheckoutID:     fmt.Sprintf("checkout-page-one-%04d", i),
 			GenerationKind: CommitLayerGenerationKind,
 		}
 	}
-	pageTwo := make([]store_sqlite.ViewGeneration, pageSize)
-	pageTwo[0] = store_sqlite.ViewGeneration{
+	pageTwo := make([]store_turso.ViewGeneration, pageSize)
+	pageTwo[0] = store_turso.ViewGeneration{
 		GenerationID:   int64(pageSize + 1),
 		CheckoutID:     pageOne[1].CheckoutID,
 		GenerationKind: CommitLayerGenerationKind,
 	}
 	for i := 1; i < len(pageTwo); i++ {
-		pageTwo[i] = store_sqlite.ViewGeneration{
+		pageTwo[i] = store_turso.ViewGeneration{
 			GenerationID:   int64(pageSize + i + 1),
 			CheckoutID:     fmt.Sprintf("checkout-page-two-%04d", i),
 			GenerationKind: CommitLayerGenerationKind,
@@ -222,12 +222,12 @@ func TestReadyLayerRetirementCandidatesReadOncePerPageAndCacheMissing(t *testing
 	}
 
 	var lookupSizes []int
-	lookup := func(_ context.Context, checkoutIDs []string) (map[string]store_sqlite.CheckoutRoute, error) {
+	lookup := func(_ context.Context, checkoutIDs []string) (map[string]store_turso.CheckoutRoute, error) {
 		lookupSizes = append(lookupSizes, len(checkoutIDs))
-		resolved := map[string]store_sqlite.CheckoutRoute{}
+		resolved := map[string]store_turso.CheckoutRoute{}
 		for _, checkoutID := range checkoutIDs {
 			if checkoutID == pageOne[0].CheckoutID {
-				resolved[checkoutID] = store_sqlite.CheckoutRoute{
+				resolved[checkoutID] = store_turso.CheckoutRoute{
 					CheckoutID:         checkoutID,
 					CommitGenerationID: pageOne[0].GenerationID,
 				}
@@ -235,7 +235,7 @@ func TestReadyLayerRetirementCandidatesReadOncePerPageAndCacheMissing(t *testing
 		}
 		return resolved, nil
 	}
-	routes := map[string]store_sqlite.CheckoutRoute{}
+	routes := map[string]store_turso.CheckoutRoute{}
 	first, err := readyLayerRetirementCandidates(context.Background(), pageOne, nil, routes, lookup)
 	if err != nil {
 		t.Fatalf("first ready-layer page: %v", err)
@@ -265,7 +265,7 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 		graphID    = "graph-route-flip-retirement"
 	)
 	now := time.Now().Unix()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          familyID,
 		CommonDirIdentity: "common-route-flip-retirement",
 		State:             "ready",
@@ -274,18 +274,18 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("upsert family: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    checkoutID,
 		Incarnation:   "incarnation-route-flip-retirement",
 		FamilyID:      familyID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      now,
 	}); err != nil {
 		t.Fatalf("upsert checkout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: checkoutID,
 		RepoPrefix:      "repo-route-flip-retirement",
@@ -302,16 +302,16 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 	request.OwnerKind = checkoutLayerOwnerKind
 	request.GenerationKind = CommitLayerGenerationKind
 	request.LayerID = "route-flip-old"
-	oldRouted := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
+	oldRouted := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
 	request.LayerID = "route-flip-candidate"
-	candidate := seedLifecycleListingGeneration(t, fixture.store, request, store_sqlite.ViewGenerationReady)
+	candidate := seedLifecycleListingGeneration(t, fixture.store, request, store_turso.ViewGenerationReady)
 	const routeEpoch = 17
-	if err := catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	if err := catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         checkoutID,
 		GraphID:            graphID,
 		CommitGenerationID: oldRouted,
 		RouteEpoch:         routeEpoch,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("upsert route: %v", err)
 	}
@@ -320,15 +320,15 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 	flipDone := make(chan error, 1)
 	go func() {
 		<-batchRead
-		flipDone <- catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+		flipDone <- catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 			CheckoutID:         checkoutID,
-			Slot:               store_sqlite.RouteSlotCommit,
+			Slot:               store_turso.RouteSlotCommit,
 			GenerationID:       candidate,
 			ExpectedRouteEpoch: routeEpoch,
-			State:              store_sqlite.RouteActive,
+			State:              store_turso.RouteActive,
 		})
 	}()
-	lookup := func(ctx context.Context, checkoutIDs []string) (map[string]store_sqlite.CheckoutRoute, error) {
+	lookup := func(ctx context.Context, checkoutIDs []string) (map[string]store_turso.CheckoutRoute, error) {
 		routes, err := catalog.GetCheckoutRoutes(ctx, checkoutIDs)
 		if err != nil {
 			return nil, err
@@ -339,11 +339,11 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 		}
 		return routes, nil
 	}
-	stale, err := readyLayerRetirementCandidates(ctx, []store_sqlite.ViewGeneration{{
+	stale, err := readyLayerRetirementCandidates(ctx, []store_turso.ViewGeneration{{
 		GenerationID:   candidate,
 		CheckoutID:     checkoutID,
 		GenerationKind: CommitLayerGenerationKind,
-	}}, nil, map[string]store_sqlite.CheckoutRoute{}, lookup)
+	}}, nil, map[string]store_turso.CheckoutRoute{}, lookup)
 	if err != nil {
 		t.Fatalf("classify stale route snapshot: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestCheckoutLifecycleRouteFlipAfterBatchProtectsGeneration(t *testing.T) {
 	}
 }
 
-func generationIDs(rows []store_sqlite.ViewGeneration) []int64 {
+func generationIDs(rows []store_turso.ViewGeneration) []int64 {
 	ids := make([]int64, len(rows))
 	for i, row := range rows {
 		ids[i] = row.GenerationID
@@ -379,11 +379,11 @@ func BenchmarkCheckoutLifecycleRetirementPagination(b *testing.B) {
 			request.GraphID = ""
 			request.CheckoutID = "pagination-orphan"
 			request.LayerID = "pagination-orphan"
-			seedLifecycleListingGeneration(b, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+			seedLifecycleListingGeneration(b, fixture.store, request, store_turso.ViewGenerationSuperseded)
 			request.CheckoutID = "pagination-served"
 			for i := 1; i < rows; i++ {
 				request.LayerID = fmt.Sprintf("pagination-served-%05d", i)
-				seedLifecycleListingGeneration(b, fixture.store, request, store_sqlite.ViewGenerationSuperseded)
+				seedLifecycleListingGeneration(b, fixture.store, request, store_turso.ViewGenerationSuperseded)
 			}
 
 			lifecycle := newGenerationRetirementLifecycle(fixture.store, time.Now())
@@ -417,7 +417,7 @@ func BenchmarkCheckoutLifecycleReadyLayerRouteBatching(b *testing.B) {
 			for i := 0; i < rows; i++ {
 				request.CheckoutID = fmt.Sprintf("ready-route-checkout-%05d", i)
 				request.LayerID = fmt.Sprintf("ready-route-layer-%05d", i)
-				seedLifecycleListingGeneration(b, fixture.store, request, store_sqlite.ViewGenerationReady)
+				seedLifecycleListingGeneration(b, fixture.store, request, store_turso.ViewGenerationReady)
 			}
 
 			lifecycle := newGenerationRetirementLifecycle(fixture.store, time.Now())

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const (
@@ -18,7 +18,7 @@ const (
 
 // repoTopologyStore holds repositories a and b, one caller-callee pair in a and
 // one function in b, plus the extra edges given.
-func repoTopologyStore(t *testing.T, extra ...*graph.Edge) *store_sqlite.Store {
+func repoTopologyStore(t *testing.T, extra ...*graph.Edge) *store_turso.Store {
 	t.Helper()
 	store := openTopologyScopeStore(t)
 	store.AddBatch([]*graph.Node{
@@ -250,7 +250,7 @@ func TestRepoTopologyMutationWithoutCouplingHoldsTheWholeGraph(t *testing.T) {
 // slowCouplingStore holds its coupling read until release and then reports no
 // pairs, or err.
 type slowCouplingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	release chan struct{}
 	err     error
 	reads   atomic.Int32
@@ -339,7 +339,7 @@ func TestTopologyListsHoldersBeforeWaitersAmongEquals(t *testing.T) {
 // heldCouplingStore reads its coupling only once hold is closed, or at once
 // while hold is nil, and gives up when the read's budget ends.
 type heldCouplingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	hold chan struct{}
 }
 

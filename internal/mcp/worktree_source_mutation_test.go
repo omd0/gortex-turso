@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -275,7 +275,7 @@ func TestCheckoutSourcePrimitivesStillRequireCoordinatorForPreview(t *testing.T)
 
 func TestCheckoutSourceFallbackRemainsReadOnly(t *testing.T) {
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 	for _, dryRun := range []bool{true, false} {
 		ran := false
 		res, err := stack.callWithView(t, stack.worktreeRoot, "edit_file",
@@ -294,7 +294,7 @@ func TestCheckoutSourceFallbackRemainsReadOnly(t *testing.T) {
 // temporary: it never connects to the installed daemon.
 type realCheckoutMutationFixture struct {
 	srv        *Server
-	store      *store_sqlite.Store
+	store      *store_turso.Store
 	primary    string
 	worktree   string
 	checkoutID string
@@ -337,7 +337,7 @@ func newRealCheckoutMutationFixtureWithSetup(t testing.TB, configure func(*parse
 	checkoutMutationGit(t, primary, "worktree", "add", "-b", "feature", worktree)
 	require.NoError(t, os.WriteFile(filepath.Join(worktree, "edit.go"), []byte(primitiveWorktreeSource), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	cfgPath := filepath.Join(base, "config.yaml")
@@ -384,7 +384,7 @@ func newRealCheckoutMutationFixtureWithSetup(t testing.TB, configure func(*parse
 	require.True(t, lifecycle.ActivateCheckout(checkoutID, "mutation-test"))
 	require.Eventually(t, func() bool {
 		route, found, routeErr := store.Catalog().GetCheckoutRoute(ctx, checkoutID)
-		return routeErr == nil && found && route.State == store_sqlite.RouteActive &&
+		return routeErr == nil && found && route.State == store_turso.RouteActive &&
 			route.CommitGenerationID > 0 && route.DirtyGenerationID > 0
 	}, 20*time.Second, 20*time.Millisecond, "automatic worktree did not publish its initial route")
 

@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/zzet/gortex/internal/graph"
-	_ "modernc.org/sqlite"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // A page is deliberately capped by both files and encoded bytes. Facts from a
@@ -48,46 +49,47 @@ type stagedResolvedAlias struct {
 }
 
 func newFactSpool() (*factSpool, error) {
-	file, err := os.CreateTemp("", "gortex-tstypes-facts-*.sqlite")
+	if err := tursonative.Initialize(); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp("", "gortex-tstypes-facts-")
 	if err != nil {
 		return nil, err
 	}
-	path := file.Name()
-	if err := file.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, err
-	}
-	db, err := sql.Open("sqlite", path)
+	path := filepath.Join(dir, "facts.turso")
+	db, err := sql.Open("turso", path)
 	if err != nil {
-		_ = os.Remove(path)
+		_ = os.RemoveAll(dir)
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`PRAGMA journal_mode=OFF;
-PRAGMA synchronous=OFF;
-PRAGMA cache_size=-4096;
-CREATE TABLE files (
-  file_path TEXT PRIMARY KEY,
+	for _, stmt := range []string{
+		`PRAGMA synchronous=OFF`,
+		`CREATE TABLE files (
+  file_path TEXT NOT NULL PRIMARY KEY,
   repo_prefix TEXT NOT NULL
-) WITHOUT ROWID;
-CREATE TABLE file_facts (
+)`,
+		`CREATE TABLE file_facts (
   class INTEGER NOT NULL,
   file_path TEXT NOT NULL,
   repo_prefix TEXT NOT NULL,
   payload BLOB NOT NULL,
   PRIMARY KEY (class, file_path)
-) WITHOUT ROWID;
-CREATE TABLE resolved_aliases (
+)`,
+		`CREATE TABLE resolved_aliases (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   type_id TEXT NOT NULL,
   alias TEXT NOT NULL,
   trait_id TEXT NOT NULL,
   method TEXT NOT NULL
-);
-CREATE INDEX idx_resolved_alias_type ON resolved_aliases(type_id, seq);`); err != nil {
-		_ = db.Close()
-		_ = os.Remove(path)
-		return nil, err
+)`,
+		`CREATE INDEX idx_resolved_alias_type ON resolved_aliases(type_id, seq)`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			_ = db.Close()
+			_ = os.RemoveAll(dir)
+			return nil, err
+		}
 	}
 	return &factSpool{db: db, path: path}, nil
 }
@@ -99,10 +101,7 @@ func (s *factSpool) close() {
 	if s.db != nil {
 		_ = s.db.Close()
 	}
-	_ = os.Remove(s.path)
-	_ = os.Remove(s.path + "-journal")
-	_ = os.Remove(s.path + "-wal")
-	_ = os.Remove(s.path + "-shm")
+	_ = os.RemoveAll(filepath.Dir(s.path))
 }
 
 type encodedCall struct {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type hotspotScopeReader struct {
@@ -43,7 +43,7 @@ func hotspotScopeFixture(t *testing.T, sqlite bool) (*Server, []analysis.Hotspot
 	require.True(t, kinds[graph.KindFunction])
 	require.True(t, kinds[graph.KindMethod])
 	if sqlite {
-		store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "hotspots.sqlite"))
+		store, err := store_turso.Open(filepath.Join(t.TempDir(), "hotspots.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 		store.AddBatch(s.graph.AllNodes(), s.graph.AllEdges())
@@ -171,7 +171,7 @@ func TestHotspotsScopeSingleRepoKeepsUnprefixedReads(t *testing.T) {
 			s, _ := newAnalyzeServer(t, true, analyzeRepoSpec{name: "solo", workspace: "solo", body: structuralBody("solo")})
 			require.False(t, s.multiIndexer.IsMultiRepo())
 			if backend == "sqlite" {
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "solo.sqlite"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), "solo.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, store.Close()) })
 				store.AddBatch(s.graph.AllNodes(), s.graph.AllEdges())

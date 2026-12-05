@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -22,7 +22,7 @@ import (
 // dirtyChainComposed stacks a working-tree chain, oldest first, over the base
 // corpus the way the materializer composes a chain: every generation is a
 // layer over everything beneath it.
-func dirtyChainComposed(t testing.TB, store *store_sqlite.Store, chain []int64) graph.Reader {
+func dirtyChainComposed(t testing.TB, store *store_turso.Store, chain []int64) graph.Reader {
 	t.Helper()
 	var reader graph.Reader = store.AtGeneration(0)
 	for _, generationID := range chain {
@@ -50,7 +50,7 @@ func dirtyChainComposed(t testing.TB, store *store_sqlite.Store, chain []int64) 
 type dirtyChainBuilder struct {
 	t       testing.TB
 	builder *SparseGenerationBuilder
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	repoDir string
 	// chained turns chaining on; off, every build goes direct.
 	chained bool
@@ -75,7 +75,7 @@ type dirtyChainBuilder struct {
 	rootGeneration int64
 }
 
-func newDirtyChainBuilder(t testing.TB, builder *SparseGenerationBuilder, store *store_sqlite.Store, repoDir string, chained bool) *dirtyChainBuilder {
+func newDirtyChainBuilder(t testing.TB, builder *SparseGenerationBuilder, store *store_turso.Store, repoDir string, chained bool) *dirtyChainBuilder {
 	return &dirtyChainBuilder{
 		t: t, builder: builder, store: store, repoDir: repoDir,
 		chained: chained, compact: chained, fallbacks: map[string]int{},
@@ -175,7 +175,7 @@ func (h *dirtyChainBuilder) settle() {
 // lower identity, pathless rows are hidden only by tombstones). A one-element
 // chain is exactly the single-generation oracle.
 func assertCleanIndexParityChain(
-	t *testing.T, store *store_sqlite.Store, chain []int64, repoDir, label string, strict bool,
+	t *testing.T, store *store_turso.Store, chain []int64, repoDir, label string, strict bool,
 ) cleanParityResult {
 	t.Helper()
 	if len(chain) == 1 {

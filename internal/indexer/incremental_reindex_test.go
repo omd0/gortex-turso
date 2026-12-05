@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/excludes"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestIncrementalReindex_EvictsExcludedFiles is the regression for #321:
@@ -252,7 +252,7 @@ func TestEvictFilesBatched_EvictsOnlyTheCallerSpelling(t *testing.T) {
 	}{
 		{"graph", func(t *testing.T) graph.Store { return graph.New() }},
 		{"sqlite", func(t *testing.T) graph.Store {
-			s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+			s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 			return s

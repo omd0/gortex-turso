@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
@@ -411,7 +411,7 @@ func collectContractBaselineAcceptedReceipt(ctx context.Context, idx *Indexer, f
 // the reconstruction's own accepted-source and sidecar CAS fences remain in fn.
 // Callers pass the actual runtime Store used for these writes, not a temporary
 // AtGeneration handle, and already own the repository mutation lane.
-func (mi *MultiIndexer) withContractBaselineOutput(ctx context.Context, output *store_sqlite.Store, repo string, entry OutputMutationEntry, fn func() error) error {
+func (mi *MultiIndexer) withContractBaselineOutput(ctx context.Context, output *store_turso.Store, repo string, entry OutputMutationEntry, fn func() error) error {
 	if fn == nil {
 		return nil
 	}

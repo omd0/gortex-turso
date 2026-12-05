@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -70,11 +70,11 @@ func newPublisherStack(t *testing.T) (*SharedServer, func()) {
 	return stack, closeStack
 }
 
-func seedPublisherOwner(t *testing.T, store *store_sqlite.Store, root string) {
+func seedPublisherOwner(t *testing.T, store *store_turso.Store, root string) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          publisherTestFamily,
 		CommonDirIdentity: filepath.Join(root, ".git"),
 		State:             "active",
@@ -83,27 +83,27 @@ func seedPublisherOwner(t *testing.T, store *store_sqlite.Store, root string) {
 	}); err != nil {
 		t.Fatalf("UpsertRepositoryFamily: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    publisherTestCheckout,
 		Incarnation:   publisherTestInc,
 		FamilyID:      publisherTestFamily,
 		RootPath:      root,
 		GitDir:        filepath.Join(root, ".git"),
 		AdminName:     "main",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      101,
 	}); err != nil {
 		t.Fatalf("UpsertCheckout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         publisherTestGraph,
 		OwnerCheckoutID: publisherTestCheckout,
 		RepoPrefix:      "repo",
 		FamilyID:        publisherTestFamily,
 		IsPrimaryBase:   true,
-		State:           store_sqlite.DedicatedGraphReady,
+		State:           store_turso.DedicatedGraphReady,
 	}); err != nil {
 		t.Fatalf("UpsertDedicatedGraph: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestSharedServerInstallsPublisherRuntimeBeforeOwnerRegistration(t *testing.
 		t.Fatal("the publisher runtime was installed with a lease manager the lifecycle does not share")
 	}
 
-	store, ok := stack.Graph.(*store_sqlite.Store)
+	store, ok := stack.Graph.(*store_turso.Store)
 	if !ok {
 		t.Fatalf("the stack opened a %T, not the sqlite store", stack.Graph)
 	}
@@ -152,12 +152,12 @@ func TestSharedServerInstallsPublisherRuntimeBeforeOwnerRegistration(t *testing.
 	// The owner reached the installed runtime's counted admission: a different
 	// incarnation for the same graph is refused as a live-owner replacement,
 	// which a runtime holding no owner for that graph would have accepted.
-	rogue := store_sqlite.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: "inc-rogue"}
-	if err := stack.DedicatedBaseRuntime.RegisterDedicatedBaseOwner(publisherTestGraph, rogue); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	rogue := store_turso.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: "inc-rogue"}
+	if err := stack.DedicatedBaseRuntime.RegisterDedicatedBaseOwner(publisherTestGraph, rogue); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("registering a rival owner = %v, want %v: the lifecycle's owner never reached the runtime",
-			err, store_sqlite.ErrCatalogStaleGuard)
+			err, store_turso.ErrCatalogStaleGuard)
 	}
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: publisherTestInc}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: publisherTestInc}
 	if err := stack.DedicatedBaseRuntime.RegisterDedicatedBaseOwner(publisherTestGraph, owner); err != nil {
 		t.Fatalf("re-registering the live owner is not idempotent: %v", err)
 	}
@@ -186,11 +186,11 @@ func TestSharedServerCloseDrainsPublisherRuntime(t *testing.T) {
 	if runtime == nil {
 		t.Fatal("the stack constructed no dedicated base publisher runtime")
 	}
-	store, ok := stack.Graph.(*store_sqlite.Store)
+	store, ok := stack.Graph.(*store_turso.Store)
 	if !ok {
 		t.Fatalf("the stack opened a %T, not the sqlite store", stack.Graph)
 	}
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: publisherTestInc}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: publisherTestCheckout, Incarnation: publisherTestInc}
 
 	closeStack()
 

@@ -2,7 +2,6 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,8 +11,9 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -43,12 +43,12 @@ import (
 type committedBaseFixture struct {
 	*coordinatorFixture
 	publisher *dedicatedBasePublisher
-	identity  store_sqlite.DedicatedBaseIdentity
+	identity  store_turso.DedicatedBaseIdentity
 	clock     int64
 
 	// Optional per-fixture factory; each invocation owns a new registry.
 	// Other tests retain the fully populated builder through the nil fallback.
-	newBuilder func(*store_sqlite.Store) *SparseGenerationBuilder
+	newBuilder func(*store_turso.Store) *SparseGenerationBuilder
 }
 
 // newCommittedBaseFixture publishes the family's first committed base from the
@@ -82,9 +82,9 @@ func newUnpublishedCommittedBaseFixture(t *testing.T) *committedBaseFixture {
 	t.Helper()
 	f := newCoordinatorFixture(t)
 	ctx := context.Background()
-	authority, err := f.catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := f.catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: f.graphID,
-		Owner: store_sqlite.DedicatedBaseOwner{
+		Owner: store_turso.DedicatedBaseOwner{
 			CheckoutID: f.primaryID, Incarnation: "incarnation-primary",
 		},
 		Token: "authority-pin",
@@ -98,7 +98,7 @@ func newUnpublishedCommittedBaseFixture(t *testing.T) *committedBaseFixture {
 			runtime:   &dedicatedBaseRuntime{store: f.store},
 			authority: authority,
 		},
-		identity: store_sqlite.DedicatedBaseIdentity{
+		identity: store_turso.DedicatedBaseIdentity{
 			ConfigHash: "pin-config", ExtractorVersions: "pin-extractors",
 			ResolverVersion: "pin-resolver",
 		},
@@ -181,16 +181,16 @@ func (f *committedBaseFixture) pinDependent(t *testing.T, adminName string) (*Ch
 	builderGit(t, root, "commit", "-m", "the dependent's own commit")
 
 	now := time.Now().Unix()
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:     "checkout-" + adminName,
 		Incarnation:    "incarnation-" + adminName,
 		FamilyID:       f.familyID,
 		RootPath:       root,
 		GitDir:         filepath.Join(f.primary, ".git", "worktrees", adminName),
 		AdminName:      adminName,
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode:  store_sqlite.CheckoutModeAutomatic,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeAutomatic,
+		EffectiveMode:  store_turso.CheckoutModeAutomatic,
 		HeadRef:        "refs/heads/" + adminName,
 		HeadTree:       builderGit(t, root, "rev-parse", "HEAD^{tree}"),
 		LastAccessible: now,
@@ -225,7 +225,7 @@ func (f *committedBaseFixture) pinDependent(t *testing.T, adminName string) (*Ch
 }
 
 // routeOf reads one checkout's route.
-func (f *committedBaseFixture) routeOf(t *testing.T, checkoutID string) store_sqlite.CheckoutRoute {
+func (f *committedBaseFixture) routeOf(t *testing.T, checkoutID string) store_turso.CheckoutRoute {
 	t.Helper()
 	route, found, err := f.catalog.GetCheckoutRoute(context.Background(), checkoutID)
 	if err != nil || !found {
@@ -287,7 +287,7 @@ func TestACommittedBaseAdvanceCostsAPinnedDependentNothing(t *testing.T) {
 	// builderTreeA, the three dependents and every advanced file are Go-only.
 	// Keep the initial full-registry setup and independent oracle unchanged;
 	// subsequent subject builders each own a fresh Go extractor.
-	f.newBuilder = func(store *store_sqlite.Store) *SparseGenerationBuilder {
+	f.newBuilder = func(store *store_turso.Store) *SparseGenerationBuilder {
 		return &SparseGenerationBuilder{
 			Store: store, Registry: builderGoRegistry(),
 			Config: config.Default().Index, Logger: zap.NewNop(),
@@ -299,7 +299,7 @@ func TestACommittedBaseAdvanceCostsAPinnedDependentNothing(t *testing.T) {
 		name        string
 		coordinator *CheckoutCoordinator
 		root        string
-		route       store_sqlite.CheckoutRoute
+		route       store_turso.CheckoutRoute
 		base        int64
 	}
 	dependents := []*dependent{{name: "alpha"}, {name: "beta"}, {name: "gamma"}}
@@ -619,7 +619,7 @@ func retirementSweepFixture(t *testing.T) (*fanoutFixture, []int64) {
 	return f, generations
 }
 
-func sweptGenerationState(t *testing.T, f *fanoutFixture, generationID int64) (store_sqlite.ViewGenerationState, bool) {
+func sweptGenerationState(t *testing.T, f *fanoutFixture, generationID int64) (store_turso.ViewGenerationState, bool) {
 	t.Helper()
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), generationID)
 	if err != nil {
@@ -642,7 +642,7 @@ func TestTheRetirementSweepOffersAReplacedBaseNothingIsHolding(t *testing.T) {
 	f.lifecycle.sweepRetirements(context.Background())
 
 	state, found := sweptGenerationState(t, f, oldest)
-	if found && state != store_sqlite.ViewGenerationRetiring {
+	if found && state != store_turso.ViewGenerationRetiring {
 		t.Fatalf("the sweep left the oldest replaced base in %q; nothing was holding it", state)
 	}
 }
@@ -671,9 +671,9 @@ func TestTheRetirementSweepKeepsAPinnedBaseAndAsksForItBack(t *testing.T) {
 
 	dependent := f.dependent("checkout-pinned", "pinned")
 	holder := pinningCoordinator(t, dependent.CheckoutID, f.familyID, oldest)
-	if !f.lifecycle.installCoordinatorAtHead(store_sqlite.Checkout{
+	if !f.lifecycle.installCoordinatorAtHead(store_turso.Checkout{
 		CheckoutID:    dependent.CheckoutID,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}, holder) {
 		t.Fatal("the coordinator was not installed in the lifecycle's registry")
 	}
@@ -684,7 +684,7 @@ func TestTheRetirementSweepKeepsAPinnedBaseAndAsksForItBack(t *testing.T) {
 	if !found {
 		t.Fatal("the sweep collected a base a live dependent is composed over")
 	}
-	if state == store_sqlite.ViewGenerationRetiring {
+	if state == store_turso.ViewGenerationRetiring {
 		t.Fatalf("the sweep fenced a base a live dependent is composed over: state %q", state)
 	}
 	if got := holder.releaseRequestedBasePin(); got != oldest {
@@ -779,7 +779,7 @@ func TestALegacyBaseAdvanceIsNeverPinned(t *testing.T) {
 // failing for the reason it names rather than for a fixture that never moved.
 func pinnedDependent(t *testing.T, f *committedBaseFixture) (
 	c *CheckoutCoordinator, root string, builtAgainst int64,
-	current primaryBase, route store_sqlite.CheckoutRoute,
+	current primaryBase, route store_turso.CheckoutRoute,
 ) {
 	t.Helper()
 	ctx := context.Background()
@@ -815,7 +815,7 @@ func pinnedDependent(t *testing.T, f *committedBaseFixture) (
 // state with the doctoring undone, takes the pin.
 func assertPinsTheBaseItWasBuiltAgainst(
 	t *testing.T, c *CheckoutCoordinator, current primaryBase,
-	route store_sqlite.CheckoutRoute, builtAgainst int64, when string,
+	route store_turso.CheckoutRoute, builtAgainst int64, when string,
 ) {
 	t.Helper()
 	got, pinned := c.pinRoutedBase(context.Background(), current, route)
@@ -831,7 +831,7 @@ func assertPinsTheBaseItWasBuiltAgainst(
 // assertRefusesThePin is the arm itself.
 func assertRefusesThePin(
 	t *testing.T, c *CheckoutCoordinator, current primaryBase,
-	route store_sqlite.CheckoutRoute, because string,
+	route store_turso.CheckoutRoute, because string,
 ) {
 	t.Helper()
 	got, pinned := c.pinRoutedBase(context.Background(), current, route)
@@ -1011,7 +1011,7 @@ func doctorGenerationColumn(
 	write := fmt.Sprintf("UPDATE view_generations SET %s = ? WHERE generation_id = ?", column)
 	exec := func(t *testing.T, statement, argument string) {
 		t.Helper()
-		db, err := sql.Open("sqlite", storePath+"?_pragma=busy_timeout(5000)")
+		db, err := tursotest.Open(storePath + "?_pragma=busy_timeout(5000)")
 		if err != nil {
 			t.Fatalf("open the store to doctor %s: %v", column, err)
 		}
@@ -1021,7 +1021,7 @@ func doctorGenerationColumn(
 		}
 	}
 
-	db, err := sql.Open("sqlite", storePath+"?_pragma=busy_timeout(5000)")
+	db, err := tursotest.Open(storePath + "?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatalf("open the store to read %s: %v", column, err)
 	}
@@ -1070,7 +1070,7 @@ func TestThePinRefusesABaseRowThatIsNotTheOneTheDeltaWasDiffedFrom(t *testing.T)
 	}{
 		{"the pinned base is already retiring", func(t *testing.T) func() {
 			return doctorGenerationColumn(t, f.storePath, builtAgainst,
-				"state", string(store_sqlite.ViewGenerationRetiring))
+				"state", string(store_turso.ViewGenerationRetiring))
 		}},
 		{"the pinned base is not a dedicated base", func(t *testing.T) func() {
 			return doctorGenerationColumn(t, f.storePath, builtAgainst,

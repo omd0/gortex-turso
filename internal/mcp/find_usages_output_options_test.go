@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -173,7 +173,7 @@ func TestFindUsages_LimitPageBackendParity(t *testing.T) {
 	mem := graph.New()
 	memID := build(mem)
 
-	sqlite, err := store_sqlite.Open(filepath.Join(t.TempDir(), "usages.sqlite"))
+	sqlite, err := store_turso.Open(filepath.Join(t.TempDir(), "usages.sqlite"))
 	require.NoError(t, err)
 	defer sqlite.Close()
 	sqliteID := build(sqlite)

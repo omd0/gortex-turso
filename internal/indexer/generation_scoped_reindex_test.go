@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -24,17 +24,17 @@ const (
 
 type readyReindexPayload struct {
 	generationID int64
-	handle       *store_sqlite.Store
+	handle       *store_turso.Store
 	nodeID       string
 	filePath     string
 	bindingSite  graph.SemanticBindingSite
 }
 
-func seedReindexScopeControlPlane(t *testing.T, store *store_sqlite.Store) {
+func seedReindexScopeControlPlane(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          reindexScopeFamilyID,
 		CommonDirIdentity: "identity/" + reindexScopeFamilyID,
 		DisplayRemote:     "git@example.invalid:reindex-scope.git",
@@ -44,16 +44,16 @@ func seedReindexScopeControlPlane(t *testing.T, store *store_sqlite.Store) {
 	}); err != nil {
 		t.Fatalf("upsert repository family: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    reindexScopeCheckoutID,
 		Incarnation:   "incarnation-1",
 		FamilyID:      reindexScopeFamilyID,
 		RootPath:      "/tmp/" + reindexScopeCheckoutID,
 		GitDir:        "/tmp/" + reindexScopeCheckoutID + "/.git",
 		AdminName:     reindexScopeCheckoutID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadRef:       "refs/heads/main",
 		HeadCommit:    "commit-base",
 		HeadTree:      "tree-base",
@@ -61,7 +61,7 @@ func seedReindexScopeControlPlane(t *testing.T, store *store_sqlite.Store) {
 	}); err != nil {
 		t.Fatalf("upsert checkout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         reindexScopeGraphID,
 		OwnerCheckoutID: reindexScopeCheckoutID,
 		RepoPrefix:      reindexScopeRepo,
@@ -75,14 +75,14 @@ func seedReindexScopeControlPlane(t *testing.T, store *store_sqlite.Store) {
 
 func seedReadyReindexPayload(
 	t *testing.T,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	ordinal int,
 	ownerKind, layerID, generationKind string,
 	baseGenerationID int64,
 ) readyReindexPayload {
 	t.Helper()
 	ctx := context.Background()
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:            ownerKind,
 		GraphID:              reindexScopeGraphID,
 		LayerID:              layerID,
@@ -122,8 +122,8 @@ func seedReadyReindexPayload(
 	if err := handle.BatchUpsertSymbolFTS([]graph.SymbolFTSItem{{NodeID: nodeID, Tokens: "ready " + generationKind}}); err != nil {
 		t.Fatalf("set %s symbol FTS: %v", generationKind, err)
 	}
-	if err := handle.SetProducerState(store_sqlite.ProducerCompleteness{
-		Producer: "extractor", State: store_sqlite.ProducerStateComplete,
+	if err := handle.SetProducerState(store_turso.ProducerCompleteness{
+		Producer: "extractor", State: store_turso.ProducerStateComplete,
 	}); err != nil {
 		t.Fatalf("complete %s producer: %v", generationKind, err)
 	}
@@ -138,27 +138,27 @@ func seedReadyReindexPayload(
 
 func installReindexScopePointers(
 	t *testing.T,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	base, commit, dirty, ref readyReindexPayload,
 ) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID: reindexScopeGraphID, OwnerCheckoutID: reindexScopeCheckoutID,
 		RepoPrefix: reindexScopeRepo, FamilyID: reindexScopeFamilyID,
 		IsPrimaryBase: true, ActiveGenerationID: base.generationID, State: "graph_ready",
 	}); err != nil {
 		t.Fatalf("point dedicated graph at base: %v", err)
 	}
-	if err := catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	if err := catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID: reindexScopeCheckoutID, GraphID: reindexScopeGraphID,
 		CommitGenerationID: commit.generationID, DirtyGenerationID: dirty.generationID,
-		RouteEpoch: 7, State: store_sqlite.RouteActive,
+		RouteEpoch: 7, State: store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("install checkout route: %v", err)
 	}
-	if err := catalog.UpsertRefView(ctx, store_sqlite.RefView{
+	if err := catalog.UpsertRefView(ctx, store_turso.RefView{
 		RefViewID: reindexScopeRefViewID, GraphID: reindexScopeGraphID,
 		SelectorKind: "git_ref", SelectorValue: "refs/heads/feature",
 		DesiredRef: "refs/heads/feature", DesiredCommit: "commit-ref", DesiredTree: "tree-ref",
@@ -166,7 +166,7 @@ func installReindexScopePointers(
 		ActiveCommit: "commit-ref", ActiveTree: "tree-ref",
 		EnrichmentProfile: "structural", DesiredBuildFingerprint: "fingerprint-ref",
 		ActiveBuildFingerprint: "fingerprint-ref", RouteEpoch: 3,
-		State: store_sqlite.RefViewReady, ExactView: true, LastResolved: 400, LastSelected: 400,
+		State: store_turso.RefViewReady, ExactView: true, LastResolved: 400, LastSelected: 400,
 	}); err != nil {
 		t.Fatalf("install ref view: %v", err)
 	}
@@ -194,7 +194,7 @@ type allGenerationCapabilityHidingStore struct {
 var _ graph.Store = allGenerationCapabilityHidingStore{}
 
 func TestEvictRepoAllGenerationsFailsClosedForCapabilityHidingStore(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "capability-hiding.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "capability-hiding.sqlite"))
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestFullBaseReindexPreservesReadyPayloadGenerationsAndPointers(t *testing.T
 	t.Setenv("GORTEX_SHADOW_MAX_FILES", "1000000")
 	t.Setenv("GORTEX_SHADOW_MAX_BYTES", "1073741824")
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation-scoped-reindex.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation-scoped-reindex.sqlite"))
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}
@@ -284,11 +284,11 @@ func FreshBaseSymbol() int { return 1 }
 		t.Fatalf("dedicated graph pointer = %+v found=%v err=%v", graphRow, found, err)
 	}
 	route, found, err := store.Catalog().GetCheckoutRoute(ctx, reindexScopeCheckoutID)
-	if err != nil || !found || route.CommitGenerationID != commit.generationID || route.DirtyGenerationID != dirty.generationID || route.State != store_sqlite.RouteActive {
+	if err != nil || !found || route.CommitGenerationID != commit.generationID || route.DirtyGenerationID != dirty.generationID || route.State != store_turso.RouteActive {
 		t.Fatalf("checkout route = %+v found=%v err=%v", route, found, err)
 	}
 	refView, found, err := store.Catalog().GetRefView(ctx, reindexScopeRefViewID)
-	if err != nil || !found || refView.ActiveGenerationID != ref.generationID || refView.State != store_sqlite.RefViewReady {
+	if err != nil || !found || refView.ActiveGenerationID != ref.generationID || refView.State != store_turso.RefViewReady {
 		t.Fatalf("ref view = %+v found=%v err=%v", refView, found, err)
 	}
 	for _, generationID := range lease.IDs() {

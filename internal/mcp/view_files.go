@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitcmd"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -39,7 +39,7 @@ const refViewWithdrawBudget = 2 * time.Second
 type refViewFiles struct {
 	// store records the withdrawal a pruned object causes. Nil disables it —
 	// the read still fails, it just leaves no trace on the generation.
-	store *store_sqlite.Store
+	store *store_turso.Store
 
 	fingerprint  string
 	repoPrefix   string

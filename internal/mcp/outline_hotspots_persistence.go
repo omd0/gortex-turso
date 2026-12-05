@@ -9,14 +9,14 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
 // durableOutlineHotspots uses the same physical handle for the scorer and the
 // generation cache. Other or decorated readers retain the existing warmup.
-func (s *Server) durableOutlineHotspots() (*store_sqlite.Store, graph.AnalysisGenerationHeader) {
-	source, sqlite := s.graph.(*store_sqlite.Store)
+func (s *Server) durableOutlineHotspots() (*store_turso.Store, graph.AnalysisGenerationHeader) {
+	source, sqlite := s.graph.(*store_turso.Store)
 	if !sqlite || source == nil || s.backendStore() != source {
 		return nil, graph.AnalysisGenerationHeader{}
 	}
@@ -24,11 +24,11 @@ func (s *Server) durableOutlineHotspots() (*store_sqlite.Store, graph.AnalysisGe
 	if !ok {
 		return nil, graph.AnalysisGenerationHeader{}
 	}
-	store, _ := query.(*store_sqlite.Store)
+	store, _ := query.(*store_turso.Store)
 	return store, header
 }
 
-func (s *Server) restoreOutlineHotspots(ctx context.Context, store *store_sqlite.Store, header graph.AnalysisGenerationHeader) bool {
+func (s *Server) restoreOutlineHotspots(ctx context.Context, store *store_turso.Store, header graph.AnalysisGenerationHeader) bool {
 	// Share the producer gate so a racing lazy consumer either supplies the
 	// ranking first or sees the restored result before trying to score.
 	if !lockAnalysisPreparation(ctx, &s.hotspotsBuildMu) {
@@ -70,7 +70,7 @@ func (s *Server) restoreOutlineHotspots(ctx context.Context, store *store_sqlite
 	return installed
 }
 
-func (s *Server) rememberOutlineHotspots(ctx context.Context, store *store_sqlite.Store, header graph.AnalysisGenerationHeader) {
+func (s *Server) rememberOutlineHotspots(ctx context.Context, store *store_turso.Store, header graph.AnalysisGenerationHeader) {
 	s.analysisMu.RLock()
 	ready := s.analysisGenerationReady && s.analysisGeneration == header && s.hotspotsReady
 	entries := s.hotspots
@@ -101,7 +101,7 @@ func encodeOutlineHotspots(entries []analysis.HotspotEntry) []byte {
 		}
 	}
 	data, err := json.Marshal(entries)
-	if err != nil || len(data) > store_sqlite.MaxAnalysisHotspotsBytes-sha256.Size {
+	if err != nil || len(data) > store_turso.MaxAnalysisHotspotsBytes-sha256.Size {
 		return nil
 	}
 	sum := sha256.Sum256(data)
@@ -109,7 +109,7 @@ func encodeOutlineHotspots(entries []analysis.HotspotEntry) []byte {
 }
 
 func decodeOutlineHotspots(payload []byte) ([]analysis.HotspotEntry, bool) {
-	if len(payload) <= sha256.Size || len(payload) > store_sqlite.MaxAnalysisHotspotsBytes {
+	if len(payload) <= sha256.Size || len(payload) > store_turso.MaxAnalysisHotspotsBytes {
 		return nil, false
 	}
 	data := payload[sha256.Size:]

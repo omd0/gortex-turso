@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -200,7 +200,7 @@ func TestRefViewSelectionOutcomesAreCounted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first selection: %v", err)
 	}
-	if first.State != store_sqlite.RefViewReady || !first.Built || first.GenerationID == 0 {
+	if first.State != store_turso.RefViewReady || !first.Built || first.GenerationID == 0 {
 		t.Fatalf("first selection = %+v, want a ready view built by this call", first)
 	}
 	built := viewmetrics.Read()
@@ -215,7 +215,7 @@ func TestRefViewSelectionOutcomesAreCounted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second selection: %v", err)
 	}
-	if second.State != store_sqlite.RefViewReady || second.Built || second.GenerationID != first.GenerationID {
+	if second.State != store_turso.RefViewReady || second.Built || second.GenerationID != first.GenerationID {
 		t.Fatalf("second selection = %+v, want the existing ready generation %d", second, first.GenerationID)
 	}
 	reused := viewmetrics.Read()

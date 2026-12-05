@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,7 +15,8 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 type ownedCompactStub struct {
@@ -139,7 +139,7 @@ func TestMaybeCompactStoreBelowThresholdAfterWarmup(t *testing.T) {
 // prove that a real migration is remembered for one boot only.
 type bootCompactStore struct {
 	graph.Store
-	file  *store_sqlite.Store
+	file  *store_turso.Store
 	calls int
 }
 
@@ -176,10 +176,10 @@ func TestDaemonMigrationDefersCompactionForOneBoot(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			compactionBootEnv(t)
-			initial, err := store_sqlite.Open(daemonBackendPath)
+			initial, err := store_turso.Open(daemonBackendPath)
 			require.NoError(t, err)
 			require.NoError(t, initial.Close())
-			db, err := sql.Open("sqlite", daemonBackendPath)
+			db, err := tursotest.Open(daemonBackendPath)
 			require.NoError(t, err)
 			// v39 exercises a real in-place step; v2 requires the supported
 			// destructive topology rebuild, which has no MigrationStarted event.
@@ -189,8 +189,8 @@ func TestDaemonMigrationDefersCompactionForOneBoot(t *testing.T) {
 			core, logs := observer.New(zap.DebugLevel)
 			logger := zap.New(core)
 			observed := 0
-			first, err := buildDaemonState(logger, func(p store_sqlite.MigrationProgress) {
-				if p.Phase == store_sqlite.MigrationStarted {
+			first, err := buildDaemonState(logger, func(p store_turso.MigrationProgress) {
+				if p.Phase == store_turso.MigrationStarted {
 					observed++
 				}
 			})
@@ -203,7 +203,7 @@ func TestDaemonMigrationDefersCompactionForOneBoot(t *testing.T) {
 				require.True(t, storeNeedsRebuild(first.graph))
 			}
 			require.True(t, first.migratedStore)
-			file, ok := first.graph.(*store_sqlite.Store)
+			file, ok := first.graph.(*store_turso.Store)
 			require.True(t, ok)
 			stub := &bootCompactStore{Store: first.graph, file: file}
 			maybeCompactStoreContext(t.Context(), stub, first.migratedStore, logger)
@@ -217,7 +217,7 @@ func TestDaemonMigrationDefersCompactionForOneBoot(t *testing.T) {
 			t.Cleanup(func() { require.NoError(t, second.shared.Close()) })
 			require.False(t, second.migratedStore, "no durable skip flag may survive to the next boot")
 			require.False(t, storeNeedsRebuild(second.graph))
-			file, ok = second.graph.(*store_sqlite.Store)
+			file, ok = second.graph.(*store_turso.Store)
 			require.True(t, ok)
 			stub = &bootCompactStore{Store: second.graph, file: file}
 			maybeCompactStoreContext(t.Context(), stub, second.migratedStore, logger)

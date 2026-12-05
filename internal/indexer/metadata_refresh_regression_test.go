@@ -1,7 +1,6 @@
 package indexer
 
 import (
-	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,9 +14,10 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 func metadataRegressionNodes() []*graph.Node {
@@ -144,7 +144,7 @@ func TestMetadataRefreshPreservesForeignFileRows(t *testing.T) {
 // to install this test observer. These counters measure attempted API rows,
 // not SQL mutations; a separate untimed SQL trigger probe measures the latter.
 type metadataRecordingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	addNodes     atomic.Int64
 	addEdges     atomic.Int64
 	refreshEdges atomic.Int64
@@ -250,7 +250,7 @@ func TestMetadataRefreshProductionAmbiguousCallsFallBack(t *testing.T) {
 // index/FTS work are not counted. This is not total SQLite or disk-write volume.
 func metadataPayloadRowProbe(tb testing.TB, f metadataProductionFixture, source string) (int64, int64) {
 	tb.Helper()
-	db, err := sql.Open("sqlite", f.dbPath)
+	db, err := tursotest.Open(f.dbPath)
 	require.NoError(tb, err)
 	defer db.Close()
 	_, err = db.Exec("CREATE TABLE metadata_refresh_write_probe (name TEXT PRIMARY KEY, n INTEGER NOT NULL); INSERT INTO metadata_refresh_write_probe VALUES ('nodes',0),('edges',0)")

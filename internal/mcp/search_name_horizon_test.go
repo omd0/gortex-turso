@@ -19,7 +19,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -83,7 +83,7 @@ func TestRegisteredNameOnlySearchPredicatePrecedesNativeHorizon(t *testing.T) {
 		}
 	}
 	require.Positive(t, expectedLine)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "name-horizon.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "name-horizon.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newProjectionTestIndexer(t, store)

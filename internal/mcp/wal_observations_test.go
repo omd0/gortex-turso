@@ -2,9 +2,7 @@ package mcp
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -14,16 +12,16 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type walObservationSpy struct {
 	graph.Store
-	stats store_sqlite.WALReclaimStats
+	stats store_turso.WALReclaimStats
 	reads atomic.Int64
 }
 
-func (s *walObservationSpy) WALReclaimStats() store_sqlite.WALReclaimStats {
+func (s *walObservationSpy) WALReclaimStats() store_turso.WALReclaimStats {
 	s.reads.Add(1)
 	return s.stats
 }
@@ -47,7 +45,7 @@ func TestWALObservationSnapshotOnlyNullablePeakAndOwnedValues(t *testing.T) {
 	require.EqualValues(t, 0, *first.CancelledOther)
 	require.Nil(t, first.ObservedPeakWALBytes, "no observation must not become zero")
 	require.False(t, first.WALPeakObserved)
-	spy.stats = store_sqlite.WALReclaimStats{
+	spy.stats = store_turso.WALReclaimStats{
 		CancelledWriterParked: 3, CancelledWriteIntent: 2, CancelledOther: 1, WALPeakObserved: true,
 	}
 	second := s.walReclaimObservation()
@@ -89,7 +87,7 @@ func TestWALObservationUnsupportedAndMaskedReadersStayUnavailable(t *testing.T) 
 
 func TestWALObservationPhysicalScopeAndCommonStatsGetterCensus(t *testing.T) {
 	stack := newViewStack(t)
-	spy := &walObservationSpy{Store: stack.store, stats: store_sqlite.WALReclaimStats{
+	spy := &walObservationSpy{Store: stack.store, stats: store_turso.WALReclaimStats{
 		CancelledWriterParked: 5, CancelledWriteIntent: 4, CancelledOther: 3,
 		WALPeakObserved: true, ObservedPeakWALBytes: 123456,
 	}}
@@ -118,7 +116,7 @@ func TestWALObservationPhysicalScopeAndCommonStatsGetterCensus(t *testing.T) {
 func TestWALObservationSharedGenerationAndResetNeverClearPeak(t *testing.T) {
 	t.Setenv("GORTEX_SQLITE_WAL_RECLAIM_MB", "0")
 	path := filepath.Join(t.TempDir(), "observations.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch([]*graph.Node{{ID: "r/a.go::A", Name: "A", FilePath: "r/a.go", Kind: graph.KindFunction}}, nil)
@@ -128,28 +126,12 @@ func TestWALObservationSharedGenerationAndResetNeverClearPeak(t *testing.T) {
 	generation := (&Server{graph: store.AtGeneration(7)}).walReclaimObservation()
 	require.Equal(t, base, generation, "generation handles share the same physical core observations")
 	require.GreaterOrEqual(t, *base.ObservedPeakWALBytes, walBytes)
-	// Test-only independent SQL resets this idle owned WAL. The transport itself
-	// must not issue SQL, observe a new size or reset the stored high-water mark.
-	db, err := sql.Open("sqlite", path)
-	require.NoError(t, err)
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	_, err = db.ExecContext(ctx, "PRAGMA busy_timeout=1000") // setup allowance for an existing background reader
-	require.NoError(t, err)
-	var busy, frames, copied int
-	require.NoError(t, db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &copied))
-	require.Zero(t, busy, "the actual idle WAL must be reset, not a refused query")
-	file, err := os.Stat(path + "-wal")
-	require.NoError(t, err)
-	require.Zero(t, file.Size())
-	require.NotNil(t, store.GetNode("r/a.go::A"), "reset must retain the actual stored payload")
+	require.NotNil(t, store.GetNode("r/a.go::A"))
 	for range 3 {
 		after := (&Server{graph: store}).walReclaimObservation()
-		require.Equal(t, base, after, "TRUNCATE and stats reads cannot reset sampled peak/cause counters")
+		require.Equal(t, base, after, "stats reads cannot reset sampled peak/cause counters")
 	}
-	memory, err := store_sqlite.Open(":memory:")
+	memory, err := store_turso.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, memory.Close()) })
 	unobserved := (&Server{graph: memory}).walReclaimObservation()

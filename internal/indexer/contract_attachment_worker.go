@@ -18,7 +18,7 @@ import (
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/fixtures"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/search"
@@ -61,7 +61,7 @@ type ContractFollowupSnapshot struct {
 	// CaptureProjectionWitness captures exact selected physical inputs immediately
 	// before this job reads them. This callback and its job-local witness never
 	// enter the owned actor checkpoint; frozen/custom snapshots may omit it.
-	CaptureProjectionWitness func(context.Context) (*store_sqlite.PayloadInputWitness, error)
+	CaptureProjectionWitness func(context.Context) (*store_turso.PayloadInputWitness, error)
 	// projectionProofRequired is enabled only by a carried-value consumer. The
 	// original physical convergence path must not be pinned to one job-start
 	// generation revision: it can legitimately re-prove moving reads in R0/R1.
@@ -113,7 +113,7 @@ type ContractFollowupSnapshot struct {
 	ReceiptWindowClose func(map[string]ContractReceiptStamp) (time.Time, bool)
 	// WindowLastCloses reports the primary paths last known closes before the
 	// proof ended, plus paths whose bounded history has no such close.
-	WindowLastCloses func([]string, time.Time) ([]store_sqlite.ContractCoreWindowClose, []string)
+	WindowLastCloses func([]string, time.Time) ([]store_turso.ContractCoreWindowClose, []string)
 	// ReceiptContents reads the contract content of each stamped path's
 	// receipt row and of its accepted predecessor, keyed by receipt
 	// fingerprint. Nil means no move is known to keep a file's contract
@@ -154,7 +154,7 @@ type ContractFollowupRequest struct {
 	// Explicit full rebuild reason makes boundary-edit cost visible. Unchanged
 	// identity reuses the exact attachment upstream and must schedule no worker.
 	RebuildReason          ContractFollowupRebuildReason
-	Payload, Catalog       *store_sqlite.Store
+	Payload, Catalog       *store_turso.Store
 	Registry               *parser.Registry
 	Config                 config.IndexConfig
 	Logger                 *zap.Logger
@@ -179,7 +179,7 @@ type ContractFollowupRequest struct {
 	delta            *contractDeltaSession
 	coverageWork     []graph.ContractWork
 	// Only the batch worker supplies this after taking reservation custody.
-	reservePayload func(context.Context) (*store_sqlite.Store, error)
+	reservePayload func(context.Context) (*store_turso.Store, error)
 }
 
 type ContractFollowupReport struct {
@@ -240,7 +240,7 @@ type ContractFollowupReport struct {
 type ContractFollowupTarget struct {
 	Key              graph.ContractAttachmentKey
 	Work             []graph.ContractWork
-	Payload, Catalog *store_sqlite.Store
+	Payload, Catalog *store_turso.Store
 }
 
 // ContractFollowupBatchRequest uses one proof-bound cohort and source lifetime.
@@ -273,7 +273,7 @@ type ContractFollowupBatchRequest struct {
 	delta             *contractDeltaSession
 	// A coordinator may defer output reservation until convergence succeeds.
 	// All targets must then omit Payload; eager and lazy ownership cannot mix.
-	reservePayload func(context.Context, ContractFollowupTarget) (*store_sqlite.Store, error)
+	reservePayload func(context.Context, ContractFollowupTarget) (*store_turso.Store, error)
 }
 
 type ContractFollowupTargetResult struct {
@@ -289,8 +289,8 @@ type ContractFollowupBatchReport struct {
 }
 
 type contractFollowupPrepared struct {
-	projectionWitness *store_sqlite.PayloadInputWitness
-	publications      []store_sqlite.ContractAttachmentPublishTarget
+	projectionWitness *store_turso.PayloadInputWitness
+	publications      []store_turso.ContractAttachmentPublishTarget
 	proof             *ContractPublishedCohort
 	coverage          contractCoveredWork
 	work              []graph.ContractWork
@@ -298,7 +298,7 @@ type contractFollowupPrepared struct {
 	matched           []contracts.CrossLink
 	evidence          *contractFollowupEvidence
 	report            ContractFollowupReport
-	scratch           *store_sqlite.Store
+	scratch           *store_turso.Store
 	scratchDir        string
 }
 
@@ -331,7 +331,7 @@ func RunContractFollowupBatch(ctx context.Context, req ContractFollowupBatchRequ
 			lease.Release()
 		}
 	}()
-	leasePayload := func(payload *store_sqlite.Store) error {
+	leasePayload := func(payload *store_turso.Store) error {
 		if payload == nil || payload.ViewGeneration() <= 0 || payloads[payload.ViewGeneration()] {
 			return fmt.Errorf("contract followup batch: invalid or duplicate payload")
 		}
@@ -421,7 +421,7 @@ func RunContractFollowupBatch(ctx context.Context, req ContractFollowupBatchRequ
 		single := ContractFollowupRequest{Snapshot: snap, RebuildReason: req.RebuildReason, Payload: target.Payload, Catalog: target.Catalog, Registry: req.Registry, Config: req.Config, Logger: req.Logger, Leases: req.Leases, WorkspaceID: req.WorkspaceID, ProjectID: req.ProjectID, RepoConfigs: req.RepoConfigs, ScratchParent: req.ScratchParent, Yield: yield,
 			PublishedEpoch: req.PublishedEpoch, WaitPublished: req.WaitPublished, OtherActorWaiting: req.OtherActorWaiting, checkpointDemand: req.checkpointDemand, convergenceHooks: req.convergenceHooks, delta: req.delta}
 		if req.reservePayload != nil {
-			single.reservePayload = func(ctx context.Context) (*store_sqlite.Store, error) {
+			single.reservePayload = func(ctx context.Context) (*store_turso.Store, error) {
 				payload, err := req.reservePayload(ctx, target)
 				if err != nil {
 					return nil, err
@@ -440,7 +440,7 @@ func RunContractFollowupBatch(ctx context.Context, req ContractFollowupBatchRequ
 		if priority[target.Key.RepoPrefix] {
 			candidate := prepared.publications[len(prepared.publications)-1]
 			started := time.Now()
-			results, publishErr := candidate.Store.PublishContractAttachmentsWithInputsContext(ctx, []store_sqlite.ContractAttachmentPublishTarget{candidate}, started.Unix())
+			results, publishErr := candidate.Store.PublishContractAttachmentsWithInputsContext(ctx, []store_turso.ContractAttachmentPublishTarget{candidate}, started.Unix())
 			if publishErr != nil {
 				return fail(contractProjectionPublicationError(publishErr))
 			}
@@ -548,7 +548,7 @@ func runContractFollowupPrepared(ctx context.Context, req ContractFollowupReques
 	return report, nil
 }
 
-func acceptContractPublication(report *ContractFollowupReport, result store_sqlite.ContractAttachmentPublication, elapsed time.Duration) {
+func acceptContractPublication(report *ContractFollowupReport, result store_turso.ContractAttachmentPublication, elapsed time.Duration) {
 	report.PayloadGeneration = result.PayloadGeneration
 	report.UnusedPayloadGeneration = result.UnusedPayloadGeneration
 	report.PublishDuration, report.Published = elapsed, true
@@ -632,7 +632,7 @@ func buildContractFollowupPrepared(ctx context.Context, req ContractFollowupRequ
 			scopes[file.RepoPrefix] = [2]string{file.WorkspaceID, file.ProjectID}
 		}
 		prepareStart := time.Now()
-		var nameWitness *store_sqlite.PayloadInputWitness
+		var nameWitness *store_turso.PayloadInputWitness
 		if req.delta != nil && snap.positiveNameCapture != nil && snap.CaptureProjectionWitness != nil {
 			budget := min(int64(1<<20), req.delta.retainedBudget())
 			if req.delta.cache != nil {
@@ -859,7 +859,7 @@ func buildContractFollowupPrepared(ctx context.Context, req ContractFollowupRequ
 	if coverageErr != nil {
 		return report, coverageErr
 	}
-	if err := req.Payload.SetProducerState(store_sqlite.ProducerCompleteness{Producer: "graph.contracts", State: store_sqlite.ProducerStateComplete}); err != nil {
+	if err := req.Payload.SetProducerState(store_turso.ProducerCompleteness{Producer: "graph.contracts", State: store_turso.ProducerStateComplete}); err != nil {
 		return report, err
 	}
 	tokens := make([]string, 0, len(covered))
@@ -868,7 +868,7 @@ func buildContractFollowupPrepared(ctx context.Context, req ContractFollowupRequ
 	}
 	attachment := graph.ContractAttachment{RepoPrefix: snap.Key.RepoPrefix, CheckoutID: snap.Key.CheckoutID, InputVersion: snap.Key.InputVersion, InputFingerprint: snap.Key.InputFingerprint, PayloadGeneration: generation, CompletedTokens: tokens}
 	report.PayloadDuration = time.Since(payloadStart)
-	prepared.publications = append(prepared.publications, store_sqlite.ContractAttachmentPublishTarget{
+	prepared.publications = append(prepared.publications, store_turso.ContractAttachmentPublishTarget{
 		Store: req.Catalog, Expected: logical, Witnesses: snap.Inputs, Attachment: attachment, Work: covered, ProjectionWitness: prepared.projectionWitness,
 	})
 	return report, nil
@@ -1229,7 +1229,7 @@ func (e *contractFollowupEvidence) AddBatch(nodes []*graph.Node, edges []*graph.
 // lookup is checked and sticky; writes target the private scratch store.
 type contractFollowupEvidence struct {
 	graph.Store
-	scratch                    *store_sqlite.Store
+	scratch                    *store_turso.Store
 	writtenNodes, writtenEdges int
 	outputIDs                  map[string]bool
 	outputEdges                map[string]*graph.Edge
@@ -2002,7 +2002,7 @@ func (e *contractFollowupEvidence) constantValues(ids []string) (map[string]stri
 // Selected row movement is the existing stale/supersession path, not a new
 // failure/retirement policy. Keep the store cause available to diagnostics.
 func contractProjectionPublicationError(err error) error {
-	if errors.Is(err, store_sqlite.ErrPayloadInputChanged) {
+	if errors.Is(err, store_turso.ErrPayloadInputChanged) {
 		return fmt.Errorf("%w: %w", graph.ErrContractProjectionStale, err)
 	}
 	return err

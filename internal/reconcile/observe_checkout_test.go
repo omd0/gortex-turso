@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestObserveCheckoutOnlyAllocatesSelectedAutomaticIdentity(t *testing.T) {
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("known-gone", "inc-gone", "gone", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("known-gone", "inc-gone", "gone", store_turso.CheckoutModeAutomatic)
 	before := f.checkouts()[0]
 	f.git.setRecords(presentRecord("selected", "/repo/selected"), presentRecord("unselected", "/repo/unselected"))
 	f.git.samples["/repo/selected"] = gitSampleExisting(volumeA)
@@ -29,7 +29,7 @@ func TestObserveCheckoutOnlyAllocatesSelectedAutomaticIdentity(t *testing.T) {
 			if row != before {
 				t.Fatalf("observation advanced unrelated absence clocks: before=%+v after=%+v", before, row)
 			}
-		} else if row.CheckoutID != entry.CheckoutID || row.EffectiveMode != store_sqlite.CheckoutModeAutomatic || row.DesiredMode != store_sqlite.CheckoutModeAutomatic {
+		} else if row.CheckoutID != entry.CheckoutID || row.EffectiveMode != store_turso.CheckoutModeAutomatic || row.DesiredMode != store_turso.CheckoutModeAutomatic {
 			t.Fatalf("not an automatic selected identity: %+v", row)
 		}
 	}
@@ -41,11 +41,11 @@ func TestObserveCheckoutOnlyAllocatesSelectedAutomaticIdentity(t *testing.T) {
 
 func TestObserveCheckoutRequiresKnownMatchingFamilyAndPrimary(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("known", "inc-known", "known", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("known", "inc-known", "known", store_turso.CheckoutModeAutomatic)
 	familyID := f.checkouts()[0].FamilyID
 	f.git.setRecords(presentRecord("selected", "/repo/selected"))
 	f.git.samples["/repo/selected"] = gitSampleExisting(volumeA)
-	if _, err := f.rec.ObserveCheckout(t.Context(), "unknown-family", "/repo/selected"); !errors.Is(err, store_sqlite.ErrCatalogNotFound) {
+	if _, err := f.rec.ObserveCheckout(t.Context(), "unknown-family", "/repo/selected"); !errors.Is(err, store_turso.ErrCatalogNotFound) {
 		t.Fatalf("unknown family: %v", err)
 	}
 	entry, err := f.rec.ObserveCheckout(t.Context(), familyID, "/repo/selected")
@@ -74,11 +74,11 @@ func TestObserveCheckoutRequiresKnownMatchingFamilyAndPrimary(t *testing.T) {
 func TestObserveCheckoutAdoptsGuardedAllocationWinner(t *testing.T) {
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("known", "inc-known", "known", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("known", "inc-known", "known", store_turso.CheckoutModeAutomatic)
 	familyID := f.checkouts()[0].FamilyID
 	f.git.setRecords(presentRecord("wt", "/repo/wt"))
 	f.git.samples["/repo/wt"] = gitSampleExisting(volumeA)
-	racing := &racingSampler{root: "/repo/wt", sample: f.git.sample, race: func() { f.seedCheckout("co-rival", "inc-rival", "wt", store_sqlite.CheckoutModeAutomatic) }}
+	racing := &racingSampler{root: "/repo/wt", sample: f.git.sample, race: func() { f.seedCheckout("co-rival", "inc-rival", "wt", store_turso.CheckoutModeAutomatic) }}
 	WithPathSampler(racing.sampleAndRace)(f.rec)
 	entry, err := f.rec.ObserveCheckout(t.Context(), familyID, "/repo/wt")
 	if err != nil || entry.CheckoutID != "co-rival" || entry.Incarnation != "inc-rival" || !entry.Durable || len(f.checkouts()) != 2 {
@@ -89,7 +89,7 @@ func TestObserveCheckoutAdoptsGuardedAllocationWinner(t *testing.T) {
 func TestObserveCheckoutLeavesExistingDedicatedModeUntouched(t *testing.T) {
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("dedicated", "inc-dedicated", "wt", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("dedicated", "inc-dedicated", "wt", store_turso.CheckoutModeDedicated)
 	before := f.checkouts()[0]
 	f.git.setRecords(presentRecord("wt", "/repo/wt"))
 	entry, err := f.rec.ObserveCheckout(t.Context(), before.FamilyID, "/repo/wt")
@@ -101,7 +101,7 @@ func TestObserveCheckoutLeavesExistingDedicatedModeUntouched(t *testing.T) {
 func TestObserveCheckoutReusesAndValidatesSuppliedInventory(t *testing.T) {
 	f := newFixture(t, Default())
 	f.seedPrimaryGraph("graph-primary")
-	f.seedCheckout("known", "inc-known", "known", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("known", "inc-known", "known", store_turso.CheckoutModeAutomatic)
 	familyID := f.checkouts()[0].FamilyID
 	f.git.setRecords(presentRecord("selected", "/repo/selected"))
 	f.git.samples["/repo/selected"] = gitSampleExisting(volumeA)

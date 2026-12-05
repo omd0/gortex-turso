@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type frameworkTailCountingStore struct {
@@ -314,7 +314,7 @@ func TestCSharpReceiverGateScopedMatchesFullAndBatchesMutation(t *testing.T) {
 }
 
 func TestCSharpReceiverGateFullSQLiteUsesProjectedCallsAndLightHierarchy(t *testing.T) {
-	g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	g, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, g.Close()) })
 

@@ -13,12 +13,12 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
 type failingStartupTestProjection struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	file     string
 	err      error
 	attempts int
@@ -60,7 +60,7 @@ func TestDaemonWarmRestartRepairsCanceledTestProjectionBeforeReady(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	if _, ok := state.graph.(*store_sqlite.Store); !ok {
+	if _, ok := state.graph.(*store_turso.Store); !ok {
 		t.Fatal("fixture did not use the durable SQLite store")
 	}
 	callers := state.graph.FindNodesByName("TestCaller")
@@ -102,7 +102,7 @@ func TestDaemonWarmRestartRepairsCanceledTestProjectionBeforeReady(t *testing.T)
 	// Exercise the ordinary warmup boundary with a genuine failed checked
 	// publication. It must retain debt, unwind batch mode, and prevent the
 	// outer startup owner from marking enrichment complete while ctx is live.
-	disk, err := store_sqlite.Open(daemonBackendPath)
+	disk, err := store_turso.Open(daemonBackendPath)
 	if err != nil {
 		t.Fatal(err)
 	}

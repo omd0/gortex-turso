@@ -6,7 +6,7 @@ import (
 	"reflect"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/pathkey"
 )
@@ -81,7 +81,7 @@ type selectedProjectionStore struct {
 	checked   graph.ConstantValueProjectionReader
 	sources   []graphview.GenerationSource
 	entry     *projectionEntry
-	revisions []store_sqlite.PayloadInputRevision
+	revisions []store_turso.PayloadInputRevision
 	initial   map[string]graph.FileMetaRow
 	err       error
 }
@@ -95,7 +95,7 @@ func (p *selectedProjectionStore) validateLayers() error {
 	}
 	first := p.revisions == nil
 	if first {
-		p.revisions = make([]store_sqlite.PayloadInputRevision, len(p.sources))
+		p.revisions = make([]store_turso.PayloadInputRevision, len(p.sources))
 	}
 	for i, source := range p.sources {
 		if source.Handle == nil || source.Layer == nil {
@@ -152,7 +152,7 @@ func (p *selectedProjectionStore) selectedDeletion() (bool, error) {
 		if before != after || after != p.revisions[i] {
 			return false, graph.ErrConstantProjectionStale
 		}
-		return len(rows) == 1 && rows[0].RepoPrefix == p.entry.repoPrefix && rows[0].FilePath == p.entry.graphPath && rows[0].Mode == store_sqlite.OwnershipDelete, nil
+		return len(rows) == 1 && rows[0].RepoPrefix == p.entry.repoPrefix && rows[0].FilePath == p.entry.graphPath && rows[0].Mode == store_turso.OwnershipDelete, nil
 	}
 	return false, nil
 }

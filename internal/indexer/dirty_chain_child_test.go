@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A working-tree generation built over the previously published one: the
@@ -22,7 +22,7 @@ import (
 
 type chainChildRun struct {
 	t       *testing.T
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	repoDir string
 	layout  accumulatedDirtyLayout
 	chains  *dirtyChainBuilder
@@ -240,7 +240,7 @@ func TestDirtyChildPartialUndoReemitsCommittedFile(t *testing.T) {
 	if report.ChangedFiles != 1 || !slices.Contains(report.IndexedPaths, undone) {
 		t.Fatalf("the undo planned changed=%d indexed=%v, want %s re-emitted", report.ChangedFiles, report.IndexedPaths, undone)
 	}
-	if mode := r.masks(id)[undone]; mode != string(store_sqlite.OwnershipReplace) {
+	if mode := r.masks(id)[undone]; mode != string(store_turso.OwnershipReplace) {
 		t.Errorf("the undone file carries mask %q, want replace (the committed bytes re-emitted)", mode)
 	}
 	base := builderRenderNodes(r.store.AtGeneration(0).GetFileNodes(builderRepoPrefix + "/" + undone))
@@ -262,7 +262,7 @@ func TestDirtyChildUndoOfAddedFileDeletes(t *testing.T) {
 	if report.DeletedFiles != 1 {
 		t.Fatalf("the undo of an added file planned %d deletions, want 1", report.DeletedFiles)
 	}
-	if mode := r.masks(id)[added]; mode != string(store_sqlite.OwnershipDelete) {
+	if mode := r.masks(id)[added]; mode != string(store_turso.OwnershipDelete) {
 		t.Errorf("the removed file carries mask %q, want delete", mode)
 	}
 	composed := dirtyChainComposed(t, r.store, chain)
@@ -291,10 +291,10 @@ func TestDirtyChildRenameDeletesOldPath(t *testing.T) {
 		t.Fatalf("the rename planned added=%d deleted=%d, want one of each", report.AddedFiles, report.DeletedFiles)
 	}
 	masks := r.masks(id)
-	if masks[old] != string(store_sqlite.OwnershipDelete) {
+	if masks[old] != string(store_turso.OwnershipDelete) {
 		t.Errorf("the old path carries mask %q, want delete", masks[old])
 	}
-	if masks[moved] != string(store_sqlite.OwnershipReplace) {
+	if masks[moved] != string(store_turso.OwnershipReplace) {
 		t.Errorf("the new path carries mask %q, want replace", masks[moved])
 	}
 	composed := dirtyChainComposed(t, r.store, chain)

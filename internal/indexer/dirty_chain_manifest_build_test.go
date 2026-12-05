@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
-func dirtyManifestBuild(t *testing.T, store *store_sqlite.Store, repoDir string) (int64, BuildReport) {
+func dirtyManifestBuild(t *testing.T, store *store_turso.Store, repoDir string) (int64, BuildReport) {
 	t.Helper()
 	generationID, report, err := builderNewBuilder(store).BuildDirtyLayer(context.Background(), DirtyLayerRequest{
 		Identity:     builderDirtyIdentity(),
@@ -32,7 +32,7 @@ func dirtyManifestBuild(t *testing.T, store *store_sqlite.Store, repoDir string)
 // dirtyManifestExpected renders the manifest a build over repoDir's current
 // state must record, from an independent sample and the builder's own
 // admission.
-func dirtyManifestExpected(t *testing.T, store *store_sqlite.Store, repoDir string, identity GenerationIdentity) (gitstate.DirtySnapshot, store_sqlite.InputManifestMeta, []store_sqlite.InputManifestEntry) {
+func dirtyManifestExpected(t *testing.T, store *store_turso.Store, repoDir string, identity GenerationIdentity) (gitstate.DirtySnapshot, store_turso.InputManifestMeta, []store_turso.InputManifestEntry) {
 	t.Helper()
 	snap, err := gitstate.SampleDirty(context.Background(), repoDir)
 	if err != nil {
@@ -48,7 +48,7 @@ func dirtyManifestExpected(t *testing.T, store *store_sqlite.Store, repoDir stri
 	return snap, meta, entries
 }
 
-func dirtyManifestRead(t *testing.T, store *store_sqlite.Store, generationID int64) (store_sqlite.InputManifestMeta, []store_sqlite.InputManifestEntry) {
+func dirtyManifestRead(t *testing.T, store *store_turso.Store, generationID int64) (store_turso.InputManifestMeta, []store_turso.InputManifestEntry) {
 	t.Helper()
 	meta, entries, ok, err := store.AtGeneration(generationID).InputManifest(context.Background())
 	if err != nil || !ok {
@@ -73,7 +73,7 @@ func TestDirtyLayerPublishesFullInputManifest(t *testing.T) {
 	meta, entries := dirtyManifestRead(t, store, generationID)
 	snap, wantMeta, wantEntries := dirtyManifestExpected(t, store, repoDir, builderDirtyIdentity())
 
-	if !meta.IsFull || meta.ManifestVersion != store_sqlite.InputManifestVersion || meta.EntryCount != len(entries) || meta.PolicyDigest == "" {
+	if !meta.IsFull || meta.ManifestVersion != store_turso.InputManifestVersion || meta.EntryCount != len(entries) || meta.PolicyDigest == "" {
 		t.Fatalf("meta=%+v", meta)
 	}
 	if meta != wantMeta {
@@ -88,7 +88,7 @@ func TestDirtyLayerPublishesFullInputManifest(t *testing.T) {
 		samplePaths = append(samplePaths, c.Path)
 	}
 	var paths []string
-	byPath := map[string]store_sqlite.InputManifestEntry{}
+	byPath := map[string]store_turso.InputManifestEntry{}
 	for _, e := range entries {
 		paths = append(paths, e.FilePath)
 		byPath[e.FilePath] = e
@@ -98,26 +98,26 @@ func TestDirtyLayerPublishesFullInputManifest(t *testing.T) {
 	}
 	for _, c := range snap.Contents {
 		e := byPath[c.Path]
-		if c.State == gitstate.DirtyContentPresent && !c.HeadEqual && (e.State != store_sqlite.InputManifestPresent || e.ContentSHA256 != c.SHA256 || e.Mode != c.Mode) {
+		if c.State == gitstate.DirtyContentPresent && !c.HeadEqual && (e.State != store_turso.InputManifestPresent || e.ContentSHA256 != c.SHA256 || e.Mode != c.Mode) {
 			t.Errorf("%s: entry %+v does not carry sample %+v", c.Path, e, c)
 		}
 	}
-	for p, want := range map[string]store_sqlite.InputManifestEntryState{
-		"core.go": store_sqlite.InputManifestPresent, "helper.go": store_sqlite.InputManifestPresent,
-		"added.go": store_sqlite.InputManifestPresent, "newname.go": store_sqlite.InputManifestPresent,
-		"gone.go": store_sqlite.InputManifestAbsent, "oldname.go": store_sqlite.InputManifestAbsent,
+	for p, want := range map[string]store_turso.InputManifestEntryState{
+		"core.go": store_turso.InputManifestPresent, "helper.go": store_turso.InputManifestPresent,
+		"added.go": store_turso.InputManifestPresent, "newname.go": store_turso.InputManifestPresent,
+		"gone.go": store_turso.InputManifestAbsent, "oldname.go": store_turso.InputManifestAbsent,
 	} {
 		if byPath[p].State != want {
 			t.Errorf("%s: state %q want %q", p, byPath[p].State, want)
 		}
 	}
-	if got := byPath["core.go"].Admission; got != store_sqlite.InputManifestAdmitted {
+	if got := byPath["core.go"].Admission; got != store_turso.InputManifestAdmitted {
 		t.Errorf("core.go admission %q", got)
 	}
-	if got := byPath["notes.unknownext"].Admission; got != store_sqlite.InputManifestUnknownLanguage {
+	if got := byPath["notes.unknownext"].Admission; got != store_turso.InputManifestUnknownLanguage {
 		t.Errorf("notes.unknownext admission %q", got)
 	}
-	if got := byPath["gone.go"].Admission; got != store_sqlite.InputManifestNotApplicable {
+	if got := byPath["gone.go"].Admission; got != store_turso.InputManifestNotApplicable {
 		t.Errorf("gone.go admission %q", got)
 	}
 	// The manifest is sealed with the payload.
@@ -147,18 +147,18 @@ func TestTornDirtyBuildLeavesNoReadyManifest(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read generation %d: found=%v err=%v", generationID, found, err)
 	}
-	if row.State == store_sqlite.ViewGenerationReady || row.PublishedAt != 0 {
+	if row.State == store_turso.ViewGenerationReady || row.PublishedAt != 0 {
 		t.Fatalf("torn generation %d is %s published_at=%d", generationID, row.State, row.PublishedAt)
 	}
 	// Whatever the torn build wrote describes a state that never existed, and
 	// its generation can never become a parent: no Ready generation carries a
 	// manifest at all.
-	rows, err := store.Catalog().ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{})
+	rows, err := store.Catalog().ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{})
 	if err != nil {
 		t.Fatalf("list generations: %v", err)
 	}
 	for _, r := range rows {
-		if r.GenerationID == 0 || r.State != store_sqlite.ViewGenerationReady {
+		if r.GenerationID == 0 || r.State != store_turso.ViewGenerationReady {
 			continue
 		}
 		if _, _, ok, err := store.AtGeneration(r.GenerationID).InputManifest(context.Background()); err != nil || ok {

@@ -2,7 +2,6 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,10 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"gopkg.in/yaml.v3"
@@ -233,7 +233,7 @@ func TestContentSkipHelperEmptyRepoAndSelectedGeneration(t *testing.T) {
 		require.Equal(t, true, f.fileNode().Meta["skipped_due_to_content"])
 		lang := f.fileNode().Language
 		f.close()
-		db, err := sql.Open("sqlite", f.dbPath)
+		db, err := tursotest.Open(f.dbPath)
 		require.NoError(t, err)
 		result, err := db.Exec(`UPDATE nodes SET view_gen = 7 WHERE id = ?`, "repo/demo.gif")
 		require.NoError(t, err)
@@ -311,7 +311,7 @@ func TestContentSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 			peerMtime := peerInfo.ModTime().UnixNano()
 			dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
 			var idx *Indexer
-			var store *store_sqlite.Store
+			var store *store_turso.Store
 			t.Cleanup(func() {
 				if idx != nil {
 					idx.Close()
@@ -320,7 +320,7 @@ func TestContentSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 					require.NoError(t, store.Close())
 				}
 			})
-			store, err = store_sqlite.Open(dbPath)
+			store, err = store_turso.Open(dbPath)
 			require.NoError(t, err)
 			newIndexer := func(logger *zap.Logger) *Indexer {
 				registry := newTestRegistry()
@@ -434,7 +434,7 @@ func TestContentSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 			idx = nil
 			require.NoError(t, store.Close())
 			store = nil
-			store, err = store_sqlite.Open(dbPath)
+			store, err = store_turso.Open(dbPath)
 			require.NoError(t, err)
 			idx = newIndexer(zap.NewNop())
 			idx.SetFileMtimes(store.LoadFileMtimes("repo"))

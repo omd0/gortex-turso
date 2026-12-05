@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"go.uber.org/zap"
 )
@@ -31,7 +31,7 @@ func TestDaemonDefaultContractRuntimeInstallsBeforeColdAndRestoredOwners(t *test
 	for _, phase := range []string{"cold", "restored"} {
 		state, err := buildDaemonState(zap.NewNop())
 		require.NoError(t, err)
-		store, ok := state.graph.(*store_sqlite.Store)
+		store, ok := state.graph.(*store_turso.Store)
 		require.True(t, ok)
 		if phase == "restored" {
 			persisted, found, readErr := store.ContractInputStateContext(ctx, "tracked", "")

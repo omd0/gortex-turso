@@ -14,7 +14,8 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 func agedRetirementFixture(t *testing.T) (*CheckoutLifecycle, *ViewBuildGate, int64) {
@@ -39,7 +40,7 @@ func TestDeferredRetirementDiscoversAndAgesDebtDuringPendingRequests(t *testing.
 	require.True(t, pending)
 	require.Positive(t, l.deferredRetirementEligibleSince.Load())
 	require.Zero(t, l.deferredRetirementProgress.Load(), "discovery is not committed retirement progress")
-	requireGenerationStateWithPayload(t, l.store, id, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, l.store, id, store_turso.ViewGenerationFailed)
 	// This is the same continuing debt, rather than a new idle window for
 	// each tiny commit. Pending tickets remain present throughout service.
 	l.deferredRetirementEligibleSince.Store(time.Now().Add(-3 * time.Minute).UnixNano())
@@ -121,19 +122,19 @@ func TestAgedRetirementYieldsCanceledQuantumBeforeQueuedEditGetsTheLane(t *testi
 	}
 	l.retirementBurst = budget
 	var (
-		committed  store_sqlite.PayloadRetirementProgress
+		committed  store_turso.PayloadRetirementProgress
 		firstErr   error
 		quantumMu  sync.Mutex
 		quantaSeen int
 	)
-	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		if generationID != id {
-			return store_sqlite.PayloadRetirementProgress{}, fmt.Errorf("wrong retirement generation: %d", generationID)
+			return store_turso.PayloadRetirementProgress{}, fmt.Errorf("wrong retirement generation: %d", generationID)
 		}
 		// Model the observed valid outcome deterministically, rather than asking
 		// this runner to complete its first SQLite transaction inside 100ms.
 		<-ctx.Done()
-		progress, err := store_sqlite.PayloadRetirementProgress{}, ctx.Err()
+		progress, err := store_turso.PayloadRetirementProgress{}, ctx.Err()
 		quantumMu.Lock()
 		if quantaSeen++; quantaSeen == 1 {
 			firstErr = err
@@ -220,7 +221,7 @@ func TestAgedRetirementCannotEnterAnActualHeldEditCycle(t *testing.T) {
 	}()
 	go func() { _, _, err := l.SweepDeferredRetirements(ctx); done <- err }()
 	require.Eventually(t, func() bool { return gate.Stats().BackgroundQueued == 1 }, 5*time.Second, time.Millisecond)
-	requireGenerationStateWithPayload(t, l.store, id, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, l.store, id, store_turso.ViewGenerationFailed)
 	select {
 	case err := <-done:
 		joined = true
@@ -243,7 +244,7 @@ func TestAgedRetirementCannotEnterAnActualHeldEditCycle(t *testing.T) {
 // agedRetirementLifecycle is agedRetirementFixture's lifecycle over a failed
 // generation the caller already built, so cases that leave the generation as
 // they found it can share one.
-func agedRetirementLifecycle(store *store_sqlite.Store, started time.Time) (*CheckoutLifecycle, *ViewBuildGate) {
+func agedRetirementLifecycle(store *store_turso.Store, started time.Time) (*CheckoutLifecycle, *ViewBuildGate) {
 	l := newGenerationRetirementLifecycle(store, started)
 	gate := NewViewBuildGate()
 	gate.Open()
@@ -264,7 +265,7 @@ func TestAgedRetirementRefusalsDoNotInventProgressOrRefreshDebtAge(t *testing.T)
 	for _, kind := range []string{"lease", "wal", "sweep_mutex", "build_flight"} {
 		t.Run(kind, func(t *testing.T) {
 			l, gate := agedRetirementLifecycle(store, started)
-			requireGenerationStateWithPayload(t, l.store, id, store_sqlite.ViewGenerationFailed)
+			requireGenerationStateWithPayload(t, l.store, id, store_turso.ViewGenerationFailed)
 			l.owed[id] = struct{}{}
 			since := l.deferredRetirementEligibleSince.Load()
 			before := l.deferredRetirementProgress.Load()
@@ -277,12 +278,12 @@ func TestAgedRetirementRefusalsDoNotInventProgressOrRefreshDebtAge(t *testing.T)
 			case "build_flight":
 				// Admit the physical owner before failing its output, as in
 				// the abandonment handoff that retirement must not interrupt.
-				require.NoError(t, l.store.Catalog().SetViewGenerationState(t.Context(), id, store_sqlite.ViewGenerationBuilding, store_sqlite.ViewGenerationFailed))
+				require.NoError(t, l.store.Catalog().SetViewGenerationState(t.Context(), id, store_turso.ViewGenerationBuilding, store_turso.ViewGenerationFailed))
 				flight, leader, _, err := l.store.JoinPayloadBuildFlight(t.Context(), id, false)
 				require.NoError(t, err)
 				require.True(t, leader)
 				defer flight.Complete(nil)
-				require.NoError(t, l.store.Catalog().SetViewGenerationState(t.Context(), id, store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationBuilding))
+				require.NoError(t, l.store.Catalog().SetViewGenerationState(t.Context(), id, store_turso.ViewGenerationFailed, store_turso.ViewGenerationBuilding))
 			case "sweep_mutex":
 				l.retirementSweepMu.Lock()
 				defer l.retirementSweepMu.Unlock()
@@ -294,7 +295,7 @@ func TestAgedRetirementRefusalsDoNotInventProgressOrRefreshDebtAge(t *testing.T)
 			require.True(t, pending)
 			require.Equal(t, before, l.deferredRetirementProgress.Load())
 			require.Equal(t, since, l.deferredRetirementEligibleSince.Load())
-			requireGenerationStateWithPayload(t, l.store, id, store_sqlite.ViewGenerationFailed)
+			requireGenerationStateWithPayload(t, l.store, id, store_turso.ViewGenerationFailed)
 			require.False(t, gate.Stats().Active)
 		})
 	}
@@ -314,9 +315,9 @@ func TestEligibleRetirementAgeSurvivesPartialDiscoveryAndSmallProgress(t *testin
 
 func TestAgedRetirementDrainsLeavesBeforeReferencedParents(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	parent := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	child := f.base(store_sqlite.ViewGenerationSuperseded, parent)
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	parent := f.base(store_turso.ViewGenerationSuperseded, 0)
+	child := f.base(store_turso.ViewGenerationSuperseded, parent)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
 	l := f.lifecycle(-1)
 	gate := NewViewBuildGate()
@@ -361,7 +362,7 @@ func TestAgedRetirementUsesOneDeadlineAcrossAllQuanta(t *testing.T) {
 	l, gate, _ := agedRetirementFixture(t)
 	var deadline time.Time
 	var calls int
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		got, ok := ctx.Deadline()
 		require.True(t, ok)
 		if deadline.IsZero() {
@@ -394,7 +395,7 @@ func TestRetirementBurstDistinguishesAutomaticRollbackFromLiveSQLFailure(t *test
 			// first real quantum and the second's BeginTx must fit inside it on
 			// any runner, and the stubs that need the deadline wait for it.
 			l.retirementBurst = time.Second
-			db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "rollback.sqlite"))
+			db, err := tursotest.Open(filepath.Join(t.TempDir(), "rollback.sqlite"))
 			require.NoError(t, err)
 			db.SetMaxOpenConns(1)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
@@ -404,10 +405,10 @@ func TestRetirementBurstDistinguishesAutomaticRollbackFromLiveSQLFailure(t *test
 			l.logger = zap.New(core)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			var first store_sqlite.PayloadRetirementProgress
+			var first store_turso.PayloadRetirementProgress
 			calls := 0
 			sentinel := errors.New("unrelated SQL failure after expiration")
-			l.retireQuantum = func(burstCtx context.Context, generationID int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+			l.retireQuantum = func(burstCtx context.Context, generationID int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 				calls++
 				if calls == 1 {
 					var err error
@@ -438,7 +439,7 @@ func TestRetirementBurstDistinguishesAutomaticRollbackFromLiveSQLFailure(t *test
 				if kind == "unrelated" {
 					err = sentinel
 				}
-				return store_sqlite.PayloadRetirementProgress{}, fmt.Errorf("quantum commit: %w", err)
+				return store_turso.PayloadRetirementProgress{}, fmt.Errorf("quantum commit: %w", err)
 			}
 			_, pending, err := l.SweepDeferredRetirements(ctx)
 			switch kind {
@@ -464,7 +465,7 @@ func TestRetirementBurstDistinguishesAutomaticRollbackFromLiveSQLFailure(t *test
 			require.Equal(t, first.RowsDeleted, fields["rows_deleted"])
 			require.EqualValues(t, first.StepsAdvanced, fields["steps_advanced"])
 			require.Zero(t, fields["retired_generations"])
-			requireGenerationStateWithPayload(t, l.store, id, store_sqlite.ViewGenerationRetiring)
+			requireGenerationStateWithPayload(t, l.store, id, store_turso.ViewGenerationRetiring)
 			require.False(t, gate.Stats().Active)
 		})
 	}
@@ -506,12 +507,12 @@ func TestQueuedRetirementContinuesToActualWriterRefusal(t *testing.T) {
 	}()
 	calls := 0
 	l.owed[id] = struct{}{}
-	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		calls++
 		if calls == 1 {
-			return store_sqlite.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, nil
+			return store_turso.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, nil
 		}
-		return store_sqlite.PayloadRetirementProgress{}, store_sqlite.ErrPayloadRetirementWriteWanted
+		return store_turso.PayloadRetirementProgress{}, store_turso.ErrPayloadRetirementWriteWanted
 	}
 	go func() { _, _, err := l.SweepDeferredRetirements(ctx); sweepDone <- err }()
 	require.Eventually(t, func() bool { return gate.Stats().BackgroundQueued == 1 }, 5*time.Second, time.Millisecond)

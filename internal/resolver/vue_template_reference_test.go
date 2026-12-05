@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestVueTemplateReferenceImport(t *testing.T) {
@@ -66,7 +66,7 @@ func TestVueTemplateReferenceImportSQLite(t *testing.T) {
 		"shop/Widget.vue": `<template><div /></template>`,
 	})
 	path := t.TempDir() + "/graph.sqlite"
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	require.NoError(t, err)
 	for _, n := range g.AllNodes() {
 		s.AddNode(n)
@@ -77,7 +77,7 @@ func TestVueTemplateReferenceImportSQLite(t *testing.T) {
 		}
 	}
 	require.NoError(t, s.Close())
-	s, err = store_sqlite.Open(path)
+	s, err = store_turso.Open(path)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, s.Close()) }()
 	imports := s.GetOutEdges("Shop.vue")

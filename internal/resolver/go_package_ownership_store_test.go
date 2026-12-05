@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestGoPackageOwnershipActualStoreMultiplePagesPrepareOnce(t *testing.T) {
@@ -17,7 +17,7 @@ func TestGoPackageOwnershipActualStoreMultiplePagesPrepareOnce(t *testing.T) {
 		t.Fatalf("fixture page cap needs review: %d", resolvePendingPageRows)
 	}
 	f := newOwnershipResolverFixture(t, "go")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "pages.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "pages.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestGoPackageOwnershipForeignConsumerPreservesActualStoreBinding(t *testing
 	}
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("enabled_%v", enabled), func(t *testing.T) {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "foreign.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "foreign.sqlite"))
 			if err != nil {
 				t.Fatal(err)
 			}

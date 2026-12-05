@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -268,7 +268,7 @@ func editDeltaTriangulate(delta, primary, flat graph.Reader) []string {
 // states: a whole index of the committed tree, then the dirty paths re-indexed
 // through IncrementalReindexPaths. The working tree must already hold the
 // dirty state; the committed tree is read from HEAD into a scratch checkout.
-func propPrimaryPerSave(t *testing.T, repo *propRepo, touched []string, script propScript) *store_sqlite.Store {
+func propPrimaryPerSave(t *testing.T, repo *propRepo, touched []string, script propScript) *store_turso.Store {
 	t.Helper()
 	paths := append([]string(nil), touched...)
 	for _, mv := range script.Renames {
@@ -280,7 +280,7 @@ func propPrimaryPerSave(t *testing.T, repo *propRepo, touched []string, script p
 // primaryPerSaveOf indexes HEAD of repoDir whole into a fresh store, brings a
 // scratch checkout to the working tree's bytes at paths, and applies them
 // through the primary per-save path.
-func primaryPerSaveOf(t *testing.T, repoDir string, paths []string, cfg config.IndexConfig) *store_sqlite.Store {
+func primaryPerSaveOf(t *testing.T, repoDir string, paths []string, cfg config.IndexConfig) *store_turso.Store {
 	t.Helper()
 	scratch := builderTempDir(t, "primary")
 	builderGit(t, repoDir, "worktree", "add", "--detach", scratch, "HEAD")

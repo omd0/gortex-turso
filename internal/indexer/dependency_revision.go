@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -25,7 +25,7 @@ import (
 //
 // Bump it in the same change that alters the canonical encoding below. The
 // existing catalog and identity fixtures already speak this vocabulary
-// (`store_sqlite/catalog_dependency_revision_test.go`), so the prefix is the
+// (`store_turso/catalog_dependency_revision_test.go`), so the prefix is the
 // established one rather than a new dialect.
 const DependencyRevisionEncodingVersion = "cohort-v1"
 
@@ -43,7 +43,7 @@ const (
 //
 // A repository's own corpus is not one of its dependencies. It is the thing the
 // generation is OF, and the identity already names it in its own columns: the
-// committed base's TreeOID (`store_sqlite.DedicatedBaseIdentity`, stamped by
+// committed base's TreeOID (`store_turso.DedicatedBaseIdentity`, stamped by
 // `InitialBasePublisher.observe`), a checkout commit layer's TreeOID and its
 // LowerViewFingerprint (`CheckoutCoordinator.commitIdentity`), a working-tree
 // layer's content fingerprint. Digesting those same bytes a SECOND time here
@@ -810,7 +810,7 @@ type dependencyCohortSource struct {
 	// producer that cannot see the roster cannot certify it.
 	Leases *graphview.LeaseManager
 	// Catalog names a dedicated roster member's committed corpus.
-	Catalog *store_sqlite.Catalog
+	Catalog *store_turso.Catalog
 
 	// WorkspaceMembers reports the repositories that share the target's
 	// workspace — MultiIndexer.ReposInWorkspace in production, which is the

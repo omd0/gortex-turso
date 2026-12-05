@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -22,7 +22,7 @@ type dedicatedAdvanceFixture struct {
 	request   dedicatedBuilderFixtureRequest
 	publisher *dedicatedBasePublisher
 	leases    *graphview.LeaseManager
-	identity  store_sqlite.DedicatedBaseIdentity
+	identity  store_turso.DedicatedBaseIdentity
 	workspace string
 }
 
@@ -221,12 +221,12 @@ func TestDedicatedBaseCurrentStaleBuildCannotAdopt(t *testing.T) {
 			}
 			newer := observation.Identity
 			newer.ConfigHash += "-newer-observation"
-			_, err = f.builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: f.publisher.authority, ExpectedDesiredEpoch: publication.Desire.Epoch, Identity: newer})
+			_, err = f.builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: f.publisher.authority, ExpectedDesiredEpoch: publication.Desire.Epoch, Identity: newer})
 			return err
 		}
 		return observation, nil
 	})
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale build adopted: %+v, %v", out, err)
 	}
 	graph, found, err := f.builder.Store.Catalog().GetDedicatedGraph(ctx, f.publisher.authority.GraphID)
@@ -268,9 +268,9 @@ func TestDedicatedBaseCurrentReconstructsPreAuthorityActive(t *testing.T) {
 			if owner.HeadTree != git("rev-parse", "HEAD^{tree}") || owner.HeadCommit != git("rev-parse", "HEAD") {
 				t.Fatal("fixture owner does not name the committed Git input")
 			}
-			identity := store_sqlite.DedicatedBaseIdentity{TreeOID: owner.HeadTree, ConfigHash: request.Identity.ConfigHash, ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion}
-			legacy, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: binding.GraphID, CheckoutID: owner.CheckoutID,
-				GenerationKind: "dedicated", TreeOID: identity.TreeOID, ConfigHash: identity.ConfigHash, ExtractorVersions: identity.ExtractorVersions, ResolverVersion: identity.ResolverVersion, CreatedAt: 1, State: store_sqlite.ViewGenerationBuilding})
+			identity := store_turso.DedicatedBaseIdentity{TreeOID: owner.HeadTree, ConfigHash: request.Identity.ConfigHash, ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion}
+			legacy, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: binding.GraphID, CheckoutID: owner.CheckoutID,
+				GenerationKind: "dedicated", TreeOID: identity.TreeOID, ConfigHash: identity.ConfigHash, ExtractorVersions: identity.ExtractorVersions, ResolverVersion: identity.ResolverVersion, CreatedAt: 1, State: store_turso.ViewGenerationBuilding})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -283,7 +283,7 @@ func TestDedicatedBaseCurrentReconstructsPreAuthorityActive(t *testing.T) {
 			if err := catalog.UpsertDedicatedGraph(ctx, binding); err != nil {
 				t.Fatal(err)
 			}
-			authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{GraphID: binding.GraphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: owner.CheckoutID, Incarnation: owner.Incarnation}, Token: "new-publication-protocol"})
+			authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{GraphID: binding.GraphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: owner.CheckoutID, Incarnation: owner.Incarnation}, Token: "new-publication-protocol"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -331,7 +331,7 @@ func TestDedicatedBaseAdvanceParentDepthPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	for depth := 2; depth <= 65; depth++ {
-		id, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+		id, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 			OwnerKind: "dedicated_graph", GraphID: f.publisher.authority.GraphID,
 			CheckoutID: f.publisher.authority.Owner.CheckoutID, GenerationKind: "dedicated",
 			TreeOID: parent.TreeOID, ConfigHash: parent.ConfigHash,
@@ -339,7 +339,7 @@ func TestDedicatedBaseAdvanceParentDepthPolicy(t *testing.T) {
 			BaseGenerationID:     parent.GenerationID,
 			LayerID:              fmt.Sprintf("dedicated-delta:%d", parent.GenerationID),
 			LowerViewFingerprint: fmt.Sprintf("dedicated:%s:%d", parent.GraphID, parent.GenerationID),
-			CreatedAt:            int64(depth), State: store_sqlite.ViewGenerationBuilding,
+			CreatedAt:            int64(depth), State: store_turso.ViewGenerationBuilding,
 		})
 		if err != nil {
 			t.Fatalf("create metadata layer depth %d: %v", depth, err)
@@ -354,7 +354,7 @@ func TestDedicatedBaseAdvanceParentDepthPolicy(t *testing.T) {
 		if depth == 2 {
 			floorAuthority := f.publisher.authority
 			floorAuthority.GenerationFloor = initial.Claim.GenerationID
-			if _, err := dedicatedBaseParentForAdvance(ctx, catalog, floorAuthority, parent, observation.Identity); !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+			if _, err := dedicatedBaseParentForAdvance(ctx, catalog, floorAuthority, parent, observation.Identity); !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 				t.Fatalf("above-floor child inherited a below-floor ancestor: %v", err)
 			}
 		}
@@ -363,7 +363,7 @@ func TestDedicatedBaseAdvanceParentDepthPolicy(t *testing.T) {
 		}
 		selected, err := dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, parent, observation.Identity)
 		if depth == 65 {
-			if !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+			if !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 				t.Fatalf("excessive ancestry admitted: selected=%d err=%v", selected, err)
 			}
 			continue
@@ -489,7 +489,7 @@ func TestDedicatedBaseCurrentCanceledDeltaFollowerKeepsLeader(t *testing.T) {
 		t.Fatal("canceled follower removed the leader's flight or parent lease")
 	}
 	claim := follower.Claim
-	validated, err := f.builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	validated, err := f.builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		ExistingGenerationID: claim.GenerationID, Desire: claim.Desire,
 		ExpectedActiveGenerationID: claim.ExpectedActiveGenerationID, AttemptToken: claim.AttemptToken,
 		BaseGenerationID: claim.BaseGenerationID, LayerID: claim.LayerID, LowerViewFingerprint: claim.LowerViewFingerprint,

@@ -16,7 +16,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // ---------------------------------------------------------------------------
@@ -880,7 +880,7 @@ func TestLSP_Provider_ConfirmationPersistsOnDiskBackend(t *testing.T) {
 	p, cleanup := providerWithFakeServer(t, server, []string{"python"})
 	defer cleanup()
 
-	st, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	st, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	defer st.Close()
 

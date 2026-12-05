@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type boundedLookupBase struct {
@@ -145,7 +145,7 @@ func TestOverlaidViewUsesBoundedNameAndEdgeLayerCapabilities(t *testing.T) {
 }
 
 func TestGenerationLayerBoundedNameLookupFiltersContextAndGeneration(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "generation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

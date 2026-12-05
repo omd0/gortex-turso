@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -44,7 +44,7 @@ func TestStartupCoverageDemandsActivateNoCheckoutBeforeReady(t *testing.T) {
 		_, err := os.Lstat(filepath.Join(roots[i], "main.go"))
 		require.True(t, os.IsNotExist(err), "no-checkout source must remain absent")
 	}
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	cm, err := config.NewConfigManager(filepath.Join(base, "config.yaml"))

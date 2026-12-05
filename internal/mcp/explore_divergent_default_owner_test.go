@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search/rerank"
@@ -643,7 +643,7 @@ class RotatingFileHandler extends StreamHandler {
 `
 	require.NoError(t, os.WriteFile(filepath.Join(handlerDir, "StreamHandler.php"), []byte(stream), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(handlerDir, "RotatingFileHandler.php"), []byte(rotating), 0o644))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	cfg := config.Default()

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/resolver"
@@ -68,23 +68,23 @@ func registerCohortSibling(t *testing.T, f *coordinatorFixture, prefix, headTree
 func bindCohortSiblingCorpus(t *testing.T, f *coordinatorFixture, sibling cohortSibling, headTree string) {
 	t.Helper()
 	ctx := context.Background()
-	err := f.catalog.AllocateCheckout(ctx, store_sqlite.Checkout{
+	err := f.catalog.AllocateCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    sibling.checkoutID,
 		Incarnation:   "incarnation-" + sibling.prefix,
 		FamilyID:      f.familyID,
 		RootPath:      f.primary + "-" + sibling.prefix,
 		GitDir:        f.primary + "-" + sibling.prefix + "/.git",
 		AdminName:     "@" + sibling.prefix,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadRef:       "refs/heads/main",
 		HeadTree:      headTree,
 	})
 	if err != nil {
 		t.Fatalf("allocate the %s checkout: %v", sibling.prefix, err)
 	}
-	err = f.catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	err = f.catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         sibling.graphID,
 		OwnerCheckoutID: sibling.checkoutID,
 		RepoPrefix:      sibling.prefix,
@@ -122,7 +122,7 @@ func moveCheckoutTree(t *testing.T, f *coordinatorFixture, checkoutID, label, he
 	if err != nil || !found {
 		t.Fatalf("read the %s checkout: %v (found=%v)", label, err, found)
 	}
-	err = f.catalog.UpdateCheckoutObservation(ctx, store_sqlite.UpdateCheckoutObservationRequest{
+	err = f.catalog.UpdateCheckoutObservation(ctx, store_turso.UpdateCheckoutObservationRequest{
 		CheckoutID:  row.CheckoutID,
 		Incarnation: row.Incarnation,
 		State:       row.State,
@@ -673,7 +673,7 @@ func TestCohortProducerPolicyMirrorsTheDeclaredProducers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the built generation's producer states: %v", err)
 	}
-	byProducer := make(map[string]store_sqlite.ProducerCompleteness, len(declared))
+	byProducer := make(map[string]store_turso.ProducerCompleteness, len(declared))
 	for _, row := range declared {
 		byProducer[row.Producer] = row
 	}

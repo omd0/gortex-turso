@@ -202,7 +202,7 @@ func RunConformance(t *testing.T, factory Factory, semantics Semantics) {
 
 // testPrefixDiagnostics is the cross-backend fence for the repo-ownership
 // audit. Every backend must classify the same node set identically —
-// store_sqlite answers with SQL predicates while the in-memory store walks
+// store_turso answers with SQL predicates while the in-memory store walks
 // shards through graph.ClassifyNodePrefix, and a divergence there would make
 // the ghost-graph detector report clean on exactly the backend the daemon
 // runs.

@@ -9,12 +9,15 @@ export CGO_CXXFLAGS ?= -O2 -g -fno-strict-aliasing
 # no tags exist / not a git checkout. COMMIT is the short SHA; DATE is RFC
 # 3339 UTC. internal/version parses main.version and treats main.commit as
 # the +build slot, so `gortex version` prints canonical semver.
-VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
-DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-LDFLAGS   := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
+VERSION           ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT            ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+DATE              ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+TURSO_COMMIT      := 72eafab83fee6ad5876657c5861b1fc9e5a39ec1
+TURSO_CACHE_ROOT  ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)
+TURSO_LIBRARY_DIR ?= $(TURSO_CACHE_ROOT)/gortex/turso/$(TURSO_COMMIT)/src/target/debug
+LDFLAGS           := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE) -X github.com/zzet/gortex/internal/tursonative.pinnedLibraryDir=$(TURSO_LIBRARY_DIR)
 
-.PHONY: build build-onnx build-gomlx build-hugot build-windows \
+.PHONY: build build-turso build-onnx build-gomlx build-hugot build-windows turso \
        test bench bench-rpi bench-rpi-quick bench-rpi-profile bench-compare \
        lint fmt clean install dev-link tag-release \
        deps-onnx deps-gomlx deps-hugot deps-vectors \
@@ -35,8 +38,14 @@ LDFLAGS   := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.d
 # Trimmed binaries report module-relative paths, so panics and stack traces
 # lose IDE click-through and a debugger needs a source-path substitution.
 
+turso:
+	bash scripts/build-turso.sh
+
 build:
 	go build -trimpath -ldflags '$(LDFLAGS)' -tags llama -o $(BINARY) ./cmd/gortex/
+
+build-turso: turso
+	go build -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/gortex/
 
 build-onnx: deps-onnx
 	go build -trimpath -tags embeddings_onnx -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/gortex/
@@ -52,7 +61,7 @@ build-hugot: deps-hugot
 PKGS ?= ./...
 
 test:
-	go test -trimpath -race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc/...=-race=false $(PKGS)
+	go test -trimpath -race $(PKGS)
 
 bench:
 	go test -trimpath -bench=. -benchmem -count=1 -benchtime=1s \

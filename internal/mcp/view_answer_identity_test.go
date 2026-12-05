@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -29,9 +29,9 @@ var answerIdentityFields = []string{
 // fixture worktree over base, carrying the working-copy fingerprint it was
 // built from. Every chain member shares the layer and policy columns, which is
 // what lets the materializer compose a chain parent under the routed top.
-func writeViewChainGeneration(t *testing.T, store *store_sqlite.Store, graphID string, base int64, fingerprint string, nodes []*graph.Node, masks []store_sqlite.FileMask) int64 {
+func writeViewChainGeneration(t *testing.T, store *store_turso.Store, graphID string, base int64, fingerprint string, nodes []*graph.Node, masks []store_turso.FileMask) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:            "dedicated_graph",
 		GraphID:              graphID,
 		LayerID:              "layer-view-chain",
@@ -59,11 +59,11 @@ func routeViewChain(t *testing.T, stack *viewStack) (d1, d2 int64) {
 	t.Helper()
 	d1 = writeViewChainGeneration(t, stack.store, stack.graphID, stack.commit, "fingerprint-d1",
 		[]*graph.Node{viewFileNode("repo/keep.go", 9), viewRepoNode("repo/keep.go::Keeper", "Keeper", graph.KindFunction, "repo/keep.go", 3)},
-		[]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_sqlite.OwnershipReplace}})
+		[]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_turso.OwnershipReplace}})
 	d2 = writeViewChainGeneration(t, stack.store, stack.graphID, d1, "fingerprint-d2",
 		[]*graph.Node{viewFileNode("repo/top.go", 4), viewRepoNode("repo/top.go::Top", "Top", graph.KindFunction, "repo/top.go", 2)},
-		[]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/top.go", Mode: store_sqlite.OwnershipReplace}})
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, d2, store_sqlite.RouteActive)
+		[]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/top.go", Mode: store_turso.OwnershipReplace}})
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, d2, store_turso.RouteActive)
 	return d1, d2
 }
 
@@ -132,10 +132,10 @@ func TestWorktreeAnswerIdentityWalksTheChainWhenTheRouteMoved(t *testing.T) {
 	// The route moves on: the old dirty generation is replaced.
 	route, _, err := stack.store.Catalog().GetCheckoutRoute(context.Background(), viewTestWorktree)
 	require.NoError(t, err)
-	require.NoError(t, stack.store.Catalog().FlipCheckoutRoute(context.Background(), store_sqlite.FlipCheckoutRouteRequest{
+	require.NoError(t, stack.store.Catalog().FlipCheckoutRoute(context.Background(), store_turso.FlipCheckoutRouteRequest{
 		CheckoutID: viewTestWorktree, GraphID: stack.graphID,
 		CommitGenerationID: stack.commit, DirtyGenerationID: d1,
-		State: store_sqlite.RouteActive, ExpectedRouteEpoch: route.RouteEpoch,
+		State: store_turso.RouteActive, ExpectedRouteEpoch: route.RouteEpoch,
 	}))
 
 	checkout, _, err := stack.store.Catalog().GetCheckout(context.Background(), viewTestWorktree)

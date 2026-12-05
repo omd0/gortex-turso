@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -20,7 +20,7 @@ import (
 // cache can validate cached bundles. A subsequent search through the
 // store then serves cached bundles for unchanged packages.
 func TestRunAnalysis_FeedsBundleFingerprintsToSQLiteBackend(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "wiring.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "wiring.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type attributionPagingProbe struct {
@@ -57,7 +57,7 @@ func TestAttributionPagingSQLiteMatchesMemoryWithoutFullEdgeRefetch(t *testing.T
 	addBareNameAttributionFixture(memory)
 	New(memory).bindBareNameScopeRefs()
 
-	sqliteStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	sqliteStore, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sqliteStore.Close()) })
 	addBareNameAttributionFixture(sqliteStore)
@@ -70,7 +70,7 @@ func TestAttributionPagingSQLiteMatchesMemoryWithoutFullEdgeRefetch(t *testing.T
 }
 
 func TestAttributionPagingConvergenceKeepsAuthoritativeFullEdgePath(t *testing.T) {
-	sqliteStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	sqliteStore, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sqliteStore.Close()) })
 	addConvergingAttributionFixture(sqliteStore)

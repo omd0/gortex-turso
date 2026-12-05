@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A source-mutation lease builds nothing, so it needs its own checkout's cycle
@@ -111,7 +111,7 @@ func TestCheckoutMutationRefreshQueuesForTheSharedLane(t *testing.T) {
 	if stats := c.gate.Stats(); stats.InteractiveQueued != 0 {
 		t.Fatalf("timed-out refresh left a queued waiter: %+v", stats)
 	}
-	if route := f.route(); route.State != store_sqlite.RoutePending {
+	if route := f.route(); route.State != store_turso.RoutePending {
 		t.Fatalf("a refresh that never built changed the route: %+v", route)
 	}
 
@@ -189,7 +189,7 @@ func TestCheckoutCoordinatorCycleDoesNotHoldTheLaneWhileALeaseHoldsTheLock(t *te
 		t.Fatal("the cycle did not run after the lease released the lock")
 	}
 	route := f.route()
-	if route.State != store_sqlite.RouteActive || route.DirtyGenerationID == before.DirtyGenerationID || route.DirtyGenerationID == 0 {
+	if route.State != store_turso.RouteActive || route.DirtyGenerationID == before.DirtyGenerationID || route.DirtyGenerationID == 0 {
 		t.Fatalf("the cycle did not publish the lease's edit: %+v", route)
 	}
 	if c.gate.Stats().Active {

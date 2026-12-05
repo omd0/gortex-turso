@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -14,13 +14,13 @@ func TestGenerationLayerIncomingScopePushesOuterOwnershipBeforeInnerSentinel(t *
 	const target = "alpha/a.cs::Sibling"
 	nodes := make([]*graph.Node, 301)
 	edges := make([]*graph.Edge, len(nodes))
-	masks := make([]store_sqlite.EdgeSourceMask, 300)
+	masks := make([]store_turso.EdgeSourceMask, 300)
 	for i := range nodes {
 		id := fmt.Sprintf("alpha/sources.cs::S%04d", i)
 		nodes[i] = &graph.Node{ID: id, Name: "Source", RepoPrefix: "alpha", FilePath: "alpha/sources.cs", Kind: graph.KindType}
 		edges[i] = &graph.Edge{From: id, To: target, Kind: graph.EdgeKind("calls"), FilePath: "alpha/sources.cs", Line: i + 1}
 		if i < len(masks) {
-			masks[i] = store_sqlite.EdgeSourceMask{SourceID: id, Mode: store_sqlite.OwnershipReplace}
+			masks[i] = store_turso.EdgeSourceMask{SourceID: id, Mode: store_turso.OwnershipReplace}
 		}
 	}
 	f := newIncomingCandidateFixture(t, nodes, edges)
@@ -37,7 +37,7 @@ func TestGenerationLayerIncomingScopePushesOuterOwnershipBeforeInnerSentinel(t *
 	if err != nil || !before.Truncated[target] {
 		t.Fatalf("inner must have301 eligible sources: %+v %v", before, err)
 	}
-	outerID, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_sqlite.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "incoming-candidate-fixture", GenerationKind: "dedicated", BaseGenerationID: f.upperID, TreeOID: "same-source", ConfigHash: "same-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 4})
+	outerID, err := f.control.Catalog().CreateViewGeneration(t.Context(), store_turso.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "incoming-candidate-fixture", GenerationKind: "dedicated", BaseGenerationID: f.upperID, TreeOID: "same-source", ConfigHash: "same-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 4})
 	if err != nil {
 		t.Fatal(err)
 	}

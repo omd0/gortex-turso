@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
@@ -777,7 +777,7 @@ func (s *Server) settleRequestFreshness(
 		// rather than whatever the catalog holds after it. Only the success path
 		// reads it: a wait that did not go fresh has no publication to check an
 		// answer against.
-		published, publishedKnown := store_sqlite.CheckoutRoute{}, false
+		published, publishedKnown := store_turso.CheckoutRoute{}, false
 		if outcome.fresh {
 			published, publishedKnown = s.publishedCheckoutRoute(ctx, checkout.CheckoutID)
 			if publishedKnown {
@@ -893,7 +893,7 @@ func (s *Server) freshnessWaitTarget(
 	selector graphview.Selector,
 	view *requestView,
 	selectErr error,
-) (store_sqlite.Checkout, string, bool) {
+) (store_turso.Checkout, string, bool) {
 	checkoutID := ""
 	switch {
 	case view != nil && view.rider != nil && view.rider.CheckoutID != "":
@@ -905,19 +905,19 @@ func (s *Server) freshnessWaitTarget(
 		if err != nil {
 			// The selector named a worktree a moment ago and does not now.
 			// That is a lookup that did not answer, not a committed base.
-			return store_sqlite.Checkout{}, freshReasonWaitTargetUnavailable, false
+			return store_turso.Checkout{}, freshReasonWaitTargetUnavailable, false
 		}
 		return checkout, "", true
 	}
 	if checkoutID == "" {
-		return store_sqlite.Checkout{}, freshReasonCommittedBaseAdvance, false
+		return store_turso.Checkout{}, freshReasonCommittedBaseAdvance, false
 	}
 	if s == nil || s.materializer == nil || s.materializer.Catalog == nil {
-		return store_sqlite.Checkout{}, freshReasonWaitTargetUnavailable, false
+		return store_turso.Checkout{}, freshReasonWaitTargetUnavailable, false
 	}
 	checkout, found, err := s.materializer.Catalog.GetCheckout(ctx, checkoutID)
 	if err != nil || !found {
-		return store_sqlite.Checkout{}, freshReasonWaitTargetUnavailable, false
+		return store_turso.Checkout{}, freshReasonWaitTargetUnavailable, false
 	}
 	return checkout, "", true
 }
@@ -930,13 +930,13 @@ func (s *Server) freshnessWaitTarget(
 // second return of false means the snapshot could not be read at all — no
 // catalog wired, a catalog read that failed, or a route row that is gone —
 // which is a fact about the lookup and never about the view.
-func (s *Server) publishedCheckoutRoute(ctx context.Context, checkoutID string) (store_sqlite.CheckoutRoute, bool) {
+func (s *Server) publishedCheckoutRoute(ctx context.Context, checkoutID string) (store_turso.CheckoutRoute, bool) {
 	if s == nil || s.materializer == nil || s.materializer.Catalog == nil || checkoutID == "" {
-		return store_sqlite.CheckoutRoute{}, false
+		return store_turso.CheckoutRoute{}, false
 	}
 	route, found, err := s.materializer.Catalog.GetCheckoutRoute(ctx, checkoutID)
 	if err != nil || !found {
-		return store_sqlite.CheckoutRoute{}, false
+		return store_turso.CheckoutRoute{}, false
 	}
 	return route, true
 }
@@ -953,7 +953,7 @@ func (s *Server) publishedCheckoutRoute(ctx context.Context, checkoutID string) 
 //     the substitution this whole item exists to make impossible;
 //   - it is the SAME checkout the wait was admitted against;
 //   - it pinned the SAME route epoch. route_epoch is incremented by every
-//     route write (store_sqlite/catalog.go FlipCheckoutRoute /
+//     route write (store_turso/catalog.go FlipCheckoutRoute /
 //     FlipCheckoutRouteSlot), so equality is "the route did not move between
 //     the publication and the read", including a move away and back;
 //   - it leases the generations that route names. Epoch equality already
@@ -964,7 +964,7 @@ func (s *Server) publishedCheckoutRoute(ctx context.Context, checkoutID string) 
 // fresh:false. A route that advanced past the publication is a route the wait
 // is no longer a statement about, and saying so costs a caller one retry —
 // where the opposite error costs it a stale answer it was told was current.
-func servesPublishedRoute(view *requestView, checkoutID string, route store_sqlite.CheckoutRoute) bool {
+func servesPublishedRoute(view *requestView, checkoutID string, route store_turso.CheckoutRoute) bool {
 	switch {
 	case view == nil || view.rider == nil || view.materialized == nil:
 		return false
@@ -1339,7 +1339,7 @@ func (s *Server) viewForWorktreeSelector(
 	if err != nil {
 		return nil, err
 	}
-	if checkout.State != store_sqlite.CheckoutStateReady {
+	if checkout.State != store_turso.CheckoutStateReady {
 		stateErr := graphview.NewViewError(graphview.CodeCheckoutInaccessible,
 			fmt.Sprintf("checkout %q is %s", checkout.CheckoutID, string(checkout.State)))
 		if checkoutStateAllowsBaseFallback(checkout.State) {
@@ -1388,11 +1388,11 @@ func canonicalWorktreeSelectorRoot(root string) string {
 	return filepath.Clean(root)
 }
 
-func checkoutStateAllowsBaseFallback(state store_sqlite.CheckoutState) bool {
+func checkoutStateAllowsBaseFallback(state store_turso.CheckoutState) bool {
 	switch state {
-	case store_sqlite.CheckoutStateAvailabilityGrace,
-		store_sqlite.CheckoutStateRemovalGrace,
-		store_sqlite.CheckoutStateUnavailable:
+	case store_turso.CheckoutStateAvailabilityGrace,
+		store_turso.CheckoutStateRemovalGrace,
+		store_turso.CheckoutStateUnavailable:
 		return true
 	default:
 		return false
@@ -1404,8 +1404,8 @@ func checkoutStateAllowsBaseFallback(state store_sqlite.CheckoutState) bool {
 // buffers from reintroducing the unavailable checkout above the base.
 func graceBaseFallback(
 	selector graphview.Selector,
-	checkout store_sqlite.Checkout,
-	primary store_sqlite.DedicatedGraph,
+	checkout store_turso.Checkout,
+	primary store_turso.DedicatedGraph,
 ) (*requestView, error) {
 	rider := graphview.NewViewRider(selector)
 	actual := graphview.Selector{Kind: graphview.SelectorBase, GraphID: primary.GraphID}
@@ -1414,7 +1414,7 @@ func graceBaseFallback(
 	}
 	rider.GraphID = primary.GraphID
 	rider.CheckoutID = checkout.CheckoutID
-	rider.RequestedState = string(store_sqlite.CheckoutStateReady)
+	rider.RequestedState = string(store_turso.CheckoutStateReady)
 	rider.ActualState = string(checkout.State)
 	return &requestView{
 		kind:                  requestViewKindBase,
@@ -2239,7 +2239,7 @@ var (
 func (s *Server) materializeRequestView(
 	ctx context.Context,
 	requested graphview.Selector,
-	checkout store_sqlite.Checkout,
+	checkout store_turso.Checkout,
 	strict bool,
 ) (*requestView, error) {
 	rider := graphview.NewViewRider(requested)
@@ -2250,7 +2250,7 @@ func (s *Server) materializeRequestView(
 		return viewFallback(strict, rider, graphview.WrapViewError(graphview.CodeCheckoutInaccessible,
 			fmt.Sprintf("read the route of checkout %q", checkout.CheckoutID), err))
 	case !found || !graphview.RouteReady(route):
-		if checkout.EffectiveMode == store_sqlite.CheckoutModeDedicated {
+		if checkout.EffectiveMode == store_turso.CheckoutModeDedicated {
 			return viewFallback(strict, rider, graphview.NewViewError(graphview.CodeCapabilityUnavailable,
 				fmt.Sprintf("dedicated checkout %q has no ready automatic route; waiting cannot build one. "+
 					"Select its indexed graph with view.kind:base and its graph_id, without require_fresh or wait_deadline, "+
@@ -2385,13 +2385,13 @@ func (s *Server) viewFamilies(ctx context.Context) []string {
 // familyPrimary resolves the one primary base and requires it to be ready.
 // Automatic routes and grace fallbacks share this invariant: naming a primary
 // row is not enough when its graph cannot truthfully answer yet.
-func (s *Server) familyPrimary(ctx context.Context, familyID string) (store_sqlite.DedicatedGraph, error) {
+func (s *Server) familyPrimary(ctx context.Context, familyID string) (store_turso.DedicatedGraph, error) {
 	primary, err := s.familyPrimaryRegistration(ctx, familyID)
 	if err != nil {
-		return store_sqlite.DedicatedGraph{}, err
+		return store_turso.DedicatedGraph{}, err
 	}
 	if primary.State != reconcile.GraphStateReady {
-		return store_sqlite.DedicatedGraph{}, graphview.NewViewError(graphview.CodePrimaryNotReady,
+		return store_turso.DedicatedGraph{}, graphview.NewViewError(graphview.CodePrimaryNotReady,
 			fmt.Sprintf("primary graph %q is %s", primary.GraphID, primary.State))
 	}
 	return primary, nil
@@ -2400,10 +2400,10 @@ func (s *Server) familyPrimary(ctx context.Context, familyID string) (store_sqli
 // familyPrimaryRegistration resolves primary identity without revealing its
 // readiness. Grace selectors first scope this registration's repository, then
 // report readiness only to sessions allowed to observe that primary.
-func (s *Server) familyPrimaryRegistration(ctx context.Context, familyID string) (store_sqlite.DedicatedGraph, error) {
+func (s *Server) familyPrimaryRegistration(ctx context.Context, familyID string) (store_turso.DedicatedGraph, error) {
 	graphs, err := s.materializer.Catalog.ListDedicatedGraphs(ctx, familyID)
 	if err != nil {
-		return store_sqlite.DedicatedGraph{}, graphview.WrapViewError(graphview.CodeCheckoutInaccessible,
+		return store_turso.DedicatedGraph{}, graphview.WrapViewError(graphview.CodeCheckoutInaccessible,
 			fmt.Sprintf("list the graphs of family %q", familyID), err)
 	}
 	for _, dedicated := range graphs {
@@ -2411,14 +2411,14 @@ func (s *Server) familyPrimaryRegistration(ctx context.Context, familyID string)
 			return dedicated, nil
 		}
 	}
-	return store_sqlite.DedicatedGraph{}, graphview.NewViewError(graphview.CodeNoPrimary,
+	return store_turso.DedicatedGraph{}, graphview.NewViewError(graphview.CodeNoPrimary,
 		fmt.Sprintf("family %q has no primary base graph", familyID))
 }
 
 // checkoutInSessionScope clamps an explicit selector to the repositories the
 // calling session may see. Without it, naming a checkout id would reach
 // across the workspace boundary every other query is held to.
-func (s *Server) checkoutInSessionScope(ctx context.Context, checkout store_sqlite.Checkout) error {
+func (s *Server) checkoutInSessionScope(ctx context.Context, checkout store_turso.Checkout) error {
 	if prefix := s.repoPrefixForCheckout(ctx, checkout); prefix != "" {
 		return s.repoPrefixInSessionScope(ctx, prefix, checkout.CheckoutID)
 	}
@@ -2475,12 +2475,12 @@ func (s *Server) repoPrefixInSessionScope(ctx context.Context, repoPrefix, subje
 // repoPrefixForCheckout resolves the repository a checkout is served under:
 // its own dedicated graph when it has one, and otherwise the family's primary
 // base graph, which is the lane an automatic checkout reads through.
-func (s *Server) repoPrefixForCheckout(ctx context.Context, checkout store_sqlite.Checkout) string {
+func (s *Server) repoPrefixForCheckout(ctx context.Context, checkout store_turso.Checkout) string {
 	prefix, _ := s.repoPrefixForCheckoutChecked(ctx, checkout)
 	return prefix
 }
 
-func (s *Server) repoPrefixForCheckoutChecked(ctx context.Context, checkout store_sqlite.Checkout) (string, error) {
+func (s *Server) repoPrefixForCheckoutChecked(ctx context.Context, checkout store_turso.Checkout) (string, error) {
 	graphs, err := s.materializer.Catalog.ListDedicatedGraphs(ctx, checkout.FamilyID)
 	if err != nil {
 		return "", err

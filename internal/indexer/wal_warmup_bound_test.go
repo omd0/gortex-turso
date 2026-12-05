@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -43,7 +43,7 @@ func walBoundCorpus(packages, files, funcs int, variant string) map[string]strin
 // goroutine the case joins, and the log frames appended (frames across
 // resets count from the reset, a lower bound).
 type walPeakSampler struct {
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	walPath string
 	stop    chan struct{}
 	done    sync.WaitGroup
@@ -54,7 +54,7 @@ type walPeakSampler struct {
 	written map[string]int64
 }
 
-func startWALPeakSampler(store *store_sqlite.Store, dbPath string) *walPeakSampler {
+func startWALPeakSampler(store *store_turso.Store, dbPath string) *walPeakSampler {
 	s := &walPeakSampler{store: store, walPath: dbPath + "-wal", stop: make(chan struct{}),
 		peak: map[string]int64{}, written: map[string]int64{}}
 	s.done.Add(1)
@@ -70,7 +70,7 @@ func startWALPeakSampler(store *store_sqlite.Store, dbPath string) *walPeakSampl
 			case <-ticker.C:
 			}
 			mark := store.WALWriteMark()
-			delta := store_sqlite.WALWrittenBetween(last, mark)
+			delta := store_turso.WALWrittenBetween(last, mark)
 			last = mark
 			size := int64(0)
 			if info, err := os.Stat(s.walPath); err == nil {

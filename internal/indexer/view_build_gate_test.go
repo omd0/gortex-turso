@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -116,7 +116,7 @@ func TestCoordinatorDefersItsCycleUntilBuildsAreAdmitted(t *testing.T) {
 		if !ran.CommitBuilt || !ran.DirtyBuilt {
 			t.Fatalf("the admitted cycle built commit=%v dirty=%v, want both", ran.CommitBuilt, ran.DirtyBuilt)
 		}
-		if route := f.route(); route.State != store_sqlite.RouteActive ||
+		if route := f.route(); route.State != store_turso.RouteActive ||
 			route.CommitGenerationID != ran.CommitGenerationID ||
 			route.DirtyGenerationID != ran.DirtyGenerationID {
 			t.Fatalf("route = %+v, want it serving what the admitted cycle built: %+v", route, ran)
@@ -223,7 +223,7 @@ func TestLifecycleRegistersCheckoutsWhileBuildsAreDeferred(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list checkouts: %v", err)
 	}
-	var automatic *store_sqlite.Checkout
+	var automatic *store_turso.Checkout
 	for i := range checkouts {
 		if checkouts[i].CheckoutID != tracked.CheckoutID {
 			automatic = &checkouts[i]
@@ -232,7 +232,7 @@ func TestLifecycleRegistersCheckoutsWhileBuildsAreDeferred(t *testing.T) {
 	if automatic == nil {
 		t.Fatal("the observed worktree got no catalog identity while builds were deferred")
 	}
-	if automatic.State != store_sqlite.CheckoutStateReady {
+	if automatic.State != store_turso.CheckoutStateReady {
 		t.Fatalf("the observed worktree is %q, want a ready identity", automatic.State)
 	}
 	// The deferral is over build passes, not over the coordinator that runs
@@ -267,7 +267,7 @@ func TestRefViewDefersItsBuildUntilBuildsAreAdmitted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection while builds are deferred: %v", err)
 	}
-	if deferred.State != store_sqlite.RefViewBuilding || deferred.Built {
+	if deferred.State != store_turso.RefViewBuilding || deferred.Built {
 		t.Fatalf("selection = %+v, want a building answer from a pass that has not run", deferred)
 	}
 	if deferred.BuildToken == "" {
@@ -280,7 +280,7 @@ func TestRefViewDefersItsBuildUntilBuildsAreAdmitted(t *testing.T) {
 		t.Fatalf("%d generations were built during warmup: %+v", len(generations), generations)
 	}
 	rows := f.builds(viewID)
-	if len(rows) != 1 || rows[0].State != store_sqlite.ViewGenerationBuilding {
+	if len(rows) != 1 || rows[0].State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("build rows = %+v, want the claim the deferred pass holds", rows)
 	}
 	if rows[0].BuildToken != deferred.BuildToken {
@@ -290,10 +290,10 @@ func TestRefViewDefersItsBuildUntilBuildsAreAdmitted(t *testing.T) {
 
 	// Nothing selects again: the gate opening is the whole of the wake.
 	gate.Open()
-	f.awaitBuildState(viewID, store_sqlite.ViewGenerationReady)
+	f.awaitBuildState(viewID, store_turso.ViewGenerationReady)
 
 	view := f.view(viewID)
-	if view.State != store_sqlite.RefViewReady || view.ActiveGenerationID == 0 {
+	if view.State != store_turso.RefViewReady || view.ActiveGenerationID == 0 {
 		t.Fatalf("ref view = %+v, want it serving what the deferred build published", view)
 	}
 	if view.ActiveTree != treeB {
@@ -304,7 +304,7 @@ func TestRefViewDefersItsBuildUntilBuildsAreAdmitted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection after the deferred build published: %v", err)
 	}
-	if next.State != store_sqlite.RefViewReady || next.Built {
+	if next.State != store_turso.RefViewReady || next.Built {
 		t.Fatalf("selection = %+v, want the deferred build's view served as it stands", next)
 	}
 	if next.GenerationID != view.ActiveGenerationID {
@@ -323,7 +323,7 @@ func TestRefViewDefersItsBuildUntilBuildsAreAdmitted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selecting a published view while builds are deferred: %v", err)
 	}
-	if served.State != store_sqlite.RefViewReady || served.Built {
+	if served.State != store_turso.RefViewReady || served.Built {
 		t.Fatalf("selection = %+v, want the published view served during warmup", served)
 	}
 	if served.GenerationID != view.ActiveGenerationID {

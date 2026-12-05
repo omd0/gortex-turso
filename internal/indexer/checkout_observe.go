@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitcmd"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -78,7 +78,7 @@ type checkoutObservationProof struct {
 	inventory    *gitstate.FamilyInventory
 	familyID     string
 	selected     gitstate.WorktreeRecord
-	primary      store_sqlite.DedicatedGraph
+	primary      store_turso.DedicatedGraph
 	rootInfo     os.FileInfo
 	gitInfo      os.FileInfo
 	commonInfo   os.FileInfo
@@ -104,7 +104,7 @@ type checkoutObservationJob struct {
 	done          chan struct{}
 	proof         *checkoutObservationProof
 	proofErr      error
-	checkout      store_sqlite.Checkout
+	checkout      store_turso.Checkout
 	found         bool
 	err           error
 }
@@ -121,7 +121,7 @@ type checkoutObservationJob struct {
 // busy/error outcome carries no permission to fall through to another graph.
 // Explicit selectors must provide an authorizer for the known primary prefix;
 // it runs outside locks and before any catalog observation or build activation.
-func (l *CheckoutLifecycle) ObserveCheckoutPath(ctx context.Context, path string, authorize ...func(string) error) (checkout store_sqlite.Checkout, found bool, err error) {
+func (l *CheckoutLifecycle) ObserveCheckoutPath(ctx context.Context, path string, authorize ...func(string) error) (checkout store_turso.Checkout, found bool, err error) {
 	if l == nil || l.catalog == nil || l.rec == nil || path == "" || !filepath.IsAbs(path) {
 		return checkout, false, nil
 	}
@@ -195,10 +195,10 @@ func (l *CheckoutLifecycle) ObserveCheckoutPath(ctx context.Context, path string
 	}
 	checkout, found, err = l.catalog.GetCheckout(ctx, job.checkout.CheckoutID)
 	if err != nil || !found {
-		return store_sqlite.Checkout{}, false, err
+		return store_turso.Checkout{}, false, err
 	}
 	if checkout.Incarnation != job.checkout.Incarnation || !sameMutationRoot(checkout.RootPath, job.proof.selected.Path) {
-		return store_sqlite.Checkout{}, false, ErrCheckoutMutationStale
+		return store_turso.Checkout{}, false, ErrCheckoutMutationStale
 	}
 	return checkout, true, nil
 }
@@ -502,46 +502,46 @@ func (l *CheckoutLifecycle) validateCheckoutObservation(ctx context.Context, pro
 	return nil
 }
 
-func (l *CheckoutLifecycle) applyCheckoutObservation(ctx context.Context, proof *checkoutObservationProof) (store_sqlite.Checkout, bool, error) {
+func (l *CheckoutLifecycle) applyCheckoutObservation(ctx context.Context, proof *checkoutObservationProof) (store_turso.Checkout, bool, error) {
 	if err := l.validateCheckoutObservation(ctx, proof); err != nil {
-		return store_sqlite.Checkout{}, false, err
+		return store_turso.Checkout{}, false, err
 	}
 	entry, err := l.rec.ObserveCheckoutWithAdmission(ctx, proof.familyID, proof.selected.Path, func() error {
 		return l.validateCheckoutObservation(ctx, proof)
 	}, proof.inventory)
 	if err != nil {
-		return store_sqlite.Checkout{}, false, err
+		return store_turso.Checkout{}, false, err
 	}
 	if !entry.Durable || entry.CheckoutID == "" {
-		return store_sqlite.Checkout{}, false, fmt.Errorf("%w: %s", ErrCheckoutNotTracked, entry.Detail)
+		return store_turso.Checkout{}, false, fmt.Errorf("%w: %s", ErrCheckoutNotTracked, entry.Detail)
 	}
 	checkout, found, err := l.catalog.GetCheckout(ctx, entry.CheckoutID)
 	if err != nil || !found {
 		return checkout, found, err
 	}
 	if checkout.Incarnation != entry.Incarnation || !sameMutationRoot(checkout.RootPath, proof.selected.Path) {
-		return store_sqlite.Checkout{}, false, ErrCheckoutMutationStale
+		return store_turso.Checkout{}, false, ErrCheckoutMutationStale
 	}
 	if err := l.validateCheckoutObservation(ctx, proof); err != nil {
-		return store_sqlite.Checkout{}, false, err
+		return store_turso.Checkout{}, false, err
 	}
-	if checkout.State == store_sqlite.CheckoutStateReady && checkout.EffectiveMode == store_sqlite.CheckoutModeAutomatic {
+	if checkout.State == store_turso.CheckoutStateReady && checkout.EffectiveMode == store_turso.CheckoutModeAutomatic {
 		l.ActivateCheckout(checkout.CheckoutID, "first request observed checkout")
 	}
 	return checkout, true, nil
 }
 
-func (l *CheckoutLifecycle) observationPrimary(ctx context.Context, familyID string) (store_sqlite.DedicatedGraph, error) {
+func (l *CheckoutLifecycle) observationPrimary(ctx context.Context, familyID string) (store_turso.DedicatedGraph, error) {
 	graphs, err := l.catalog.ListDedicatedGraphs(ctx, familyID)
 	if err != nil {
-		return store_sqlite.DedicatedGraph{}, err
+		return store_turso.DedicatedGraph{}, err
 	}
 	for _, graph := range graphs {
 		if graph.IsPrimaryBase && graph.GraphID != "" {
 			return graph, nil
 		}
 	}
-	return store_sqlite.DedicatedGraph{}, fmt.Errorf("%w: known family has no primary graph", ErrCheckoutNotTracked)
+	return store_turso.DedicatedGraph{}, fmt.Errorf("%w: known family has no primary graph", ErrCheckoutNotTracked)
 }
 
 // Verify both lexical containment and physical root identity. Case folding is

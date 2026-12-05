@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A derived-row correction rewrites a published generation in place. A view
@@ -45,7 +45,7 @@ func TestCorrectedGenerationIsNotServedFromALayerCachedBeforeTheCorrection(t *te
 		t.Fatalf("before the correction the view reads %d accesses_field edges", n)
 	}
 
-	correction, err := store.BeginDerivedCorrection(ctx, store_sqlite.DerivedCorrectionRequest{
+	correction, err := store.BeginDerivedCorrection(ctx, store_turso.DerivedCorrectionRequest{
 		GenerationID: dirty, Pass: "capability", FromVersion: 0, ToVersion: 1,
 		EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField},
 	})

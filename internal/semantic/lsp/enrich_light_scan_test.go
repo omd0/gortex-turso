@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
@@ -47,7 +47,7 @@ func TestLSP_Provider_SkipsAlreadyStampedNodes_LightScan(t *testing.T) {
 	p, cleanup := providerWithFakeServer(t, server, []string{"go"})
 	defer cleanup()
 
-	g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "enrich.sqlite"))
+	g, err := store_turso.Open(filepath.Join(t.TempDir(), "enrich.sqlite"))
 	require.NoError(t, err)
 	defer g.Close()
 	var _ graph.LightNodeReader = g // the branch this test targets

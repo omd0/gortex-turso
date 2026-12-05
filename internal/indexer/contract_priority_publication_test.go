@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -367,7 +367,7 @@ func TestContractCoordinatorPriorityWinnerSurvivesWakePanic(t *testing.T) {
 	generation, found, err := f.store.Catalog().GetViewGeneration(ctx, header.PayloadGeneration)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationReady, generation.State)
+	require.Equal(t, store_turso.ViewGenerationReady, generation.State)
 	require.False(t, f.leases.InUse(header.PayloadGeneration))
 	absent, err := f.store.GetContractAttachmentContext(ctx, b.Snapshot.Key)
 	require.NoError(t, err)

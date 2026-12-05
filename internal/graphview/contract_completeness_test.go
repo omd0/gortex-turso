@@ -4,15 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractCompletenessDoesNotUseSemanticFileFollowup(t *testing.T) {
 	store := openStackStore(t, "contract-completeness")
 	ctx := context.Background()
-	makeGeneration := func(base int64, state store_sqlite.ProducerState) int64 {
+	makeGeneration := func(base int64, state store_turso.ProducerState) int64 {
 		t.Helper()
-		id, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+		id, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 			OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: stackDirtyLayerID,
 			CheckoutID: testCheckoutID, GenerationKind: "dirty", BaseGenerationID: base,
 			TreeOID: "contract-deletion", CreatedAt: 1000,
@@ -22,10 +22,10 @@ func TestContractCompletenessDoesNotUseSemanticFileFollowup(t *testing.T) {
 		}
 		// Deletion removes graph payload, but cleanup of its old external owners
 		// and consumers is still contract work. No semantic path remains owed.
-		if err := handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_sqlite.OwnershipDelete}}); err != nil {
+		if err := handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_turso.OwnershipDelete}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := handle.SetProducerState(store_sqlite.ProducerCompleteness{Producer: string(CapContracts), State: state, Reason: ReasonDeferredToFollowup}); err != nil {
+		if err := handle.SetProducerState(store_turso.ProducerCompleteness{Producer: string(CapContracts), State: state, Reason: ReasonDeferredToFollowup}); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.PublishPayloadGeneration(ctx, id, 1001); err != nil {
@@ -33,9 +33,9 @@ func TestContractCompletenessDoesNotUseSemanticFileFollowup(t *testing.T) {
 		}
 		return id
 	}
-	pending := makeGeneration(0, store_sqlite.ProducerStateIncomplete)
-	unrelatedComplete := makeGeneration(pending, store_sqlite.ProducerStateComplete)
-	c, err := newTestMaterializer(store).completeness([]*store_sqlite.Store{store.AtGeneration(pending), store.AtGeneration(unrelatedComplete)})
+	pending := makeGeneration(0, store_turso.ProducerStateIncomplete)
+	unrelatedComplete := makeGeneration(pending, store_turso.ProducerStateComplete)
+	c, err := newTestMaterializer(store).completeness([]*store_turso.Store{store.AtGeneration(pending), store.AtGeneration(unrelatedComplete)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,8 +54,8 @@ func TestContractCompletenessDoesNotCertifySilentBaseline(t *testing.T) {
 	store := openStackStore(t, "contract-unknown-baseline")
 	commit := writeProducerGeneration(t, store, "commit", stackCommitLayerID, 0, 1000)
 	dirty := writeProducerGeneration(t, store, "dirty", stackDirtyLayerID, commit, 2000,
-		store_sqlite.ProducerCompleteness{Producer: string(CapContracts), State: store_sqlite.ProducerStateComplete})
-	c, err := newTestMaterializer(store).completeness([]*store_sqlite.Store{store.AtGeneration(commit), store.AtGeneration(dirty)})
+		store_turso.ProducerCompleteness{Producer: string(CapContracts), State: store_turso.ProducerStateComplete})
+	c, err := newTestMaterializer(store).completeness([]*store_turso.Store{store.AtGeneration(commit), store.AtGeneration(dirty)})
 	if err != nil {
 		t.Fatal(err)
 	}

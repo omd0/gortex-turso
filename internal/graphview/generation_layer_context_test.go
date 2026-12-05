@@ -1,14 +1,13 @@
 package graphview
 
 import (
-	"database/sql"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const (
@@ -30,9 +29,9 @@ func TestGenerationLayerContextPathIsNotClaimed(t *testing.T) {
 	}, []*graph.Edge{
 		{From: ctxChangedID, To: ctxContextID, Kind: graph.EdgeCalls, FilePath: ctxChangedFile, Line: 4},
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace},
+		{FilePath: ctxContextFile, Mode: store_turso.OwnershipContext},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
@@ -87,9 +86,9 @@ func TestComposedViewServesAContextPathFromBelow(t *testing.T) {
 	handle.AddBatch([]*graph.Node{
 		{ID: ctxChangedID, Kind: graph.KindFunction, Name: "Changed", FilePath: ctxChangedFile, StartLine: 2},
 	}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace},
+		{FilePath: ctxContextFile, Mode: store_turso.OwnershipContext},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
@@ -147,9 +146,9 @@ func TestGenerationLayerNeverServesCarriedContextRows(t *testing.T) {
 		{From: ctxContextID, To: ctxChangedID, Kind: graph.EdgeCalls, FilePath: ctxContextFile, Line: 8},
 		{From: ctxChangedID, To: ctxContextID, Kind: graph.EdgeCalls, FilePath: ctxChangedFile, Line: 4},
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace},
+		{FilePath: ctxContextFile, Mode: store_turso.OwnershipContext},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
@@ -208,14 +207,9 @@ func TestGenerationLayerNeverServesCarriedContextRows(t *testing.T) {
 // is the only way to stage the row a FORWARD-dated binary could leave behind:
 // a mode this reader has never heard of, on a generation this reader must
 // then decide how to compose.
-func seedRawContextMaskRow(t *testing.T, dbPath string, viewGen int64, repoPrefix, filePath, mode string) {
+func seedRawContextMaskRow(t *testing.T, store *store_turso.Store, viewGen int64, repoPrefix, filePath, mode string) {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatalf("open raw db: %v", err)
-	}
-	defer func() { _ = raw.Close() }()
-	if _, err := raw.Exec(`INSERT OR REPLACE INTO generation_file_masks
+	if _, err := store.DB().Exec(`INSERT OR REPLACE INTO generation_file_masks
   (view_gen, repo_prefix, file_path, ownership_mode) VALUES (?, ?, ?, ?)`,
 		viewGen, repoPrefix, filePath, mode); err != nil {
 		t.Fatalf("seed raw mask row: %v", err)
@@ -230,7 +224,7 @@ func seedRawContextMaskRow(t *testing.T, dbPath string, viewGen int64, repoPrefi
 // layer at all is the only answer that cannot serve a wrong graph.
 func TestGenerationLayerRefusesAnUnknownOwnershipMode(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "unknown-mode.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -240,15 +234,15 @@ func TestGenerationLayerRefusesAnUnknownOwnershipMode(t *testing.T) {
 	handle.AddBatch([]*graph.Node{
 		{ID: ctxChangedID, Kind: graph.KindFunction, Name: "Changed", FilePath: ctxChangedFile},
 	}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
 	// The public writer refuses the mode outright, which is why the row has to
 	// be seeded raw.
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxContextFile, Mode: store_sqlite.OwnershipMode("shadow")},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxContextFile, Mode: store_turso.OwnershipMode("shadow")},
 	}); err == nil {
 		t.Fatalf("SetFileMasks accepted an unknown ownership mode")
 	}
@@ -258,7 +252,7 @@ func TestGenerationLayerRefusesAnUnknownOwnershipMode(t *testing.T) {
 		t.Fatalf("NewGenerationLayer before the forward-dated row: %v", err)
 	}
 
-	seedRawContextMaskRow(t, dbPath, handle.ViewGeneration(), "", ctxContextFile, "shadow")
+	seedRawContextMaskRow(t, store, handle.ViewGeneration(), "", ctxContextFile, "shadow")
 
 	layer, err := NewGenerationLayer(handle)
 	if err == nil {
@@ -286,9 +280,9 @@ func TestGenerationLayerKeepsCarriedContextRowsOutOfDetachedIdentity(t *testing.
 		{ID: ctxChangedID, Kind: graph.KindFunction, Name: "Changed", FilePath: ctxChangedFile},
 		{ID: ctxContextID, Kind: graph.KindFunction, Name: "Helper", FilePath: ctxContextFile},
 	}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace},
+		{FilePath: ctxContextFile, Mode: store_turso.OwnershipContext},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}

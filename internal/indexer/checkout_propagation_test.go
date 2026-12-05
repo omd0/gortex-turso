@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -161,16 +161,16 @@ func propagationCoordinator(t *testing.T, f *coordinatorFixture, adminName strin
 	root := filepath.Join(filepath.Dir(f.worktree), adminName)
 	builderGit(t, f.primary, "worktree", "add", "-b", adminName, root)
 	now := time.Now().Unix()
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:     "checkout-" + adminName,
 		Incarnation:    "incarnation-" + adminName,
 		FamilyID:       f.familyID,
 		RootPath:       root,
 		GitDir:         filepath.Join(f.primary, ".git", "worktrees", adminName),
 		AdminName:      adminName,
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode:  store_sqlite.CheckoutModeAutomatic,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeAutomatic,
+		EffectiveMode:  store_turso.CheckoutModeAutomatic,
 		HeadRef:        "refs/heads/" + adminName,
 		HeadTree:       f.treeA,
 		LastAccessible: now,
@@ -358,7 +358,7 @@ func TestPrimaryBodyEditPropagatesByContentToEachWorktree(t *testing.T) {
 				t.Errorf("%s: carried-over generation %d differs from %d", w.name, newStack[i], oldStack[i])
 			}
 			row, found := f.generation(newStack[i])
-			if !found || row.BaseGenerationID != newStack[i-1] || row.State != store_sqlite.ViewGenerationReady {
+			if !found || row.BaseGenerationID != newStack[i-1] || row.State != store_turso.ViewGenerationReady {
 				t.Errorf("%s: carried-over generation %d sits on %d in state %s, want %d ready",
 					w.name, newStack[i], row.BaseGenerationID, row.State, newStack[i-1])
 			}
@@ -464,7 +464,7 @@ func TestBaseAdvanceIsNotedWithoutACycleAndAppliedOnUse(t *testing.T) {
 
 // viewGenerationCount counts every generation the catalog holds, whatever its
 // state: a restart that rebuilt anything would add rows.
-func viewGenerationCount(t *testing.T, store *store_sqlite.Store) int {
+func viewGenerationCount(t *testing.T, store *store_turso.Store) int {
 	t.Helper()
 	var n int
 	if err := parityOpenRaw(t, store).QueryRow(`SELECT COUNT(*) FROM view_generations`).Scan(&n); err != nil {
@@ -893,7 +893,7 @@ func TestALargeWorkingTreeChangeIsImportedFileByFileAndYieldsToAnInteractiveBuil
 		// reached actual payload work, rather than a pre-admission refusal.
 		var inFlight []string
 		for _, row := range f.generations() {
-			if row.GenerationKind != DirtyLayerGenerationKind || row.State != store_sqlite.ViewGenerationBuilding {
+			if row.GenerationKind != DirtyLayerGenerationKind || row.State != store_turso.ViewGenerationBuilding {
 				continue
 			}
 			for _, p := range claimedPaths(t, f.store, row.GenerationID) {
@@ -1180,7 +1180,7 @@ func TestConsecutiveBodyEditsOfOneFileAreChainedDeltas(t *testing.T) {
 // index never writes — so nodes and edges are compared through the
 // fingerprint-neutral reader, strictly, and every other surface (files, symbol
 // FTS, semantic binding types, constant values) through the strict harness.
-func assertPropagationParity(t *testing.T, store *store_sqlite.Store, chain []int64, repoDir, label string) cleanParityResult {
+func assertPropagationParity(t *testing.T, store *store_turso.Store, chain []int64, repoDir, label string) cleanParityResult {
 	t.Helper()
 	clean := builderOpenStore(t, "neutral-"+label)
 	builderIndex(t, clean, repoDir)
@@ -1225,7 +1225,7 @@ func assertNeutralViewIsItsOwnTree(t *testing.T, f *committedBaseFixture, checko
 // and rebuilt the moment it does not.
 type treeOracle struct {
 	digest [sha256.Size]byte
-	store  *store_sqlite.Store
+	store  *store_turso.Store
 }
 
 func (o *treeOracle) of(t *testing.T, root string) graph.Reader {

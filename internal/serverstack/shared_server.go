@@ -19,7 +19,7 @@ import (
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/embedding"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -35,6 +35,7 @@ import (
 	"github.com/zzet/gortex/internal/semantic/scip"
 	"github.com/zzet/gortex/internal/semantic/tstypes"
 	"github.com/zzet/gortex/internal/telemetry"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // Lifecycle selects whether the entry point's warm-restart machinery is
@@ -70,7 +71,7 @@ type SharedServerConfig struct {
 	Index     string    // workspace root the indexer/LSP/bind anchor at
 	Backend   string    // "" or "sqlite" — the sqlite store is the only backend
 	// BackendPath names the store file. Empty means the shared default
-	// (~/.gortex/store/store.sqlite) — which only a lifecycle that takes
+	// (~/.gortex/store/store.turso) — which only a lifecycle that takes
 	// the store lock may use, so LifecycleOneshot must set it to a private
 	// per-process path it owns and deletes.
 	BackendPath string
@@ -82,9 +83,9 @@ type SharedServerConfig struct {
 	Global            *config.GlobalConfig // loaded ~/.gortex/config.yaml
 	Logger            *zap.Logger
 	Version           string
-	MigrationObserver store_sqlite.MigrationObserver
+	MigrationObserver store_turso.MigrationObserver
 	// Set only by the acceptance-tagged per-invocation configurator.
-	sqliteUpgradeOption store_sqlite.Option
+	sqliteUpgradeOption store_turso.Option
 	Embedder            EmbedderRequest
 	SideStores          SideStores
 	ScopeWorkspace      string
@@ -350,6 +351,9 @@ func (s *SharedServer) installTelemetrySender(srv *gortexmcp.Server, store *tele
 // the returned graph/indexer); this constructor is the dedup spine for
 // the stack wiring itself.
 func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
+	if err := tursonative.Initialize(); err != nil {
+		return nil, err
+	}
 	logger := cfg.Logger
 	if logger == nil {
 		logger = zap.NewNop()
@@ -366,7 +370,7 @@ func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
 	}
 	// A one-shot server takes no store lock, so it must not be able to
 	// reach the shared default store: resolveBackendPath("") would hand it
-	// ~/.gortex/store/store.sqlite, and a second unlocked writer on the
+	// ~/.gortex/store/store.turso, and a second unlocked writer on the
 	// daemon's database is how that file gets corrupted. Refuse rather
 	// than silently share.
 	if cfg.Lifecycle == LifecycleOneshot &&
@@ -397,14 +401,14 @@ func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
 	// Resolve the store path once: the lock, the open, and the path published
 	// on SharedServer must all name the same file. The backend name was
 	// already rejected above, before anything touched the filesystem.
-	storePath, err := resolveBackendPath(cfg.BackendPath, "store.sqlite")
+	storePath, err := resolveBackendPath(cfg.BackendPath, "store.turso")
 	if err != nil {
 		return nil, err
 	}
 	s.StorePath = storePath
 
 	// Cross-process store lock: a writable, on-disk lifecycle
-	// acquires an advisory flock on store.sqlite.lock and fails fast if
+	// acquires an advisory flock on store.turso.lock and fails fast if
 	// another process owns the store. SQLite's in-process writeMu +
 	// busy_timeout serialise in-process writers only; nothing else stops
 	// a second OS process opening the same file and corrupting it.
@@ -792,7 +796,7 @@ func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
 		// retirement sweep that uses the lifecycle's manager as its in-use
 		// predicate. Installing it does not publish anything; it only gives the
 		// publisher/drain half a live owner.
-		if store, ok := g.(*store_sqlite.Store); ok {
+		if store, ok := g.(*store_turso.Store); ok {
 			runtime, rerr := indexer.NewDedicatedBaseRuntime(store, lifecycle.ViewLeases())
 			if rerr != nil {
 				_ = s.Close()
@@ -909,7 +913,7 @@ func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
 	// manager would be invisible to the sweep and its generations could be
 	// deleted mid-read. A backend without a catalog hands the server nothing
 	// and every request stays on the base corpus.
-	if store, ok := g.(*store_sqlite.Store); ok {
+	if store, ok := g.(*store_turso.Store); ok {
 		leases := s.CheckoutLifecycle.ViewLeases()
 		if leases == nil {
 			leases = graphview.NewLeaseManager()

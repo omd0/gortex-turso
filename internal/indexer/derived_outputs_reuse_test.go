@@ -14,7 +14,8 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The read-only-context mode, and what the generation it produces still owes
@@ -57,10 +58,10 @@ func forceContextWithdrawalFallback(t *testing.T) {
 // mode of a hand-written census is that it silently stops covering the row
 // class someone just introduced.
 func generationTableCensus(
-	t *testing.T, store *store_sqlite.Store, generationID int64,
+	t *testing.T, store *store_turso.Store, generationID int64,
 ) map[string]int {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}
@@ -139,10 +140,10 @@ func generationScopedTables(t *testing.T, db *sql.DB) []string {
 // half of the audit: a count census proves the two modes agree, this proves
 // WHICH files the surviving rows speak for.
 func generationFilePathRows(
-	t *testing.T, store *store_sqlite.Store, generationID int64,
+	t *testing.T, store *store_turso.Store, generationID int64,
 ) map[string][]string {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}
@@ -216,9 +217,9 @@ type databaseFootprint struct {
 func (f databaseFootprint) bytes() int64     { return f.pageCount * f.pageSize }
 func (f databaseFootprint) freeBytes() int64 { return f.freeList * f.pageSize }
 
-func measureDatabaseFootprint(t *testing.T, store *store_sqlite.Store) databaseFootprint {
+func measureDatabaseFootprint(t *testing.T, store *store_turso.Store) databaseFootprint {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}
@@ -321,7 +322,7 @@ func TestReadOnlyContextIsHeldInMemoryAndNeverWritten(t *testing.T) {
 // builderContextTreeA -> builderContextTreeBodyEdit, and flat the fresh index
 // of the edited tree that the caller has already compared it with.
 func contextWithdrawalFallbackProducesTheSameGeneration(
-	t *testing.T, held *store_sqlite.Store, heldGen int64, heldReport BuildReport, flat graph.Reader,
+	t *testing.T, held *store_turso.Store, heldGen int64, heldReport BuildReport, flat graph.Reader,
 ) {
 	t.Helper()
 	if !heldReport.ContextHeldInMemory {
@@ -377,7 +378,7 @@ func contextWithdrawalFallbackProducesTheSameGeneration(
 	builderAssertReadersAgree(t, builderComposed(t, withdrawn, withdrawnGen), flat)
 }
 
-func mapsEqualModes(a, b map[string]store_sqlite.OwnershipMode) bool {
+func mapsEqualModes(a, b map[string]store_turso.OwnershipMode) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -630,9 +631,9 @@ func TestDerivedOutputsSurviveTheInMemoryContextMode(t *testing.T) {
 // producerRowSummary renders one generation's producer-completeness rows as
 // sorted "producer=state:reason" strings — the capability declarations gate 5
 // requires to stay truthful.
-func producerRowSummary(t *testing.T, store *store_sqlite.Store, generationID int64) []string {
+func producerRowSummary(t *testing.T, store *store_turso.Store, generationID int64) []string {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}

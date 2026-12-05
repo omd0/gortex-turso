@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 )
 
@@ -34,7 +34,7 @@ func TestWatcher_InertSkipPersistsMtimeToStore(t *testing.T) {
 func Steady() {}
 `)
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -96,7 +96,7 @@ func TestIndexFile_FailedParsePersistsMtime(t *testing.T) {
 	badPath := filepath.Join(repoPath, "bad.brokenlang")
 	writeFile(t, badPath, "this content is deliberately unparseable by the fake extractor")
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

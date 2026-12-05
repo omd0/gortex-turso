@@ -21,7 +21,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/progress"
 )
 
@@ -373,8 +373,8 @@ type Resolver struct {
 	goPackageOwnershipInventory bool
 	goPackageOwnershipPrepared  map[string]GoPackageOwnershipLookup
 	graph                       graph.Store
-	writeCounters               func() store_sqlite.VFSIOMark
-	writeCounterDefault         atomic.Pointer[func() store_sqlite.VFSIOMark]
+	writeCounters               func() store_turso.VFSIOMark
+	writeCounterDefault         atomic.Pointer[func() store_turso.VFSIOMark]
 	logger                      *zap.Logger
 	dirIndex                    map[string][]graph.FileNodeIdentity
 	lastDirIndex                map[string][]graph.FileNodeIdentity
@@ -4625,8 +4625,8 @@ func incrementalAdmissionSummary(frontier incrementalFileFrontier, sources map[s
 // wait-lock phase precedes r.mu.Lock, so it must not inspect r.graph while
 // SetGraph retargets it. Each phase captures one source for both endpoints.
 func (r *Resolver) setDefaultWriteCounterSource(g graph.Store) {
-	sample := store_sqlite.WriteMark
-	if source, ok := g.(interface{ WriteMark() store_sqlite.VFSIOMark }); ok {
+	sample := store_turso.WriteMark
+	if source, ok := g.(interface{ WriteMark() store_turso.VFSIOMark }); ok {
 		sample = source.WriteMark
 	}
 	r.writeCounterDefault.Store(&sample)
@@ -4634,7 +4634,7 @@ func (r *Resolver) setDefaultWriteCounterSource(g graph.Store) {
 
 // SetWriteCounterSource preserves the underlying store's WAL-position fallback
 // when the resolver reads through a delta graph. Install before using the resolver.
-func (r *Resolver) SetWriteCounterSource(sample func() store_sqlite.VFSIOMark) {
+func (r *Resolver) SetWriteCounterSource(sample func() store_turso.VFSIOMark) {
 	r.writeCounters = sample
 }
 
@@ -4645,7 +4645,7 @@ func (r *Resolver) startIncrementalPhase(logger *zap.Logger, phase string) func(
 	started, faults := time.Now(), processMajorFaults()
 	sample := r.writeCounters
 	if sample == nil {
-		sample = store_sqlite.WriteMark
+		sample = store_turso.WriteMark
 		if current := r.writeCounterDefault.Load(); current != nil {
 			sample = *current
 		}

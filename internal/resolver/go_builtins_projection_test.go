@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type goBuiltinProjectionSpy struct {
@@ -18,7 +18,7 @@ type goBuiltinProjectionSpy struct {
 	compactReads int
 }
 
-func newGoBuiltinProjectionSpy(store *store_sqlite.Store) *goBuiltinProjectionSpy {
+func newGoBuiltinProjectionSpy(store *store_turso.Store) *goBuiltinProjectionSpy {
 	return &goBuiltinProjectionSpy{
 		Store: store, reader: store, targeter: store,
 	}
@@ -155,9 +155,9 @@ func BenchmarkGoBuiltinIncomingProjection(b *testing.B) {
 	})
 }
 
-func openGoBuiltinProjectionStore(tb testing.TB) *store_sqlite.Store {
+func openGoBuiltinProjectionStore(tb testing.TB) *store_turso.Store {
 	tb.Helper()
-	store, err := store_sqlite.Open(filepath.Join(tb.TempDir(), fmt.Sprintf("%s.sqlite", tb.Name())))
+	store, err := store_turso.Open(filepath.Join(tb.TempDir(), fmt.Sprintf("%s.sqlite", tb.Name())))
 	if err != nil {
 		tb.Fatalf("open sqlite store: %v", err)
 	}

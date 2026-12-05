@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type coreMembershipSpy struct {
@@ -34,7 +34,7 @@ func (s *coreMembershipSpy) GetNodesByIDs(ids []string) map[string]*graph.Node {
 }
 
 func TestContractCoreMembershipStoreParityScoresAndWriter(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "core.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "core.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	s.AddBatch([]*graph.Node{

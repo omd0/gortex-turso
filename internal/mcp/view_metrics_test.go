@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -58,7 +58,7 @@ func TestRoutedRequestCountsAsWorktreeServed(t *testing.T) {
 // reason is the one a caller can act on by waiting.
 func TestHalfRoutedRequestCountsABuildingFallback(t *testing.T) {
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 
 	var reader graph.Reader
 	before := viewmetrics.Read()
@@ -87,7 +87,7 @@ func TestHalfRoutedRequestCountsABuildingFallback(t *testing.T) {
 // fallback; an unbound automatic checkout is refused and is not counted served.
 func TestUnreadableBindingCountsAnInaccessibleFallback(t *testing.T) {
 	stack := newViewStack(t)
-	breakCheckoutReads(t, stack.dbPath)
+	breakCheckoutReads(t, stack.store)
 
 	var reader graph.Reader
 	before := viewmetrics.Read()
@@ -113,7 +113,7 @@ func TestUnreadableBindingCountsAnInaccessibleFallback(t *testing.T) {
 
 func TestUnreadableAutomaticBindingCountsNeitherServedNorFallback(t *testing.T) {
 	stack := newViewStack(t)
-	breakCheckoutReads(t, stack.dbPath)
+	breakCheckoutReads(t, stack.store)
 
 	var reader graph.Reader
 	before := viewmetrics.Read()

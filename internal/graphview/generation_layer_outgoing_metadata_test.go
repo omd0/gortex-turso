@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestGenerationLayerCheckedOutgoingMetadataPreservesProvenanceAndContextOwnership(t *testing.T) {
@@ -18,7 +18,7 @@ func TestGenerationLayerCheckedOutgoingMetadataPreservesProvenanceAndContextOwne
 		{From: ctxChangedID, To: ctxContextID, Kind: graph.EdgeCalls, FilePath: ctxChangedFile, Meta: map[string]any{"via": "spring.Bean"}},
 		{From: ctxContextID, To: ctxChangedID, Kind: graph.EdgeCalls, FilePath: ctxContextFile, Meta: map[string]any{"via": "spring.Bean"}},
 	})
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace}, {FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace}, {FilePath: ctxContextFile, Mode: store_turso.OwnershipContext}}))
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
 	rows, truncated, err := layer.LayerOutEdgesWithMetadataContext(t.Context(), []string{ctxChangedID, ctxContextID}, 10)
@@ -46,7 +46,7 @@ func TestGenerationLayerExtractionEdgesKeepContextAndRevisionFences(t *testing.T
 		{From: ctxContextID, To: ctxChangedID, Kind: graph.EdgeConsumes, FilePath: ctxContextFile, Meta: map[string]any{graph.MetaDIToken: "CONTEXT"}},
 		{From: ctxChangedID, To: ctxContextID, Kind: graph.EdgeReferences, FilePath: ctxChangedFile},
 	})
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: ctxChangedFile, Mode: store_sqlite.OwnershipReplace}, {FilePath: ctxContextFile, Mode: store_sqlite.OwnershipContext}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: ctxChangedFile, Mode: store_turso.OwnershipReplace}, {FilePath: ctxContextFile, Mode: store_turso.OwnershipContext}}))
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
 	rows, truncated, err := layer.LayerContractExtractionEdgesContext(t.Context(), []string{ctxChangedID, ctxContextID}, 10)

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const resolveApplyBenchmarkEdges = 32 * 1024
@@ -22,7 +22,7 @@ func BenchmarkResolveAllBoundedApply(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		b.StopTimer()
 		storePath := filepath.Join(b.TempDir(), fmt.Sprintf("graph-%d.sqlite", i))
-		store, err := store_sqlite.Open(storePath)
+		store, err := store_turso.Open(storePath)
 		if err != nil {
 			b.Fatal(err)
 		}

@@ -1087,7 +1087,7 @@ func TestUnwitnessedRepositoryIsReportedAsUnknownNotUnchanged(t *testing.T) {
 func TestRepositoryCleanupLeavesPersistenceSidecarsAlone(t *testing.T) {
 	// (a) the import boundary: the packages that own payload cleanup do not
 	// even link the sidecar package, so they cannot delete or rewrite it.
-	for _, dir := range []string{".", "../graph/store_sqlite"} {
+	for _, dir := range []string{".", "../graph/store_turso"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatalf("glob %s: %v", dir, err)

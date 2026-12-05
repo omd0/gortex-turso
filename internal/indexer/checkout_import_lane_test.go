@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/semantic/tstypes"
 	"go.uber.org/zap"
@@ -151,7 +151,7 @@ func TestRefusedImportReentersAndKeepsSparseFallbackInTheLane(t *testing.T) {
 				t.Fatalf("%s detaches=%d fences=%d, want %d/%d", mode, detaches, prepublish, wantDetaches, wantFences)
 			}
 			row, found := f.generation(generation)
-			if !found || row.State != store_sqlite.ViewGenerationReady {
+			if !found || row.State != store_turso.ViewGenerationReady {
 				t.Fatalf("fallback not published: %+v", row)
 			}
 
@@ -226,7 +226,7 @@ func TestDetachedImportRejectsMovedInputsAndReleasesOnStop(t *testing.T) {
 			}
 			var unfinished []int64
 			for _, row := range f.generations() {
-				if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_sqlite.ViewGenerationBuilding {
+				if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_turso.ViewGenerationBuilding {
 					unfinished = append(unfinished, row.GenerationID)
 				}
 			}
@@ -262,7 +262,7 @@ func TestDetachedImportRejectsMovedInputsAndReleasesOnStop(t *testing.T) {
 				t.Fatalf("invalid private payload was accepted: %+v", out)
 			}
 			row, found := f.generation(unfinished[0])
-			if !found || row.State == store_sqlite.ViewGenerationReady {
+			if !found || row.State == store_turso.ViewGenerationReady {
 				t.Fatalf("invalid payload was published: %+v found=%v", row, found)
 			}
 			releaseSlot, err := gate.acquireImportPreparation(ctx)
@@ -332,7 +332,7 @@ func TestImportPreparationRequiresCurrentImmutableAncestors(t *testing.T) {
 		node.Meta = map[string]any{}
 	}
 	node.Meta["import_epoch_fixture"] = "corrected"
-	correction, err := f.store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{
+	correction, err := f.store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{
 		GenerationID: generation, Pass: "import_epoch_fixture", ToVersion: 1,
 		EdgeKinds: []graph.EdgeKind{graph.EdgeReadsEnv},
 	})

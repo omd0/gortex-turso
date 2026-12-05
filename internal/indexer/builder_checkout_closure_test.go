@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -49,7 +49,7 @@ func TestCheckoutCommitClosureUsesChangeSizedDefault(t *testing.T) {
 		for _, state := range states {
 			if state.Producer == string(capability) {
 				found = true
-				if state.State != store_sqlite.ProducerStateComplete {
+				if state.State != store_turso.ProducerStateComplete {
 					t.Fatalf("%s = %s, want complete", capability, state.State)
 				}
 			}
@@ -95,7 +95,7 @@ func TestCheckoutCommitClosurePreservesOperatorBound(t *testing.T) {
 		for _, state := range states {
 			if state.Producer == string(capability) {
 				found = true
-				if state.State != store_sqlite.ProducerStateIncomplete {
+				if state.State != store_turso.ProducerStateIncomplete {
 					t.Fatalf("%s = %s, want incomplete", capability, state.State)
 				}
 			}

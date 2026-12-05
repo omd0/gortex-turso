@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -23,7 +23,7 @@ import (
 // warmupWALRetryFixture is a real store and multi-indexer over one Go
 // repository per name, with warmupLoadRepo replaced by load.
 type warmupWALRetryFixture struct {
-	g     *store_sqlite.Store
+	g     *store_turso.Store
 	mi    *indexer.MultiIndexer
 	state *daemonState
 	repos map[string]string // name -> path
@@ -41,7 +41,7 @@ func newWarmupWALRetryFixture(t *testing.T, names ...string) *warmupWALRetryFixt
 		f.repos[name] = repo
 		entries = append(entries, config.RepoEntry{Path: repo, Name: name})
 	}
-	g, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	g, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, g.Close()) })
 	cm, err := config.NewConfigManager(filepath.Join(dir, "config.yaml"))
@@ -76,7 +76,7 @@ func stubLoads(t *testing.T, load func(ctx context.Context, entry config.RepoEnt
 }
 
 func walRefusal(entry config.RepoEntry) error {
-	refusal := fmt.Errorf("%w: %w", store_sqlite.ErrWarmupWALPressure, context.DeadlineExceeded)
+	refusal := fmt.Errorf("%w: %w", store_turso.ErrWarmupWALPressure, context.DeadlineExceeded)
 	return fmt.Errorf("reconciling %s: %w", entry.Path, refusal)
 }
 
@@ -138,7 +138,7 @@ func TestWarmupWALRetryIsMadeOnce(t *testing.T) {
 	load, ok := f.mi.RepoLoadFor(f.repos["repo"])
 	require.True(t, ok)
 	assert.Equal(t, indexer.RepoLoadFailed, load.State)
-	assert.Contains(t, load.Reason, store_sqlite.ErrWarmupWALPressure.Error())
+	assert.Contains(t, load.Reason, store_turso.ErrWarmupWALPressure.Error())
 }
 
 // A panic in the retry is recovered like a panic in the parallel phase: the
@@ -229,7 +229,7 @@ func TestWarmupWALRetriesStopOnCancel(t *testing.T) {
 	}, skip)
 	assert.Equal(t, []string{"a"}, retried)
 	require.Contains(t, skipped, "b")
-	assert.ErrorIs(t, skipped["b"], store_sqlite.ErrWarmupWALPressure, "the skip reason carries the refusal")
+	assert.ErrorIs(t, skipped["b"], store_turso.ErrWarmupWALPressure, "the skip reason carries the refusal")
 	r.run(t.Context(), func(entry config.RepoEntry) { retried = append(retried, entry.Path) }, skip)
 	assert.Equal(t, []string{"a"}, retried, "a drained queue retries nothing")
 }

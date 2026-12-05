@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -51,7 +51,7 @@ func newWorkspaceRootBoundServer(t *testing.T) (s *Server, root string) {
 	cm, err := config.NewConfigManager(tmpCfg)
 	require.NoError(t, err)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "s.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "s.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

@@ -9,7 +9,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestDrainPendingAddsRechecksExistingNodeAndKeepsEdges(t *testing.T) {
@@ -24,7 +24,7 @@ func TestDrainPendingAddsRechecksExistingNodeAndKeepsEdges(t *testing.T) {
 		{
 			name: "sqlite",
 			open: func(t *testing.T) graph.Store {
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 				if err != nil {
 					t.Fatalf("open SQLite store: %v", err)
 				}
@@ -117,7 +117,7 @@ func TestDrainPendingAddsRechecksExistingNodeAndKeepsEdges(t *testing.T) {
 }
 
 func TestExternalModuleLinkRepairsPartialSQLiteStateAndRerunIsIdempotent(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}

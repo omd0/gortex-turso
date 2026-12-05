@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -45,7 +45,7 @@ func TestProjectionSearchUsesNativeBackendRankRatherThanSubstringFallback(t *tes
 	t.Cleanup(func() { pendingFileProjections = previous })
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc helper() {}\n"), 0o600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "native.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "native.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, testRegistry(), config.Default().Index, zap.NewNop())

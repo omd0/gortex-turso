@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The whole-store analysis reads the analyze kinds use are bound to the
@@ -18,7 +18,7 @@ import (
 // the handler), coverage_gaps' kind scan and dead_code's candidate read stop
 // instead of reading the whole store; a live request reads everything.
 func TestAnalyzeWholeStoreReadsStopWhenTheRequestEnds(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "analyze.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "analyze.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	var nodes []*graph.Node

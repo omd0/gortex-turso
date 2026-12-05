@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 	"go.uber.org/zap"
 )
@@ -127,7 +127,7 @@ func TestWorkingTreeBuildReadsTheCommittedCensusOnlyWhenItsOwnFilesFallShort(t *
 
 func TestEnrichmentRefusesACanceledCommittedCensus(t *testing.T) {
 	t.Setenv("GORTEX_ENRICH_MIN_NODES", "16")
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "census.db"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "census.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

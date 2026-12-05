@@ -5,12 +5,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func TestLifecycleRegistrationRequiresReadyBeforePublisherBinding(t *testing.T) {
-	for _, state := range []string{"unavailable", "building", "ready", store_sqlite.DedicatedGraphClosing} {
+	for _, state := range []string{"unavailable", "building", "ready", store_turso.DedicatedGraphClosing} {
 		t.Run(state, func(t *testing.T) {
 			lifecycle, identity := repositoryAdmissionFixture(t)
 			runtime := &repositoryAdmissionPublisher{}
@@ -26,7 +26,7 @@ func TestLifecycleRegistrationRequiresReadyBeforePublisherBinding(t *testing.T) 
 				t.Fatal(err)
 			}
 			want := graphview.ErrRepositoryOwnerUnknown
-			if state == store_sqlite.DedicatedGraphClosing {
+			if state == store_turso.DedicatedGraphClosing {
 				want = graphview.ErrRepositoryAdmissionClosed
 			}
 			if err := lifecycle.RegisterRepositoryOwner(context.Background(), identity.GraphID); !errors.Is(err, want) {
@@ -48,7 +48,7 @@ func TestLifecycleLeaseConflictDoesNotReopenPublisherSlot(t *testing.T) {
 	if err := lifecycle.SetDedicatedBaseCleanupRuntime(runtime); err != nil {
 		t.Fatal(err)
 	}
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
 	if err := runtime.RegisterDedicatedBaseOwner(identity.GraphID, owner); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestLifecycleOldCleanupHandleCannotCloseSameOwnerReplacementPublisher(t *te
 	delete(lifecycle.repositoryOwners, identity.GraphID)
 	delete(lifecycle.repositoryClosing, identity.GraphID)
 	lifecycle.repositoryAdmissionMu.Unlock()
-	graph := store_sqlite.DedicatedGraph{GraphID: identity.GraphID, OwnerCheckoutID: identity.CheckoutID, RepoPrefix: identity.RepoPrefix, FamilyID: identity.FamilyID, State: store_sqlite.DedicatedGraphReady}
+	graph := store_turso.DedicatedGraph{GraphID: identity.GraphID, OwnerCheckoutID: identity.CheckoutID, RepoPrefix: identity.RepoPrefix, FamilyID: identity.FamilyID, State: store_turso.DedicatedGraphReady}
 	if err := lifecycle.catalog.UpsertDedicatedGraph(ctx, graph); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestLifecycleOldCleanupHandleCannotCloseSameOwnerReplacementPublisher(t *te
 	if newSlot.closing {
 		t.Fatal("old same-owner cleanup closed replacement publisher")
 	}
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
 	release, _, err := runtime.admitOwnerState(ctx, identity.GraphID, owner, newSlot)
 	if err != nil {
 		t.Fatalf("replacement publisher not usable: %v", err)

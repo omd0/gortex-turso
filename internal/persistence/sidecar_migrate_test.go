@@ -8,14 +8,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
-// openRaw opens a bare *sql.DB on path (driver registered by the package's
-// modernc.org/sqlite blank import) for building fixtures and reading state
-// without going through OpenSidecar's cache.
 func openRaw(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", path)
+	db, err := tursonative.OpenDB(path, "index_method,multiprocess_wal")
 	if err != nil {
 		t.Fatalf("open raw %s: %v", path, err)
 	}
@@ -95,8 +94,8 @@ CREATE TABLE savings_events (
 );
 CREATE INDEX idx_savings_events_ts   ON savings_events (ts);
 CREATE INDEX idx_savings_events_tool ON savings_events (tool, ts);
-CREATE TABLE savings_totals (bucket TEXT NOT NULL PRIMARY KEY, saved INTEGER NOT NULL DEFAULT 0, returned INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
-CREATE TABLE savings_meta (key TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE savings_totals (bucket TEXT NOT NULL PRIMARY KEY, saved INTEGER NOT NULL DEFAULT 0, returned INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE savings_meta (key TEXT NOT NULL PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0);
 INSERT INTO savings_events (ts, tool, returned, saved) VALUES (123, 'get_symbol_source', 1000, 720);
 `)
 	if err != nil {
@@ -175,7 +174,7 @@ func TestOpenSidecarShapeBCreatesMissingTables(t *testing.T) {
 		// A v0.36-era DB: it has scopes (an early table with no secondary
 		// indexes, so it survives the base-schema rerun untouched) but not
 		// the later savings_* / suppressions tables.
-		if _, err := db.Exec(`CREATE TABLE scopes (name TEXT NOT NULL PRIMARY KEY, description TEXT NOT NULL DEFAULT '', repos TEXT NOT NULL DEFAULT '[]', paths TEXT NOT NULL DEFAULT '[]') WITHOUT ROWID;
+		if _, err := db.Exec(`CREATE TABLE scopes (name TEXT NOT NULL PRIMARY KEY, description TEXT NOT NULL DEFAULT '', repos TEXT NOT NULL DEFAULT '[]', paths TEXT NOT NULL DEFAULT '[]');
 INSERT INTO scopes (name, description) VALUES ('old-scope', 'keep me');`); err != nil {
 			t.Fatalf("build shape-B fixture: %v", err)
 		}

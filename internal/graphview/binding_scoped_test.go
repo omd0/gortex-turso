@@ -2,14 +2,13 @@ package graphview
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -19,11 +18,11 @@ func TestRegisteredCheckoutScopedLookupMatchesCatalogOracle(t *testing.T) {
 	base := t.TempDir()
 	outer := filepath.Join(base, "Caf\u00e9")
 	inner := filepath.Join(outer, "nested")
-	seedBindingCheckout(t, store, "outer", outer, store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutStateReady)
-	seedBindingCheckout(t, store, "inner", inner, store_sqlite.CheckoutModeAutomatic, store_sqlite.CheckoutStateUnavailable)
+	seedBindingCheckout(t, store, "outer", outer, store_turso.CheckoutModeDedicated, store_turso.CheckoutStateReady)
+	seedBindingCheckout(t, store, "inner", inner, store_turso.CheckoutModeAutomatic, store_turso.CheckoutStateUnavailable)
 	for i := range 16 {
 		id := fmt.Sprintf("unrelated-%02d", i)
-		seedBindingCheckout(t, store, id, filepath.Join(base, id), store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutStateReady)
+		seedBindingCheckout(t, store, id, filepath.Join(base, id), store_turso.CheckoutModeDedicated, store_turso.CheckoutStateReady)
 	}
 	before := pathkey.CaseInsensitivePaths
 	t.Cleanup(func() { pathkey.CaseInsensitivePaths = before })
@@ -55,8 +54,8 @@ func TestRegisteredCheckoutScopedLookupPreservesCanonicalAliasPrecedence(t *test
 			t.Skipf("symlinks unavailable: %v", err)
 		}
 	}
-	seedBindingCheckout(t, store, "canonical-outer", filepath.Join(real, "outer"), store_sqlite.CheckoutModeDedicated, store_sqlite.CheckoutStateReady)
-	seedBindingCheckout(t, store, "aliased-inner", filepath.Join(alias, "outer", "inner"), store_sqlite.CheckoutModeAutomatic, store_sqlite.CheckoutStateReady)
+	seedBindingCheckout(t, store, "canonical-outer", filepath.Join(real, "outer"), store_turso.CheckoutModeDedicated, store_turso.CheckoutStateReady)
+	seedBindingCheckout(t, store, "aliased-inner", filepath.Join(alias, "outer", "inner"), store_turso.CheckoutModeAutomatic, store_turso.CheckoutStateReady)
 	for _, path := range []string{filepath.Join(queryAlias, "outer", "inner", "file.go"), filepath.Join(real, "outer", "inner", "file.go")} {
 		want, wantFound, wantErr := CheckoutForPath(t.Context(), store.Catalog(), []string{testFamilyID}, path)
 		got, found, err := RegisteredCheckoutForPath(t.Context(), store.Catalog(), path)
@@ -68,20 +67,12 @@ func TestRegisteredCheckoutScopedLookupPreservesCanonicalAliasPrecedence(t *test
 
 func TestRegisteredCheckoutScopedLookupClassifiesUnreadableCatalog(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "unreadable-binding.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	raw, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.Exec("DROP TABLE checkouts"); err != nil {
-		_ = raw.Close()
-		t.Fatal(err)
-	}
-	if err := raw.Close(); err != nil {
+	if _, err := store.DB().Exec("DROP TABLE checkouts"); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err = RegisteredCheckoutForPath(t.Context(), store.Catalog(), "/registered/repo")

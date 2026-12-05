@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -18,7 +18,7 @@ import (
 // seams. The fixture and its request/result helpers survive because the
 // generation-retirement suites build on them.
 type sparseBuildFlightFixture struct {
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	builder *SparseGenerationBuilder
 	request BuildRequest
 }
@@ -86,8 +86,8 @@ type sparseBuildFlightResult struct {
 	err          error
 }
 
-func payloadRequestForBuild(req BuildRequest) store_sqlite.PayloadGenerationRequest {
-	return store_sqlite.PayloadGenerationRequest{
+func payloadRequestForBuild(req BuildRequest) store_turso.PayloadGenerationRequest {
+	return store_turso.PayloadGenerationRequest{
 		OwnerKind:            req.Identity.OwnerKind,
 		GraphID:              req.Identity.GraphID,
 		LayerID:              req.Identity.LayerID,

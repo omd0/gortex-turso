@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Verbatim affe production lookup, benchmark reference only. It includes checked
@@ -59,7 +59,7 @@ func legacyContractCompletedNameReference(e *contractFollowupEvidence, names []s
 // Each arm reuses warm scratch rows while creating fresh evidence per operation.
 // Sixteen repeated lookups measure this fixture only, not the historical cohort.
 func BenchmarkContractCompletedCoreNames(b *testing.B) {
-	s, err := store_sqlite.Open(filepath.Join(b.TempDir(), "source.sqlite"))
+	s, err := store_turso.Open(filepath.Join(b.TempDir(), "source.sqlite"))
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = s.Close() })
 	var nodes []*graph.Node
@@ -79,7 +79,7 @@ func BenchmarkContractCompletedCoreNames(b *testing.B) {
 				counts = append(counts, r)
 			}
 			core := &contractCapturedCore{Reader: s, readers: readers}
-			scratch, err := store_sqlite.Open(filepath.Join(b.TempDir(), "scratch.sqlite"))
+			scratch, err := store_turso.Open(filepath.Join(b.TempDir(), "scratch.sqlite"))
 			require.NoError(b, err)
 			b.Cleanup(func() { _ = scratch.Close() })
 			b.ReportAllocs()

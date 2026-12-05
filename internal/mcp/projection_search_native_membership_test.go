@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestProjectionLatencyNativeMembershipManifestIsRequired(t *testing.T) {
@@ -55,7 +55,7 @@ func TestProjectionLatencyNativeMembershipManifestIsRequired(t *testing.T) {
 }
 
 func TestProjectionLatencyNativeMembershipUsesExactGenerationRows(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	ids := []string{"z", "é", "A"}
@@ -90,7 +90,7 @@ func TestProjectionLatencyNativeMembershipUsesExactGenerationRows(t *testing.T) 
 }
 
 func TestProjectionLatencyNativeMembershipRetainsNewlineIDs(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	for _, id := range []string{"a\nb", "c"} {

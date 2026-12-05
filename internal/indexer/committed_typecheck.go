@@ -13,6 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitcmd"
 	"github.com/zzet/gortex/internal/graph"
+
 	"github.com/zzet/gortex/internal/semantic"
 )
 

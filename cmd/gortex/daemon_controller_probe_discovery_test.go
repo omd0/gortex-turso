@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -41,7 +41,7 @@ func TestProbeServesSymlinkedCheckoutPaths(t *testing.T) {
 	registered, err := c.lifecycle.Register(ctx, config.RepoEntry{Path: primary, Name: "fixture"}, indexer.TrackSourceCLI)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
-	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_sqlite.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
+	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_turso.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 	alias := filepath.Join(dir, "alias")
 	if err := os.Symlink(primary, alias); err != nil {
 		if runtime.GOOS == "windows" {
@@ -80,7 +80,7 @@ func TestProbeRefusesNestedCheckoutWhileUnrelatedIdentityIsPending(t *testing.T)
 	registered, err := c.lifecycle.Register(ctx, config.RepoEntry{Path: primary, Name: "fixture"}, indexer.TrackSourceCLI)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
-	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_sqlite.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
+	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_turso.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 	control, err := c.SearchSymbols(ctx, daemon.SearchSymbolsParams{Path: primary, Query: "PrimaryOnly1497"})
 	require.NoError(t, err)
 	require.NotEmpty(t, control.Hits, "the enclosing primary must really contain the symbol")
@@ -123,7 +123,7 @@ func TestProbeDiscoversNewWorktreeWithoutTopologySweep(t *testing.T) {
 			registered, err := c.lifecycle.Register(ctx, config.RepoEntry{Path: primary, Name: "fixture"}, indexer.TrackSourceCLI)
 			require.NoError(t, err)
 			require.NoError(t, registered.CatalogErr)
-			store := c.graph.(*store_sqlite.Store)
+			store := c.graph.(*store_turso.Store)
 			c.viewMaterializer = &graphview.Materializer{Store: store, Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 			release, err := gate.Acquire(ctx, indexer.ViewBuildInteractive)
 			require.NoError(t, err)
@@ -196,7 +196,7 @@ func TestProbeRefusesNestedCheckoutWithRejectedMarker(t *testing.T) {
 	registered, err := c.lifecycle.Register(t.Context(), config.RepoEntry{Path: primary, Name: "fixture"}, indexer.TrackSourceCLI)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
-	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_sqlite.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
+	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_turso.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 	control, err := c.SearchSymbols(t.Context(), daemon.SearchSymbolsParams{Path: primary, Query: "PrimaryOnly1497"})
 	require.NoError(t, err)
 	require.NotEmpty(t, control.Hits)
@@ -234,7 +234,7 @@ func TestProbeKnownDescendantsRemainServableDuringDiscoveryPressure(t *testing.T
 	registered, err := c.lifecycle.Register(t.Context(), config.RepoEntry{Path: primary, Name: "fixture"}, indexer.TrackSourceCLI)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
-	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_sqlite.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
+	c.viewMaterializer = &graphview.Materializer{Store: c.graph.(*store_turso.Store), Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 	binding, err := c.lifecycle.ExplainView(t.Context(), primary)
 	require.NoError(t, err)
 	started, unblock := make(chan struct{}, probeDiscoveryFamilyCapacity), make(chan struct{})

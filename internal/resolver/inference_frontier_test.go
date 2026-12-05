@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // inferenceFrontierFixture builds a random two-repository hierarchy: types and
@@ -119,7 +119,7 @@ func TestHierarchyInferenceForFrontierMatchesTheScopedPasses(t *testing.T) {
 				if seed%2 == 0 {
 					return graph.New()
 				}
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), label+".sqlite"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), label+".sqlite"))
 				if err != nil {
 					t.Fatal(err)
 				}

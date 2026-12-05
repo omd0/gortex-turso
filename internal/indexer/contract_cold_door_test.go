@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/search"
@@ -22,7 +22,7 @@ import (
 )
 
 type contractColdDoorFixture struct {
-	store      *store_sqlite.Store
+	store      *store_turso.Store
 	root       string
 	configPath string
 	mi         *MultiIndexer
@@ -64,7 +64,7 @@ func newContractColdDoorFixture(t *testing.T) *contractColdDoorFixture {
 	ctx := t.Context()
 	// The store alone: an Indexer with every language registered would be
 	// built and dropped here, its query compilation most of the fixture's cost.
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	f := &contractColdDoorFixture{store: store, root: t.TempDir(), published: make(map[string]*atomic.Int64)}

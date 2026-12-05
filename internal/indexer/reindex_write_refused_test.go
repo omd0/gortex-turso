@@ -20,7 +20,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/resolver"
@@ -28,7 +28,7 @@ import (
 )
 
 type countingRefuseReindexStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	mu                sync.Mutex
 	refuseFunc        func(call int, batch []graph.EdgeReindex) bool
 	calls             int
@@ -1602,7 +1602,7 @@ func BenchmarkMultiIndexerFirstSaveAfterRefusedFullPass(b *testing.B) {
 
 	tmplDir := b.TempDir()
 	tmplDB := filepath.Join(tmplDir, "template.sqlite")
-	store, err := store_sqlite.Open(tmplDB)
+	store, err := store_turso.Open(tmplDB)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -1781,7 +1781,7 @@ func BenchmarkMultiIndexerFirstSaveAfterRefusedFullPass(b *testing.B) {
 				b.StopTimer()
 				removeBenchmarkDBFiles(iterDB)
 				copyBenchmarkDBFile(b, tmplDB, iterDB)
-				s, openErr := store_sqlite.Open(iterDB)
+				s, openErr := store_turso.Open(iterDB)
 				if openErr != nil {
 					b.Fatal(openErr)
 				}

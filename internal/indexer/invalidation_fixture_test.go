@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The invalidation-class fixture.
@@ -81,7 +81,7 @@ func invalidationAccumulated(t *testing.T) int {
 type invalidationRun struct {
 	t           *testing.T
 	ctx         context.Context
-	store       *store_sqlite.Store
+	store       *store_turso.Store
 	builder     *SparseGenerationBuilder
 	repoDir     string
 	accumulated map[string]struct{}
@@ -256,7 +256,7 @@ type invalidationRecord struct {
 	Frontier     invalidationFrontier                    `json:"frontier"`
 	Report       accumulatedReportSummary                `json:"report"`
 	Work         *GenerationWorkCounters                 `json:"work"`
-	Census       store_sqlite.GenerationPayloadRowCensus `json:"census"`
+	Census       store_turso.GenerationPayloadRowCensus `json:"census"`
 	CensusTotal  int64                                   `json:"census_total"`
 	Parity       cleanParityResult                       `json:"parity"`
 	ElapsedMS    float64                                 `json:"case_build_elapsed_ms"`

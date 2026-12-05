@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
@@ -251,7 +251,7 @@ func TestRunDeferredEnrich_InPlaceReenrichDropsPersistedResume(t *testing.T) {
 // clearResumeFailStore fails the repository-wide discard of resume points
 // and lets every other write through.
 type clearResumeFailStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 }
 
 func (clearResumeFailStore) ClearRepoEnrichmentResume(string) error {
@@ -327,7 +327,7 @@ func TestRunDeferredEnrich_FailedResumeDiscardKeepsFileOnLedger(t *testing.T) {
 // markerWriteLostStore drops marker-only node writes once lose is set, as a
 // crash after a re-parse's fact write and before its marker write would.
 type markerWriteLostStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	lose    bool
 	dropped int
 }

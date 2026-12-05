@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testutil/parityresiduals"
 )
 
@@ -123,7 +123,7 @@ func residualComparePaths(r graph.Reader, changed []string) []string {
 // store (a copy of the base the test indexed, not the store under test): an
 // Indexer opened on it whose saves go through IncrementalReindexPaths, as the
 // daemon's primary checkout applies them. The caller closes the Indexer.
-func primaryOnIndexedStore(t *testing.T, store *store_sqlite.Store, cfg config.IndexConfig) *Indexer {
+func primaryOnIndexedStore(t *testing.T, store *store_turso.Store, cfg config.IndexConfig) *Indexer {
 	t.Helper()
 	idx := New(store, builderRegistry(), cfg, zap.NewNop())
 	idx.SetRepoPrefix(builderRepoPrefix)

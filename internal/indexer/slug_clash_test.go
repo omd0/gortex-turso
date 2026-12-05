@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -335,8 +335,8 @@ func TestStoredStampsAreReconciledAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	open := func() (*MultiIndexer, *store_sqlite.Store, *config.ConfigManager) {
-		st, err := store_sqlite.Open(dbPath)
+	open := func() (*MultiIndexer, *store_turso.Store, *config.ConfigManager) {
+		st, err := store_turso.Open(dbPath)
 		if err != nil {
 			t.Fatal(err)
 		}

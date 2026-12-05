@@ -8,7 +8,7 @@ import (
 // TestAWaitingRefreshTicketAnnouncesItsWrite pins that a refresh ticket holds
 // a store write announcement from its admission until it completes: while it
 // is held, a WAL reclaim holding or about to take the store's writer yields
-// at once (store_sqlite: TestWALReclaimYieldsToAnAnnouncedMutation, within
+// at once (store_turso: TestWALReclaimYieldsToAnAnnouncedMutation, within
 // 100 ms), so an edit is never queued behind the reclaim. The announcement is
 // released exactly once, when the ticket finishes.
 func TestAWaitingRefreshTicketAnnouncesItsWrite(t *testing.T) {

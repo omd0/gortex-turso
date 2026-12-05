@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
@@ -23,7 +23,7 @@ import (
 // Given persisted module edges and a clean restart, when warmup seeds retries,
 // then the first save performs no definition-stream or external-terminal scan.
 func TestGoModuleWarmSeedKeepsScansOffFirstSave(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	g := &goModuleRetryScanStore{goModulePublishScanCountingStore: goModulePublishScanCountingStore{Store: db}}
@@ -111,7 +111,7 @@ func (s *goModuleSourceExtractionSpy) Extract(path string, src []byte) (*parser.
 // Given a Go workspace plus a JS-only repository, when the JS repo is removed,
 // then removal must not invalidate and reseed the Go terminal sweep.
 func TestNonGoUntrackSkipsModuleSweep(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	g := &goModuleUntrackScanStore{goModuleRetryScanStore: &goModuleRetryScanStore{goModulePublishScanCountingStore: goModulePublishScanCountingStore{Store: db}}}
@@ -190,7 +190,7 @@ func TestGoModuleDeferredPublishLeavesParallelsToBatch(t *testing.T) {
 // Given a go.mod snapshot with no Go files, when that repo is removed,
 // then the module tail still reseeds the surviving Go workspace.
 func TestGoModuleManifestOnlyUntrackRunsModuleSweep(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	g := &goModuleUntrackScanStore{goModuleRetryScanStore: &goModuleRetryScanStore{goModulePublishScanCountingStore: goModulePublishScanCountingStore{Store: db}}}

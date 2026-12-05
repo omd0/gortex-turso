@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // MaxRepoViewLayers is how deep one repository's view may stack.
@@ -29,7 +29,7 @@ const MaxRepoViewLayers = 3
 // graph. ComposeRepoView takes the wider graph.Reader so a test can
 // compose over an in-memory corpus, but the handle is what production
 // passes and the stack would be pointless if it did not fit.
-var _ graph.Reader = (*store_sqlite.Store)(nil)
+var _ graph.Reader = (*store_turso.Store)(nil)
 
 // ComposeRepoView stacks layers over a base reader and returns the
 // composed reader together with the identity that names it.

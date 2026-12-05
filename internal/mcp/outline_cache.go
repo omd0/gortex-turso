@@ -8,7 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const (
@@ -18,9 +18,9 @@ const (
 )
 
 type outlineResponseKey struct {
-	reader            *store_sqlite.Store
+	reader            *store_turso.Store
 	revision          uint64
-	analysisReader    *store_sqlite.Store
+	analysisReader    *store_turso.Store
 	analysisRevision  uint64
 	epoch, scopeEpoch uint64
 	generation        int64
@@ -66,11 +66,11 @@ func (s *Server) outlineCacheKey(reader graph.Reader, scope graph.NodeScope, bou
 			key.mask = "ids:" + string(data)
 		}
 	}
-	store, ok := reader.(*store_sqlite.Store)
+	store, ok := reader.(*store_turso.Store)
 	if !ok {
 		return outlineResponseKey{}, false
 	}
-	analysisStore, ok := s.graph.(*store_sqlite.Store)
+	analysisStore, ok := s.graph.(*store_turso.Store)
 	if !ok {
 		return outlineResponseKey{}, false
 	}

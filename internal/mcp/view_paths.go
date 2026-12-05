@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -273,7 +273,7 @@ func (s *Server) checkoutRootedPath(ctx context.Context, abs, root, repoPrefix s
 // installed at the zero value — CheckoutCoordinator.installStack takes the
 // UpsertCheckoutRoute arm for a not-yet-routed checkout and ensureRoute does
 // the same on first sight, and that statement writes
-// route_epoch = excluded.route_epoch (store_sqlite/catalog.go
+// route_epoch = excluded.route_epoch (store_turso/catalog.go
 // UpsertCheckoutRoute) with no epoch set. Such a route is RouteActive with
 // both slots published, so RouteReady holds and requests are served off it
 // pinning epoch 0; the first flip under them (0 -> 1) is exactly "the route
@@ -366,9 +366,9 @@ func markWorktreeRouteMoved(view *requestView) {
 
 // viewRouteCatalog reads the control plane through one of the view's own
 // pinned generation handles. Every handle is a store over the same database
-// and Catalog() rebases it (store_sqlite/catalog.go:35), so this needs no
+// and Catalog() rebases it (store_turso/catalog.go:35), so this needs no
 // second store and cannot outlive the view's lease.
-func viewRouteCatalog(view *requestView) *store_sqlite.Catalog {
+func viewRouteCatalog(view *requestView) *store_turso.Catalog {
 	for _, source := range view.materialized.GenerationSources() {
 		if source.Handle != nil {
 			return source.Handle.Catalog()

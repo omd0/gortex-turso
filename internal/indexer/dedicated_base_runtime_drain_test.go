@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func dedicatedDrainOwner() store_sqlite.DedicatedBaseOwner {
-	return store_sqlite.DedicatedBaseOwner{CheckoutID: "owner", Incarnation: "incarnation"}
+func dedicatedDrainOwner() store_turso.DedicatedBaseOwner {
+	return store_turso.DedicatedBaseOwner{CheckoutID: "owner", Incarnation: "incarnation"}
 }
 
 func assertDedicatedDrainOpen(t testing.TB, drained <-chan struct{}) {
@@ -83,10 +83,10 @@ func TestDedicatedBaseRuntimeUnverifiedOwnerDoesNotPoisonAdmission(t *testing.T)
 	if err := r.confirmOwner("graph", owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.admitOwner(t.Context(), "graph", wrong); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, err := r.admitOwner(t.Context(), "graph", wrong); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("confirmed owner mismatch not fenced: %v", err)
 	}
-	if _, err := r.CloseDedicatedBaseOwner("graph", wrong); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, err := r.CloseDedicatedBaseOwner("graph", wrong); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("wrong owner closed current publisher: %v", err)
 	}
 	next, err := r.admitOwner(t.Context(), "graph", owner)
@@ -363,7 +363,7 @@ func TestDedicatedBaseRuntimeClosedPublisherSkipsObserverAndCatalogWrites(t *tes
 	if !errors.Is(err, errDedicatedBaseRuntimeClosed) {
 		t.Fatalf("publisher refusal: %v", err)
 	}
-	_, err = r.install(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	_, err = r.install(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: claim.Desire.Authority.GraphID, Owner: claim.Desire.Authority.Owner, Token: "must-not-install",
 	})
 	if !errors.Is(err, errDedicatedBaseRuntimeClosed) {
@@ -445,7 +445,7 @@ func TestDedicatedBaseRuntimeInvalidInstallsDoNotRetainSlots(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	authority := claim.Desire.Authority
-	valid := store_sqlite.AcquireDedicatedBaseAuthorityRequest{GraphID: authority.GraphID, Owner: authority.Owner, Token: authority.Token}
+	valid := store_turso.AcquireDedicatedBaseAuthorityRequest{GraphID: authority.GraphID, Owner: authority.Owner, Token: authority.Token}
 	healthy, err := r.install(ctx, valid)
 	if err != nil || healthy == nil || healthy.admission == nil || healthy.authority != authority {
 		t.Fatalf("healthy install control: publisher=%+v err=%v", healthy, err)
@@ -458,7 +458,7 @@ func TestDedicatedBaseRuntimeInvalidInstallsDoNotRetainSlots(t *testing.T) {
 		invalid := valid
 		invalid.GraphID = fmt.Sprintf("private-missing-owner-%d", n)
 		publisher, err := r.install(ctx, invalid)
-		if publisher != nil || !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+		if publisher != nil || !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 			t.Fatalf("missing graph install was not rejected: publisher=%+v err=%v", publisher, err)
 		}
 		r.mu.Lock()
@@ -494,7 +494,7 @@ func TestDedicatedBaseRuntimeConcurrentInvalidAndValidInstallPreservesSlot(t *te
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	authority := claim.Desire.Authority
-	valid := store_sqlite.AcquireDedicatedBaseAuthorityRequest{GraphID: authority.GraphID, Owner: authority.Owner, Token: authority.Token}
+	valid := store_turso.AcquireDedicatedBaseAuthorityRequest{GraphID: authority.GraphID, Owner: authority.Owner, Token: authority.Token}
 	// Establish catalog fixture validity independently of the empty test runtime.
 	control := &dedicatedBaseRuntime{store: b.Store}
 	if publisher, err := control.install(ctx, valid); err != nil || publisher == nil || publisher.authority != authority {
@@ -533,7 +533,7 @@ func TestDedicatedBaseRuntimeConcurrentInvalidAndValidInstallPreservesSlot(t *te
 	awaitDedicatedDrain(t, invalidCtx.queued)
 	r.mu.Lock()
 	shared := r.ownerAdmissions[authority.GraphID]
-	counted := shared != nil && shared.owner == (store_sqlite.DedicatedBaseOwner{}) && shared.active == 2 && r.admittedActors == 2 && len(r.ownerAdmissions) == 1
+	counted := shared != nil && shared.owner == (store_turso.DedicatedBaseOwner{}) && shared.active == 2 && r.admittedActors == 2 && len(r.ownerAdmissions) == 1
 	r.mu.Unlock()
 	if !counted {
 		t.Fatal("concurrent installs did not share an unconfirmed counted slot")
@@ -552,7 +552,7 @@ func TestDedicatedBaseRuntimeConcurrentInvalidAndValidInstallPreservesSlot(t *te
 				t.Fatalf("valid concurrent install failed: %+v", result)
 			}
 			installed = result.publisher
-		} else if result.publisher != nil || !errors.Is(result.err, store_sqlite.ErrCatalogStaleGuard) {
+		} else if result.publisher != nil || !errors.Is(result.err, store_turso.ErrCatalogStaleGuard) {
 			t.Fatalf("invalid concurrent install accepted: %+v", result)
 		}
 	}

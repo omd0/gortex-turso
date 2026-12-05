@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -34,7 +34,7 @@ import (
 // cached contract-owned set. That set spans the whole store, is read once per
 // store revision and has its own tests.
 type scopedReadCounter struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	tally *scopedReadTally
 }
 
@@ -44,7 +44,7 @@ type scopedReadTally struct {
 	rows  map[string]int
 }
 
-func newScopedReadCounter(store *store_sqlite.Store) *scopedReadCounter {
+func newScopedReadCounter(store *store_turso.Store) *scopedReadCounter {
 	return &scopedReadCounter{Store: store, tally: &scopedReadTally{scans: map[string]int{}, rows: map[string]int{}}}
 }
 
@@ -396,7 +396,7 @@ func scopedRowID(repo, id string) string { return repo + "/" + id }
 // a test. Call sites the resolver could not bind are parked on the method
 // name's bare `unresolved::` placeholders, which every repository shares, and
 // on the repository's own qualified placeholder.
-func addScopedRowRepo(t *testing.T, store *store_sqlite.Store, repo string) {
+func addScopedRowRepo(t *testing.T, store *store_turso.Store, repo string) {
 	t.Helper()
 	id := func(local string) string { return scopedRowID(repo, local) }
 	file := func(local string) string { return repo + "/" + local }
@@ -445,7 +445,7 @@ func addScopedRowRepo(t *testing.T, store *store_sqlite.Store, repo string) {
 
 // addUnrelatedScopedRowRepos adds count repositories sharing the scoped
 // repository's names, paths and bare placeholders.
-func addUnrelatedScopedRowRepos(t *testing.T, store *store_sqlite.Store, count int) {
+func addUnrelatedScopedRowRepos(t *testing.T, store *store_turso.Store, count int) {
 	t.Helper()
 	for i := range count {
 		addScopedRowRepo(t, store, fmt.Sprintf("unrelated%d", i))
@@ -455,7 +455,7 @@ func addUnrelatedScopedRowRepos(t *testing.T, store *store_sqlite.Store, count i
 // scopedRowServer serves one fixture repository through the production
 // request reader: the contract runtime wraps every request reader in the
 // core-edge filter, over the counted store.
-func scopedRowServer(t *testing.T) (*Server, *store_sqlite.Store, *scopedReadCounter) {
+func scopedRowServer(t *testing.T) (*Server, *store_turso.Store, *scopedReadCounter) {
 	t.Helper()
 	store := openContractCoreCapStore(t)
 	addScopedRowRepo(t, store, "a")

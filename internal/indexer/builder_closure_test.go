@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
@@ -41,7 +41,7 @@ import (
 // closureCase is one built commit layer: the two trees, the report, and both
 // halves of the differential.
 type closureCase struct {
-	store    *store_sqlite.Store
+	store    *store_turso.Store
 	report   BuildReport
 	composed graph.Reader
 	flat     graph.Reader
@@ -488,7 +488,7 @@ func Compute(o Options, again Options) Result {
 	// corpus, so the build says so rather than letting the reader assume the
 	// relation is whole.
 	assertProducerState(t, c.report, string(graphview.CapSimilarity),
-		store_sqlite.ProducerStateIncomplete, "corpus")
+		store_turso.ProducerStateIncomplete, "corpus")
 }
 
 // TestClosureCarriesTheChangedBodysCloneCounterpart pins the other side of the
@@ -578,7 +578,7 @@ func Compute(o Options, again Options) Result {
 		t.Fatalf("BuildCommitLayer: %v", err)
 	}
 	assertProducerState(t, report, string(graphview.CapSimilarity),
-		store_sqlite.ProducerStateDisabledByConfig, "switched off")
+		store_turso.ProducerStateDisabledByConfig, "switched off")
 }
 
 // assertProducerState requires the build to have declared producer in state,
@@ -587,7 +587,7 @@ func assertProducerState(
 	t *testing.T,
 	report BuildReport,
 	producer string,
-	state store_sqlite.ProducerState,
+	state store_turso.ProducerState,
 	reason string,
 ) {
 	t.Helper()
@@ -1156,6 +1156,6 @@ func Compute(o Options, again Options) Result {
 	} {
 		// The reason has to name the cap the walk hit, or a reader is told the
 		// generation is thin without being told how thin.
-		assertProducerState(t, report, producer, store_sqlite.ProducerStateIncomplete, "1")
+		assertProducerState(t, report, producer, store_turso.ProducerStateIncomplete, "1")
 	}
 }

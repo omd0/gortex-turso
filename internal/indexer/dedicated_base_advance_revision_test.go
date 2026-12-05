@@ -2,13 +2,13 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // A dependency-revision change is a complete-frozen-input change, so it must
@@ -104,7 +104,7 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 	// A synthetic same-policy child whose stored revision differs from its own
 	// parent's is exactly what the catalog's ancestry check tolerates. Planning
 	// on top of it is not valid advancement ancestry.
-	mixed, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	mixed, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: f.publisher.authority.GraphID,
 		CheckoutID: f.publisher.authority.Owner.CheckoutID, GenerationKind: "dedicated",
 		TreeOID: active.TreeOID, ConfigHash: active.ConfigHash,
@@ -112,7 +112,7 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 		DependencyRevision: "cohort-v1:b", BaseGenerationID: active.GenerationID,
 		LayerID:              "dedicated-delta:mixed",
 		LowerViewFingerprint: "dedicated:mixed",
-		CreatedAt:            2, State: store_sqlite.ViewGenerationBuilding,
+		CreatedAt:            2, State: store_turso.ViewGenerationBuilding,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -129,12 +129,12 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 	// it is what pins their ORDER: the ancestry guard must decide it, because a
 	// degrade placed ahead of the guard would discard a corrupt chain as an
 	// ordinary full-root verdict instead of reporting it.
-	brokenRoot, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	brokenRoot, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: f.publisher.authority.GraphID,
 		CheckoutID: f.publisher.authority.Owner.CheckoutID, GenerationKind: "dedicated",
 		TreeOID: active.TreeOID, ConfigHash: "private-config-v2",
 		ExtractorVersions: active.ExtractorVersions, ResolverVersion: active.ResolverVersion,
-		DependencyRevision: "cohort-v1:a", CreatedAt: 4, State: store_sqlite.ViewGenerationBuilding,
+		DependencyRevision: "cohort-v1:a", CreatedAt: 4, State: store_turso.ViewGenerationBuilding,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 	if err := catalog.PublishViewGeneration(ctx, brokenRoot, 5); err != nil {
 		t.Fatal(err)
 	}
-	brokenHead, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	brokenHead, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: f.publisher.authority.GraphID,
 		CheckoutID: f.publisher.authority.Owner.CheckoutID, GenerationKind: "dedicated",
 		TreeOID: active.TreeOID, ConfigHash: active.ConfigHash,
@@ -150,7 +150,7 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 		DependencyRevision: "cohort-v1:b", BaseGenerationID: brokenRoot,
 		LayerID:              "dedicated-delta:broken",
 		LowerViewFingerprint: "dedicated:broken",
-		CreatedAt:            6, State: store_sqlite.ViewGenerationBuilding,
+		CreatedAt:            6, State: store_turso.ViewGenerationBuilding,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -193,13 +193,13 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 	brokenPolicy.LayerID, brokenPolicy.LowerViewFingerprint = mixedRow.LayerID, mixedRow.LowerViewFingerprint
 	brokenTarget := changedRevision
 	brokenTarget.ConfigHash = brokenPolicy.ConfigHash
-	if _, err := dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, brokenPolicy, brokenTarget); !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if _, err := dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, brokenPolicy, brokenTarget); !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("policy-broken ancestry admitted: %v", err)
 	}
 	// Ordering: this lower is revision-different AND policy-broken, so the two
 	// verdicts compete on the same row. The guard must win; if the degrade ran
 	// first the corrupt chain would come back as a silent (0, nil) full root.
-	if selected, err := dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, brokenHeadRow, changedRevision); !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if selected, err := dedicatedBaseParentForAdvance(ctx, catalog, f.publisher.authority, brokenHeadRow, changedRevision); !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("revision-different policy-broken ancestry was discarded as a full-root verdict: selected=%d err=%v", selected, err)
 	}
 	if err := check(); err != nil {
@@ -215,7 +215,7 @@ func TestDedicatedBaseAdvanceRevisionPlanningWritesNothing(t *testing.T) {
 // behind. It is fixture construction, not an assertion about production paths.
 func setDedicatedActiveGeneration(t *testing.T, ctx context.Context, path, graphID string, generationID int64) {
 	t.Helper()
-	db, err := sql.Open("sqlite", path)
+	db, err := tursotest.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestDedicatedBaseAdvanceNonHomogeneousChainStillPublishesAsRoot(t *testing.
 			// itself would have produced for that parent.
 			f.commitFile(t, "package dedicated\nfunc MixedChainMarker() int { return 1 }\n")
 			mixedTree := f.git(t, "rev-parse", "HEAD^{tree}")
-			mixedID, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+			mixedID, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 				OwnerKind: "dedicated_graph", GraphID: f.publisher.authority.GraphID,
 				CheckoutID: f.publisher.authority.Owner.CheckoutID, GenerationKind: "dedicated",
 				TreeOID: mixedTree, ConfigHash: f.identity.ConfigHash,
@@ -267,7 +267,7 @@ func TestDedicatedBaseAdvanceNonHomogeneousChainStillPublishesAsRoot(t *testing.
 				DependencyRevision: "cohort-v1:b", BaseGenerationID: rootID,
 				LayerID:              fmt.Sprintf("dedicated-delta:%d", rootID),
 				LowerViewFingerprint: fmt.Sprintf("dedicated:%s:%d", f.publisher.authority.GraphID, rootID),
-				CreatedAt:            2, State: store_sqlite.ViewGenerationBuilding,
+				CreatedAt:            2, State: store_turso.ViewGenerationBuilding,
 			})
 			if err != nil {
 				t.Fatal(err)

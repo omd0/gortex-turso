@@ -20,9 +20,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 )
 
@@ -38,25 +37,35 @@ import (
 // newer than this binary is always refused and retained. The caller must
 // hold the store lock. NewSharedServer passes true only after acquiring the
 // exclusive flock.
-func OpenBackend(name, path string, logger *zap.Logger, allowRebuild bool, observers ...store_sqlite.MigrationObserver) (graph.Store, func() error, error) {
+func OpenBackend(name, path string, logger *zap.Logger, allowRebuild bool, observers ...store_turso.MigrationObserver) (graph.Store, func() error, error) {
 	return openBackendWithUpgradeOption(name, path, logger, allowRebuild, nil, observers...)
 }
 
-func openBackendWithUpgradeOption(name, path string, logger *zap.Logger, allowRebuild bool, upgradeOption store_sqlite.Option, observers ...store_sqlite.MigrationObserver) (graph.Store, func() error, error) {
+func openBackendWithUpgradeOption(name, path string, logger *zap.Logger, allowRebuild bool, upgradeOption store_turso.Option, observers ...store_turso.MigrationObserver) (graph.Store, func() error, error) {
 	if err := checkBackend(name); err != nil {
 		return nil, nil, err
 	}
-	resolved, err := resolveBackendPath(path, "store.sqlite")
+	resolved, err := resolveBackendPath(path, "store.turso")
 	if err != nil {
 		return nil, nil, err
 	}
 	if logger != nil {
-		logger.Info("opening sqlite backend", zap.String("path", resolved))
+		logger.Info("opening turso backend", zap.String("path", resolved))
 	}
-	if upgradeOption == nil {
-		return openSqliteBackend(resolved, allowRebuild, observers...)
+	store, cleanup, err := openTursoBackendWithUpgradeOption(resolved, allowRebuild, upgradeOption, observers...)
+	if err != nil {
+		return nil, nil, err
 	}
-	return openSqliteBackendWithUpgradeOption(resolved, allowRebuild, upgradeOption, observers...)
+	if logger != nil {
+		if cw, ok := store.(graph.ConcurrentWriter); ok {
+			logger.Info("turso backend ready",
+				zap.String("path", resolved),
+				zap.String("journal_mode", "mvcc"),
+				zap.Int("max_concurrent_writers", cw.ConcurrentWriterLimit()),
+			)
+		}
+	}
+	return store, cleanup, nil
 }
 
 // checkBackend validates a requested backend name. It is split out of
@@ -64,16 +73,15 @@ func openBackendWithUpgradeOption(name, path string, logger *zap.Logger, allowRe
 // reject an unusable name before touching the lock or the filesystem.
 func checkBackend(name string) error {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "", "sqlite", "sqlite3":
+	case "", "turso":
 		return nil
+	case "sqlite", "sqlite3":
+		return errors.New("refusing to open SQLite store: native Turso backend required")
 	case "memory", "mem", "in-memory":
-		// Substituting sqlite here would write a caller who asked for a
-		// throwaway store into the shared database on disk. Name the
-		// replacement and let the caller choose the path instead.
-		return errors.New("the in-memory backend is retired; use --backend sqlite --backend-path <path> " +
+		return errors.New("the in-memory backend is retired; use --backend turso --backend-path <path> " +
 			"(a throwaway path gives the old ephemeral behaviour)")
 	default:
-		return fmt.Errorf("unknown backend %q (expected: sqlite)", name)
+		return fmt.Errorf("unknown backend %q (expected: turso)", name)
 	}
 }
 
@@ -106,51 +114,36 @@ func resolveBackendPath(in, filename string) (string, error) {
 // stack without opening SQLite. Detached startup needs this before exec so
 // SQLITE_TMPDIR is present in SQLite's process-start environment.
 func ResolveStorePath(path string) (string, error) {
-	return resolveBackendPath(path, "store.sqlite")
+	return resolveBackendPath(path, "store.turso")
 }
 
-// openSqliteBackend opens (or creates) the SQLite store at path. The
-// pure-Go modernc.org/sqlite driver keeps the binary CGo-free while still
-// getting a real query planner that drives the graph's secondary indexes.
-func openSqliteBackend(path string, allowRebuild bool, observers ...store_sqlite.MigrationObserver) (graph.Store, func() error, error) {
-	return openSqliteBackendWithUpgradeOption(path, allowRebuild, nil, observers...)
-}
-
-func openSqliteBackendWithUpgradeOption(path string, allowRebuild bool, upgradeOption store_sqlite.Option, observers ...store_sqlite.MigrationObserver) (graph.Store, func() error, error) {
-	var opts []store_sqlite.Option
-	if len(observers) > 0 && observers[0] != nil {
-		opts = append(opts, store_sqlite.WithMigrationObserver(observers[0]))
-	}
+func openTursoBackendWithUpgradeOption(path string, allowRebuild bool, upgradeOption store_turso.Option, observers ...store_turso.MigrationObserver) (graph.Store, func() error, error) {
+	var opts []store_turso.Option
 	if allowRebuild {
-		// Both need exclusive access to the store, which allowRebuild attests.
-		opts = append(opts, store_sqlite.WithRebuild(), store_sqlite.WithUpgradeBackup())
+		opts = append(opts, store_turso.WithRebuild())
 	}
 	if upgradeOption != nil {
 		opts = append(opts, upgradeOption)
 	}
-	s, err := store_sqlite.Open(path, opts...)
+	for _, obs := range observers {
+		if obs != nil {
+			opts = append(opts, store_turso.WithMigrationObserver(obs))
+		}
+	}
+	s, err := store_turso.Open(path, opts...)
 	if err != nil {
-		if errors.Is(err, store_sqlite.ErrSchemaTooNew) || errors.Is(err, store_sqlite.ErrInsufficientUpgradeSpace) {
-			// Restarting another process cannot make this binary compatible,
-			// nor free the disk space an upgrade needs.
-			return nil, nil, fmt.Errorf("open sqlite store at %q: %w", path, err)
-		}
-		hint := "if another gortex daemon is using this store, stop it first (`gortex daemon status` / `gortex daemon stop`)"
-		if pid, ok := daemon.RunningPID(); ok {
-			hint = fmt.Sprintf("a gortex daemon is already running (pid %d) — stop it with `gortex daemon stop`, or use `gortex daemon restart`", pid)
-		}
-		return nil, nil, fmt.Errorf("open sqlite store at %q: %w (%s)", path, err, hint)
+		return nil, nil, err
 	}
 	return s, s.Close, nil
 }
 
 // pruneStoreUpgradeBackups removes the pre-upgrade backups of storePath that
-// have outlived store_sqlite.UpgradeBackupRetention at now, along with any
+// have outlived store_turso.UpgradeBackupRetention at now, along with any
 // partial copy an interrupted upgrade left behind. The caller must hold the
 // store lock. Failures are logged, never fatal: a backup that cannot be
 // removed costs disk space, not correctness.
 func pruneStoreUpgradeBackups(storePath string, logger *zap.Logger, now time.Time) {
-	removed, err := store_sqlite.PruneUpgradeBackups(storePath, store_sqlite.UpgradeBackupRetention, now)
+	removed, err := store_turso.PruneUpgradeBackups(storePath, store_turso.UpgradeBackupRetention, now)
 	for _, path := range removed {
 		logger.Info("serverstack: removed expired store upgrade backup", zap.String("path", path))
 	}

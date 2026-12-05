@@ -9,13 +9,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A real held SQLite writer gate distinguishes context-capable dispatch from
 // the legacy checked API, which cannot return until that gate is released.
 func TestAddEdgesContextCancelsActualSQLiteAdmission(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "cochange.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "cochange.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	require.NoError(t, s.AddBatchChecked([]*graph.Node{

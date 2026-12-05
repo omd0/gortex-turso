@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // failedRetirementFixture builds one failed generation a fresh lifecycle
 // discovers as owed retirement work.
-func failedRetirementFixture(t *testing.T) (*store_sqlite.Store, int64, time.Time) {
+func failedRetirementFixture(t *testing.T) (*store_turso.Store, int64, time.Time) {
 	t.Helper()
 	fixture := newSparseBuildFlightFixture(t)
 	started := time.Now()
@@ -231,7 +231,7 @@ func TestDeferredRetirementParksAStillReferencedGeneration(t *testing.T) {
 	var offers int
 	lifecycle.retireOwedSlice = func(_ context.Context, id int64) error {
 		offers++
-		return fmt.Errorf("%w: generation %d", store_sqlite.ErrCatalogGenerationReferenced, id)
+		return fmt.Errorf("%w: generation %d", store_turso.ErrCatalogGenerationReferenced, id)
 	}
 	retired, pending, err := lifecycle.SweepDeferredRetirements(context.Background())
 	if retired != 0 || pending || err != nil || offers != 1 {

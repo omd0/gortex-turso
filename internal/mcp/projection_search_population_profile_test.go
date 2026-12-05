@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const projectionLatencyPendingComment = "\n// pending search comparison fixture\n"
@@ -92,7 +92,7 @@ func validateProjectionLatencyPopulationManifest(manifest projectionLatencyPopul
 // This setup-only census uses the same generation ownership rows as
 // SymbolFTSCount. It runs after Index returns and before pending publication,
 // warmup or timing; a token count or graph-node approximation cannot replace it.
-func projectionLatencyNativeMembership(ctx context.Context, store *store_sqlite.Store, count int) (string, error) {
+func projectionLatencyNativeMembership(ctx context.Context, store *store_turso.Store, count int) (string, error) {
 	ids := make([]string, 0, count)
 	var cursor int64
 	for {

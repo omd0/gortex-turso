@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -33,7 +33,7 @@ func TestCleanCensusReusesTheStoredCounts(t *testing.T) {
 	entry := config.RepoEntry{Path: root, Name: "repo"}
 	cm := newTestConfigManager(t)
 	cm.Global().ReplaceRepos([]config.RepoEntry{entry})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	seed := NewMultiIndexer(graph.Store(store), newTestRegistry(), search.NewNull(), cm, zap.NewNop())
@@ -59,7 +59,7 @@ func TestCleanCensusReusesTheStoredCounts(t *testing.T) {
 // A clean census with no stored state counts once and stores the count; the
 // next census reuses it.
 func TestCleanCensusWithNothingStoredCountsOnceAndStores(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch([]*graph.Node{
@@ -103,7 +103,7 @@ func TestChangedTreeDoesNotTakeTheStoredCensusCounts(t *testing.T) {
 	entry := config.RepoEntry{Path: root, Name: "repo"}
 	cm := newTestConfigManager(t)
 	cm.Global().ReplaceRepos([]config.RepoEntry{entry})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	seed := NewMultiIndexer(graph.Store(store), newTestRegistry(), search.NewNull(), cm, zap.NewNop())

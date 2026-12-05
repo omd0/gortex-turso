@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestFindFilesRuntimeScopedProjectionPreservesScopeAndOverlay(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "files.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "files.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{
@@ -77,7 +77,7 @@ func TestFindFilesRuntimeScopedProjectionPreservesScopeAndOverlay(t *testing.T) 
 }
 
 func TestContractCoreScopedProjectionOptionalTraits(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "traits.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "traits.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	reader := newContractCoreEdges(store, context.Background(), nil)

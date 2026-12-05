@@ -41,7 +41,7 @@ func newFixture(t *testing.T) *fixture {
 	f.pkg("internal/mcp", "import \"example.org/fixture/leaf\"\nfunc Value()int{return leaf.Value()}", "TestMCP")
 	f.pkg("internal/indexer", "func Value()int{return 42}", "TestIndexer")
 	f.write("internal/indexer/other_test.go", "package indexer\nimport \"testing\"\nfunc TestOtherIndexer(t *testing.T){}\nfunc TestWatchFixture(t *testing.T){}\n")
-	f.pkg("internal/graph/store_sqlite", "func Value()int{return 42}", "TestStore")
+	f.pkg("internal/graph/store_turso", "func Value()int{return 42}", "TestStore")
 	f.git("init", "-q", "-b", "main")
 	f.base = f.commit()
 	return f

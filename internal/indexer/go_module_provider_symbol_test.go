@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -24,7 +24,7 @@ func TestGoModuleDotlessProviderAddsSymbol(t *testing.T) {
 				writeFile(t, filepath.Join(caller, "main.go"), "package caller\nimport \""+mod+"\"\nfunc Caller() { library.NewFn() }\n")
 				writeFile(t, filepath.Join(library, "go.mod"), "module "+mod+"\n")
 				writeFile(t, filepath.Join(library, "lib.go"), "package library\nfunc Hello() {}\n")
-				s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, s.Close()) })
 				mi := NewMultiIndexer(s, newTestRegistry(), search.NewNull(), newTestConfigManager(t), zap.NewNop())

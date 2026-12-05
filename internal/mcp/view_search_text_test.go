@@ -7,7 +7,7 @@ import (
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -102,7 +102,7 @@ func TestSearchTextRefusesARoutedViewNothingIndexes(t *testing.T) {
 	stack := newViewStack(t)
 	// The view declares the capability the way a coordinator's generation
 	// does; what it lacks is the coordinator holding the checkout.
-	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_sqlite.ProducerStateComplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_turso.ProducerStateComplete)
 
 	res, err := stack.callHandler(t, stack.worktreeRoot, "search_text",
 		map[string]any{"query": "func Keeper"}, stack.srv.handleSearchText)

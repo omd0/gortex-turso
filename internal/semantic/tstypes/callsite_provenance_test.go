@@ -1,14 +1,14 @@
 package tstypes
 
 import (
-	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // Confirming a target is not enough: one caller can call that target at
@@ -47,7 +47,7 @@ func TestCallConfirmationKeepsRequestedCallsiteProvenance(t *testing.T) {
 							var s graph.Store = graph.New()
 							dbPath := filepath.Join(t.TempDir(), "calls.sqlite")
 							if sqlite {
-								disk, err := store_sqlite.Open(dbPath)
+								disk, err := store_turso.Open(dbPath)
 								if err != nil {
 									t.Fatal(err)
 								}
@@ -59,11 +59,11 @@ func TestCallConfirmationKeepsRequestedCallsiteProvenance(t *testing.T) {
 								if !sqlite {
 									return
 								}
-								if err := s.(*store_sqlite.Store).Close(); err != nil {
+								if err := s.(*store_turso.Store).Close(); err != nil {
 									t.Fatal(err)
 								}
 								if analyze {
-									db, err := sql.Open("sqlite", dbPath)
+									db, err := tursonative.OpenDB(dbPath, "index_method")
 									if err != nil {
 										t.Fatal(err)
 									}
@@ -76,7 +76,7 @@ func TestCallConfirmationKeepsRequestedCallsiteProvenance(t *testing.T) {
 										t.Fatal(closeErr)
 									}
 								}
-								disk, err := store_sqlite.Open(dbPath)
+								disk, err := store_turso.Open(dbPath)
 								if err != nil {
 									t.Fatal(err)
 								}
@@ -85,7 +85,7 @@ func TestCallConfirmationKeepsRequestedCallsiteProvenance(t *testing.T) {
 							reopen(true)
 							t.Cleanup(func() {
 								if sqlite {
-									if err := s.(*store_sqlite.Store).Close(); err != nil {
+									if err := s.(*store_turso.Store).Close(); err != nil {
 										t.Error(err)
 									}
 								}

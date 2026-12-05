@@ -2,12 +2,12 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testdsn"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The durable half of commit-layer reuse.
@@ -220,7 +220,7 @@ func TestStoredCommitLayerReuseWritesOnlyTheCacheEviction(t *testing.T) {
 	if !found {
 		t.Fatalf("the adopted generation %d is gone", generationB)
 	}
-	if !servableGeneration(adopted.State) || adopted.State != store_sqlite.ViewGenerationReady {
+	if !servableGeneration(adopted.State) || adopted.State != store_turso.ViewGenerationReady {
 		t.Fatalf("the adoption moved generation %d to %s", generationB, adopted.State)
 	}
 
@@ -302,7 +302,7 @@ func TestCoordinatorNeverAdoptsALayerBuiltOverAnotherBase(t *testing.T) {
 func installCheckoutLayerWriteAudit(t *testing.T, path string) func(*testing.T) int {
 	t.Helper()
 	ctx := context.Background()
-	db, err := sql.Open("sqlite", path)
+	db, err := tursotest.Open(path)
 	if err != nil {
 		t.Fatalf("open the store for instrumentation: %v", err)
 	}
@@ -335,7 +335,7 @@ func installCheckoutLayerWriteAudit(t *testing.T, path string) func(*testing.T) 
 	}
 	return func(t *testing.T) int {
 		t.Helper()
-		probe, err := sql.Open("sqlite", testdsn.FileURI(path, "mode=ro"))
+		probe, err := tursotest.Open(testdsn.FileURI(path, "mode=ro"))
 		if err != nil {
 			t.Fatalf("open the audit probe: %v", err)
 		}
@@ -371,8 +371,8 @@ func TestStoredCommitLayerIdentityRecheckRefusesAForeignRow(t *testing.T) {
 		DependencyRevision: "dep",
 	}
 	key := generationIdentityKey(identity)
-	match := store_sqlite.ViewGeneration{
-		GenerationID: 42, State: store_sqlite.ViewGenerationReady,
+	match := store_turso.ViewGeneration{
+		GenerationID: 42, State: store_turso.ViewGenerationReady,
 		OwnerKind: identity.OwnerKind, GraphID: identity.GraphID, LayerID: identity.LayerID,
 		CheckoutID: identity.CheckoutID, GenerationKind: identity.GenerationKind,
 		BaseGenerationID: identity.BaseGenerationID, LowerViewFingerprint: identity.LowerViewFingerprint,
@@ -380,61 +380,61 @@ func TestStoredCommitLayerIdentityRecheckRefusesAForeignRow(t *testing.T) {
 		ConfigHash: identity.ConfigHash, ExtractorVersions: identity.ExtractorVersions,
 		ResolverVersion: identity.ResolverVersion, DependencyRevision: identity.DependencyRevision,
 	}
-	if got, ok := selectReusableCommitGeneration([]store_sqlite.ViewGeneration{match}, key); !ok || got != 42 {
+	if got, ok := selectReusableCommitGeneration([]store_turso.ViewGeneration{match}, key); !ok || got != 42 {
 		t.Fatalf("the matching row was not selected: %d/%v", got, ok)
 	}
 
 	// One column at a time, each a different build: every one of the thirteen
 	// the key renders must be refused on its own.
-	foreign := map[string]func(*store_sqlite.ViewGeneration){
-		"owner_kind":             func(r *store_sqlite.ViewGeneration) { r.OwnerKind = "ref_view" },
-		"graph_id":               func(r *store_sqlite.ViewGeneration) { r.GraphID = "graph-2" },
-		"layer_id":               func(r *store_sqlite.ViewGeneration) { r.LayerID = "commit-wt-2" },
-		"checkout_id":            func(r *store_sqlite.ViewGeneration) { r.CheckoutID = "wt-2" },
-		"generation_kind":        func(r *store_sqlite.ViewGeneration) { r.GenerationKind = "dirty" },
-		"base_generation_id":     func(r *store_sqlite.ViewGeneration) { r.BaseGenerationID = 8 },
-		"lower_view_fingerprint": func(r *store_sqlite.ViewGeneration) { r.LowerViewFingerprint = "other-base" },
-		"tree_oid":               func(r *store_sqlite.ViewGeneration) { r.TreeOID = "tree-b" },
-		"provenance_commit_oid":  func(r *store_sqlite.ViewGeneration) { r.ProvenanceCommitOID = "commit-b" },
-		"config_hash":            func(r *store_sqlite.ViewGeneration) { r.ConfigHash = "cfg-2" },
-		"extractor_versions":     func(r *store_sqlite.ViewGeneration) { r.ExtractorVersions = "ex-2" },
-		"resolver_version":       func(r *store_sqlite.ViewGeneration) { r.ResolverVersion = "rv-2" },
-		"dependency_revision":    func(r *store_sqlite.ViewGeneration) { r.DependencyRevision = "dep-2" },
+	foreign := map[string]func(*store_turso.ViewGeneration){
+		"owner_kind":             func(r *store_turso.ViewGeneration) { r.OwnerKind = "ref_view" },
+		"graph_id":               func(r *store_turso.ViewGeneration) { r.GraphID = "graph-2" },
+		"layer_id":               func(r *store_turso.ViewGeneration) { r.LayerID = "commit-wt-2" },
+		"checkout_id":            func(r *store_turso.ViewGeneration) { r.CheckoutID = "wt-2" },
+		"generation_kind":        func(r *store_turso.ViewGeneration) { r.GenerationKind = "dirty" },
+		"base_generation_id":     func(r *store_turso.ViewGeneration) { r.BaseGenerationID = 8 },
+		"lower_view_fingerprint": func(r *store_turso.ViewGeneration) { r.LowerViewFingerprint = "other-base" },
+		"tree_oid":               func(r *store_turso.ViewGeneration) { r.TreeOID = "tree-b" },
+		"provenance_commit_oid":  func(r *store_turso.ViewGeneration) { r.ProvenanceCommitOID = "commit-b" },
+		"config_hash":            func(r *store_turso.ViewGeneration) { r.ConfigHash = "cfg-2" },
+		"extractor_versions":     func(r *store_turso.ViewGeneration) { r.ExtractorVersions = "ex-2" },
+		"resolver_version":       func(r *store_turso.ViewGeneration) { r.ResolverVersion = "rv-2" },
+		"dependency_revision":    func(r *store_turso.ViewGeneration) { r.DependencyRevision = "dep-2" },
 	}
 	for column, mutate := range foreign {
 		row := match
 		row.GenerationID = 43
 		mutate(&row)
-		if got, ok := selectReusableCommitGeneration([]store_sqlite.ViewGeneration{row}, key); ok {
+		if got, ok := selectReusableCommitGeneration([]store_turso.ViewGeneration{row}, key); ok {
 			t.Fatalf("a row differing only in %s was routed as generation %d", column, got)
 		}
 		// The same foreign row ahead of a real one must be skipped, not fatal:
 		// the guard refuses a candidate, it does not abandon the lookup.
-		if got, ok := selectReusableCommitGeneration([]store_sqlite.ViewGeneration{row, match}, key); !ok || got != 42 {
+		if got, ok := selectReusableCommitGeneration([]store_turso.ViewGeneration{row, match}, key); !ok || got != 42 {
 			t.Fatalf("a foreign %s row hid the matching one: %d/%v", column, got, ok)
 		}
 	}
 
 	// And a row with this exact identity that cannot be served is refused for
 	// the other half of the same guard.
-	for _, state := range []store_sqlite.ViewGenerationState{
-		store_sqlite.ViewGenerationBuilding,
-		store_sqlite.ViewGenerationRetiring,
-		store_sqlite.ViewGenerationFailed,
+	for _, state := range []store_turso.ViewGenerationState{
+		store_turso.ViewGenerationBuilding,
+		store_turso.ViewGenerationRetiring,
+		store_turso.ViewGenerationFailed,
 	} {
 		row := match
 		row.State = state
-		if got, ok := selectReusableCommitGeneration([]store_sqlite.ViewGeneration{row}, key); ok {
+		if got, ok := selectReusableCommitGeneration([]store_turso.ViewGeneration{row}, key); ok {
 			t.Fatalf("a %s generation was routed as %d", state, got)
 		}
 	}
-	for _, state := range []store_sqlite.ViewGenerationState{
-		store_sqlite.ViewGenerationReady,
-		store_sqlite.ViewGenerationSuperseded,
+	for _, state := range []store_turso.ViewGenerationState{
+		store_turso.ViewGenerationReady,
+		store_turso.ViewGenerationSuperseded,
 	} {
 		row := match
 		row.State = state
-		if _, ok := selectReusableCommitGeneration([]store_sqlite.ViewGeneration{row}, key); !ok {
+		if _, ok := selectReusableCommitGeneration([]store_turso.ViewGeneration{row}, key); !ok {
 			t.Fatalf("a %s generation was refused", state)
 		}
 	}

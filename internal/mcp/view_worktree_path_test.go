@@ -11,7 +11,7 @@ import (
 	mcpgo "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -166,7 +166,7 @@ func TestWorktreePathSelectorDoesNotMatchSiblingPrefix(t *testing.T) {
 
 func TestWorktreePathSelectorKeepsUnavailableFileReadStrict(t *testing.T) {
 	stack := newViewStack(t)
-	stack.setWorktreeState(t, store_sqlite.CheckoutStateRemovalGrace)
+	stack.setWorktreeState(t, store_turso.CheckoutStateRemovalGrace)
 	var reader graph.Reader
 	res, err := stack.callWithView(t, stack.repoRoot, "read_file", map[string]any{
 		"view": map[string]any{"kind": "worktree", "path": stack.worktreeRoot},

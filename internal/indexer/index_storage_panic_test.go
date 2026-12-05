@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // panicBeginBulkStore injects a legacy store panic from indexCtxRaw's deferred
 // shadow drain. That is the same synchronous boundary at which a durable
 // backend used to let SQLITE_FULL escape a cold-index worker goroutine.
 type panicBeginBulkStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	panicValue any
 }
 
@@ -23,7 +23,7 @@ func (s *panicBeginBulkStore) BeginBulkLoad() {
 
 func (*panicBeginBulkStore) FlushBulk() error { return nil }
 
-func indexCtxRawStorageError(t testing.TB) (*store_sqlite.Store, *store_sqlite.StorageError) {
+func indexCtxRawStorageError(t testing.TB) (*store_turso.Store, *store_turso.StorageError) {
 	t.Helper()
 	store := builderOpenStore(t, "index-ctx-raw-storage-error")
 	err := store.AddBatchChecked([]*graph.Node{{
@@ -34,7 +34,7 @@ func indexCtxRawStorageError(t testing.TB) (*store_sqlite.Store, *store_sqlite.S
 	if err == nil {
 		t.Fatal("unsupported metadata unexpectedly produced no storage error")
 	}
-	var storageErr *store_sqlite.StorageError
+	var storageErr *store_turso.StorageError
 	if !errors.As(err, &storageErr) {
 		t.Fatalf("storage error = %T %v, want *StorageError", err, err)
 	}
@@ -50,7 +50,7 @@ func TestIndexCtxRawConvertsStoragePanicToError(t *testing.T) {
 	if result != nil {
 		t.Fatalf("result = %+v, want nil after storage panic", result)
 	}
-	var typed *store_sqlite.StorageError
+	var typed *store_turso.StorageError
 	if !errors.As(err, &typed) {
 		t.Fatalf("indexCtxRaw error = %T %v, want *StorageError", err, err)
 	}

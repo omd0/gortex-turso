@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractLinkedInputCaptureReopensCurrentCheckoutAncestry(t *testing.T) {
@@ -74,10 +74,10 @@ func TestContractLinkedInputCaptureKeepsCompanionPositiveAbsence(t *testing.T) {
 		}
 	}
 	require.True(t, absent, "selected positive namespace absence participates in the exact vector")
-	reader, ok := inputs.SourceReaders()["companion"].(*store_sqlite.Store)
+	reader, ok := inputs.SourceReaders()["companion"].(*store_turso.Store)
 	require.True(t, ok, "the actual companion source is native despite its positive absence witness")
 	require.Zero(t, reader.ViewGeneration())
-	var handles []*store_sqlite.Store
+	var handles []*store_turso.Store
 	for _, witness := range inputs.Witnesses {
 		if witness.State.RepoPrefix == "companion" {
 			handles = append(handles, f.store.AtGeneration(witness.GenerationID))

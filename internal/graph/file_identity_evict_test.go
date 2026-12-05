@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The alias bucket also contains shared coverage targets. Removing that bucket
@@ -20,7 +20,7 @@ func TestFileIdentityEvictionPreservesSharedAliasTargets(t *testing.T) {
 			case "memory":
 				store = graph.New()
 			case "sqlite":
-				disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+				disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, disk.Close()) })
 				store = disk

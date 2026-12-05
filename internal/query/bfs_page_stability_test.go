@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // buildMixedKindCallers writes one hot symbol with callerCount callers
@@ -54,7 +54,7 @@ func TestCappedFilteredBFSPageBackendParity(t *testing.T) {
 	mem := graph.New()
 	memID := buildMixedKindCallers(mem, 12)
 
-	sqlite, err := store_sqlite.Open(filepath.Join(t.TempDir(), "bfs.sqlite"))
+	sqlite, err := store_turso.Open(filepath.Join(t.TempDir(), "bfs.sqlite"))
 	require.NoError(t, err)
 	defer sqlite.Close()
 	sqliteID := buildMixedKindCallers(sqlite, 12)

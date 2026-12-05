@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -153,7 +153,7 @@ func TestCheckoutMutationRefusalIncarnationAndFullRouteIdentity(t *testing.T) {
 	route := f.route()
 	// Catalog upsert can reuse an epoch. Even then a different state/route is
 	// not the one whose admission failed.
-	route.State = store_sqlite.RoutePending
+	route.State = store_turso.RoutePending
 	if writeErr := l.catalog.UpsertCheckoutRoute(t.Context(), route); writeErr != nil {
 		t.Fatal(writeErr)
 	}
@@ -201,7 +201,7 @@ func TestCheckoutMutationRefusalFailureThenSameEpochReplacementBeforeCapture(t *
 	// Admission observed before, then failed. Delay the OUTER error capture
 	// until a same-epoch catalog replacement has already landed.
 	failed := withMutationRefusalRoute(ErrCheckoutMutationStale, before)
-	replacementID, _, beginErr := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	replacementID, _, beginErr := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: f.graphID, CheckoutID: f.checkoutID,
 		LayerID: "same-epoch-refusal-replacement", GenerationKind: DirtyLayerGenerationKind,
 		BaseGenerationID: before.CommitGenerationID, CreatedAt: time.Now().Unix(),

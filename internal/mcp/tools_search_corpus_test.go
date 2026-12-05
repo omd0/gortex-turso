@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
@@ -28,7 +28,7 @@ import (
 // ones as the only thing between the fixture and a silent pass.
 func newFTSServer(t *testing.T, dir string, cfg config.IndexConfig) *Server {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -43,7 +43,7 @@ func newFTSServer(t *testing.T, dir string, cfg config.IndexConfig) *Server {
 }
 
 // requireSymbolFTS fails unless the store's symbol corpus holds something.
-func requireSymbolFTS(t *testing.T, store *store_sqlite.Store) {
+func requireSymbolFTS(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	count, err := store.SymbolFTSCount()
 	require.NoError(t, err)

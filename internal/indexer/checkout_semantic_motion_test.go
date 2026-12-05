@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
@@ -131,7 +131,7 @@ func TestVerifiedSemanticMotionCancelsOnlyAttemptAndPublishesTicket(t *testing.T
 	require.NoError(t, err)
 	failed, found := f.generation(p.generation.Load())
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, failed.State, "the canceled private generation cannot be served or chained")
+	require.Equal(t, store_turso.ViewGenerationFailed, failed.State, "the canceled private generation cannot be served or chained")
 	require.NotEqual(t, p.generation.Load(), f.route().DirtyGenerationID)
 	row, _ := f.generation(f.route().DirtyGenerationID)
 	require.Equal(t, after.Fingerprint, row.LowerViewFingerprint)

@@ -17,7 +17,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -37,7 +37,7 @@ import (
 // restoreBuild is one sample-pinned build of repoDir against before, on the
 // daemon's builder shape (the contract-core runtime). saver, when set, is
 // armed on the Go extractor; barrier runs at the prepublish fence.
-func restoreBuild(t *testing.T, store *store_sqlite.Store, repoDir string, sampler *gitstate.DirtySampler, before gitstate.DirtySnapshot, saver *savingExtractor, barrier func()) (int64, error) {
+func restoreBuild(t *testing.T, store *store_turso.Store, repoDir string, sampler *gitstate.DirtySampler, before gitstate.DirtySnapshot, saver *savingExtractor, barrier func()) (int64, error) {
 	t.Helper()
 	builder := builderNewBuilder(store)
 	if saver != nil {
@@ -159,7 +159,7 @@ func TestAFileTheSampleHoldsDeletedReadAndDeletedAgainTearsTheBuild(t *testing.T
 // the only target present, with a Go edit and a script edit in the working
 // tree. The alias collection is loaded (and cached) before the sample, so the
 // build resolves the import through the cached collection's existence probes.
-func tsAliasCheckout(t *testing.T, store *store_sqlite.Store) string {
+func tsAliasCheckout(t *testing.T, store *store_turso.Store) string {
 	t.Helper()
 	builderIsolateGit(t)
 	repoDir := builderTempDir(t, "checkout")
@@ -537,7 +537,7 @@ func newSideInputBase(t *testing.T) *sideInputBase {
 	if err := os.WriteFile(copyPath, db, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	copyStore, err := store_sqlite.Open(copyPath)
+	copyStore, err := store_turso.Open(copyPath)
 	if err != nil {
 		t.Fatalf("open the main-only base snapshot: %v", err)
 	}
@@ -574,7 +574,7 @@ func (b *sideInputBase) commit(t *testing.T) string {
 
 // checkout is sideInputCheckout over a private copy of the base: a committed
 // checkout, its store, and the same two working-tree edits.
-func (b *sideInputBase) checkout(t *testing.T, name string) (*store_sqlite.Store, string) {
+func (b *sideInputBase) checkout(t *testing.T, name string) (*store_turso.Store, string) {
 	t.Helper()
 	repoDir := b.commit(t)
 	path := filepath.Join(t.TempDir(), name+".sqlite")

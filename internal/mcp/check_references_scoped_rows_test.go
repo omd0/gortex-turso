@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -24,7 +24,7 @@ import (
 // so the handler takes its production path. Whole-store reads are counted per
 // call; every other counted read records the rows it returned, per method.
 type importerReadCounter struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	tally *importerReadTally
 }
 
@@ -34,7 +34,7 @@ type importerReadTally struct {
 	rows  map[string]int
 }
 
-func newImporterReadCounter(store *store_sqlite.Store) *importerReadCounter {
+func newImporterReadCounter(store *store_turso.Store) *importerReadCounter {
 	return &importerReadCounter{Store: store, tally: &importerReadTally{scans: map[string]int{}, rows: map[string]int{}}}
 }
 
@@ -219,7 +219,7 @@ const (
 // file identity from two files and a test, and by a symbol of the file from
 // a fourth. Every repository uses the same names and repository-relative
 // paths, in one workspace.
-func addImporterRowsRepo(t *testing.T, store *store_sqlite.Store, repo string) {
+func addImporterRowsRepo(t *testing.T, store *store_turso.Store, repo string) {
 	t.Helper()
 	path := func(local string) string { return repo + "/" + local }
 	node := func(id, name string, kind graph.NodeKind, file string) *graph.Node {
@@ -251,7 +251,7 @@ func addImporterRowsRepo(t *testing.T, store *store_sqlite.Store, repo string) {
 // importingFilesOracle answers check_references' importing files the way the
 // handler did before the capability existed: every import edge in the store
 // whose target is the file or one of its symbols, unscoped.
-func importingFilesOracle(store *store_sqlite.Store, path string) []string {
+func importingFilesOracle(store *store_turso.Store, path string) []string {
 	seen := map[string]bool{}
 	files := []string{}
 	for _, edge := range store.AllEdges() {

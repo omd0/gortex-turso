@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-var raceFlags = []string{"-race", "-gcflags=modernc.org/sqlite/lib=-race=false", "-gcflags=modernc.org/libc/...=-race=false"}
+var raceFlags = []string{"-race"}
 var coverFlags = []string{"-cover", "-covermode=atomic"}
 var darwinRaceTests = regexp.MustCompile(`Watch|Storm|Realtime|Poller`)
 

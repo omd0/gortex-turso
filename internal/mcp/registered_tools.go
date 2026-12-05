@@ -6,7 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -27,7 +27,7 @@ var (
 // mutate the cache.
 func RegisteredToolNames() []string {
 	registeredToolNamesOnce.Do(func() {
-		st, err := store_sqlite.Open(":memory:")
+		st, err := store_turso.Open(":memory:")
 		if err != nil {
 			return
 		}

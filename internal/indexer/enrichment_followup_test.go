@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -61,7 +61,7 @@ func TestEnrichmentFollowupParityBeforeAndAfter(t *testing.T) {
 		// semantic index of this working tree as the view after it (the
 		// follow-up writes generations, never the tree), so the index is built
 		// once: by the after-check when there is one, here otherwise.
-		var clean *store_sqlite.Store
+		var clean *store_turso.Store
 		checkBefore := func() {
 			if clean == nil {
 				clean = followupCleanIndex(t, label, f.worktree, builderIndexSemantic(mgr))
@@ -111,7 +111,7 @@ func TestEnrichmentFollowupParityBeforeAndAfter(t *testing.T) {
 
 // followupCleanIndex is a clean index of repoDir, built by index into a store
 // of its own.
-func followupCleanIndex(t *testing.T, label, repoDir string, index func(testing.TB, *store_sqlite.Store, string)) *store_sqlite.Store {
+func followupCleanIndex(t *testing.T, label, repoDir string, index func(testing.TB, *store_turso.Store, string)) *store_turso.Store {
 	t.Helper()
 	clean := builderOpenStore(t, "followup-marker-clean-"+strings.NewReplacer("/", "-", " ", "-").Replace(label))
 	index(t, clean, repoDir)
@@ -121,8 +121,8 @@ func followupCleanIndex(t *testing.T, label, repoDir string, index func(testing.
 // followupCapturingIndex is index, also handing back the store it filled, so
 // a clean index kindParityCheckIndexed builds can serve another comparison of
 // the same working tree.
-func followupCapturingIndex(index func(testing.TB, *store_sqlite.Store, string), into **store_sqlite.Store) func(testing.TB, *store_sqlite.Store, string) {
-	return func(t testing.TB, store *store_sqlite.Store, dir string) {
+func followupCapturingIndex(index func(testing.TB, *store_turso.Store, string), into **store_turso.Store) func(testing.TB, *store_turso.Store, string) {
+	return func(t testing.TB, store *store_turso.Store, dir string) {
 		t.Helper()
 		index(t, store, dir)
 		*into = store
@@ -259,14 +259,14 @@ func containsString(list []string, s string) bool {
 // later deferring layer owes a cleared path again.
 func TestDerivedDebtFromProducerRows(t *testing.T) {
 	deferred := func(g int64, paths ...string) derivedDebtLayer {
-		return derivedDebtLayer{generation: g, createdAt: time.Unix(g, 0), covered: paths, rows: map[string]store_sqlite.ProducerCompleteness{
-			string(graphview.CapSemantic):   {Producer: string(graphview.CapSemantic), State: store_sqlite.ProducerStateIncomplete, Reason: graphview.ReasonDeferredToFollowup},
-			string(graphview.CapSimilarity): {Producer: string(graphview.CapSimilarity), State: store_sqlite.ProducerStateIncomplete, Reason: "near-duplicate detection ranks bodies against a corpus"},
+		return derivedDebtLayer{generation: g, createdAt: time.Unix(g, 0), covered: paths, rows: map[string]store_turso.ProducerCompleteness{
+			string(graphview.CapSemantic):   {Producer: string(graphview.CapSemantic), State: store_turso.ProducerStateIncomplete, Reason: graphview.ReasonDeferredToFollowup},
+			string(graphview.CapSimilarity): {Producer: string(graphview.CapSimilarity), State: store_turso.ProducerStateIncomplete, Reason: "near-duplicate detection ranks bodies against a corpus"},
 		}}
 	}
 	complete := func(g int64, paths ...string) derivedDebtLayer {
-		return derivedDebtLayer{generation: g, createdAt: time.Unix(g, 0), covered: paths, rows: map[string]store_sqlite.ProducerCompleteness{
-			string(graphview.CapSemantic): {Producer: string(graphview.CapSemantic), State: store_sqlite.ProducerStateComplete},
+		return derivedDebtLayer{generation: g, createdAt: time.Unix(g, 0), covered: paths, rows: map[string]store_turso.ProducerCompleteness{
+			string(graphview.CapSemantic): {Producer: string(graphview.CapSemantic), State: store_turso.ProducerStateComplete},
 		}}
 	}
 	debt := derivedDebt([]derivedDebtLayer{deferred(1, "r/a.go", "r/b.go"), complete(2, "r/a.go"), deferred(3, "r/c.go")})

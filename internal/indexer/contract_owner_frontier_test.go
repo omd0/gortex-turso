@@ -14,8 +14,9 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -85,7 +86,7 @@ func testBridgeRegistryRestartFileDeletion(t *testing.T, sameRepo bool) {
 	fileB := filepath.Join(rootB, "consumer.go")
 	require.NoError(t, os.WriteFile(fileB, []byte("package fixture\nfunc Consume() {}\n"), 0o600))
 	storePath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(storePath)
+	store, err := store_turso.Open(storePath)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if store != nil {
@@ -128,7 +129,7 @@ func testBridgeRegistryRestartFileDeletion(t *testing.T, sameRepo bool) {
 	beforeB := bridgeDeletionOwnerSnapshot(t, store, consumer)
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(storePath)
+	store, err = store_turso.Open(storePath)
 	require.NoError(t, err)
 	idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
 	idx.SetRepoPrefix(provider.RepoPrefix)
@@ -166,7 +167,7 @@ func testBridgeRegistryRestartFileDeletion(t *testing.T, sameRepo bool) {
 	idx = nil
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(storePath)
+	store, err = store_turso.Open(storePath)
 	require.NoError(t, err)
 	assert.NotNil(t, store.GetNode(provider.ID), "shared canonical preservation is durable")
 	afterReopenB := bridgeDeletionOwnerSnapshot(t, store, consumer)
@@ -198,7 +199,7 @@ func testBridgeRegistryRestartFileDeletion(t *testing.T, sameRepo bool) {
 	idx = nil
 	require.NoError(t, store.Close())
 	store = nil
-	db, err := sql.Open("sqlite", storePath)
+	db, err := tursotest.Open(storePath)
 	require.NoError(t, err)
 	defer db.Close()
 	var canonicalNodes, incidentEdges int
@@ -214,7 +215,7 @@ func TestBridgeRegistryRestartOffFileCanonicalDeletionPlansContractReconcile(t *
 	require.NoError(t, os.WriteFile(filepath.Join(root, relativeA), []byte("package fixture\nfunc Provide() {}\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "consumer.go"), []byte("package fixture\nfunc Consume() {}\n"), 0o600))
 	storePath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(storePath)
+	store, err := store_turso.Open(storePath)
 	require.NoError(t, err)
 	var idx *Indexer
 	t.Cleanup(func() {
@@ -283,7 +284,7 @@ func TestBridgeRegistryRestartOffFileCanonicalDeletionPlansContractReconcile(t *
 	idx = nil
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(storePath)
+	store, err = store_turso.Open(storePath)
 	require.NoError(t, err)
 	idx = New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
 	idx.SetRepoPrefix(provider.RepoPrefix)
@@ -398,7 +399,7 @@ func TestBridgeRegistryRegisteredRestartDispatchPreservesSurvivors(t *testing.T)
 	manager, err := config.NewConfigManager(configPath)
 	require.NoError(t, err)
 	dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	var idx *Indexer
 	t.Cleanup(func() {
@@ -464,7 +465,7 @@ func TestBridgeRegistryRegisteredRestartDispatchPreservesSurvivors(t *testing.T)
 	idx = nil
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(dbPath)
+	store, err = store_turso.Open(dbPath)
 	require.NoError(t, err)
 	mi = NewMultiIndexer(store, newTestRegistry(), search.NewNull(), manager, zap.NewNop())
 	_, err = mi.ReconcileRepoCtx(ctx, entry, store.LoadFileMtimes("fixture"))
@@ -551,7 +552,7 @@ func contractFTSRowsForID(t *testing.T, db *sql.DB, id string) []string {
 }
 
 type contractFTSEvictionFixture struct {
-	store              *store_sqlite.Store
+	store              *store_turso.Store
 	db                 *sql.DB
 	idx                *Indexer
 	root               string
@@ -567,10 +568,10 @@ func newContractFTSEvictionFixture(t *testing.T) contractFTSEvictionFixture {
 	// the smallest file) and lives in A's node-file eviction frontier.
 	require.NoError(t, os.WriteFile(filepath.Join(root, "reader.go"), []byte("package fixture\nfunc Consume() {}\n"), 0o600))
 	storePath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(storePath)
+	store, err := store_turso.Open(storePath)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	db, err := sql.Open("sqlite", storePath)
+	db, err := tursotest.Open(storePath)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())

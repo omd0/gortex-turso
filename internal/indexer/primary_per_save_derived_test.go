@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -34,7 +34,7 @@ import (
 // builds a fresh registry: no extractor is shared.
 
 // indexWithRegistry is builderIndex through reg.
-func indexWithRegistry(t testing.TB, store *store_sqlite.Store, dir string, reg *parser.Registry) {
+func indexWithRegistry(t testing.TB, store *store_turso.Store, dir string, reg *parser.Registry) {
 	t.Helper()
 	idx := New(store, reg, config.Default().Index, zap.NewNop())
 	defer idx.Close()
@@ -47,7 +47,7 @@ func indexWithRegistry(t testing.TB, store *store_sqlite.Store, dir string, reg 
 }
 
 // goIndex is builderIndex for a fixture whose whole source inventory is Go.
-func goIndex(t testing.TB, store *store_sqlite.Store, dir string) {
+func goIndex(t testing.TB, store *store_turso.Store, dir string) {
 	t.Helper()
 	indexWithRegistry(t, store, dir, builderGoRegistry())
 }
@@ -61,7 +61,7 @@ func goTSRegistry() *parser.Registry {
 }
 
 // builderWithRegistry is builderNewBuilder through reg.
-func builderWithRegistry(store *store_sqlite.Store, reg *parser.Registry) *SparseGenerationBuilder {
+func builderWithRegistry(store *store_turso.Store, reg *parser.Registry) *SparseGenerationBuilder {
 	return &SparseGenerationBuilder{Store: store, Registry: reg, Config: config.Default().Index, Logger: zap.NewNop()}
 }
 
@@ -267,7 +267,7 @@ func (s *Store) Name() string { return s.name }
 `,
 }
 
-func capabilityRows(t *testing.T, store *store_sqlite.Store) []string {
+func capabilityRows(t *testing.T, store *store_turso.Store) []string {
 	t.Helper()
 	var rows []string
 	for _, kind := range []graph.EdgeKind{graph.EdgeAccessesField, graph.EdgeReadsEnv, graph.EdgeExecutesProcess} {

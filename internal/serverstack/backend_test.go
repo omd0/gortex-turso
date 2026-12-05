@@ -22,7 +22,7 @@ func TestOpenBackend_MemoryIsRetired(t *testing.T) {
 			t.Errorf("OpenBackend(%q): store must be nil on error, got %T", name, store)
 		}
 		msg := err.Error()
-		for _, want := range []string{"retired", "--backend sqlite", "--backend-path"} {
+		for _, want := range []string{"retired", "--backend turso", "--backend-path"} {
 			if !strings.Contains(msg, want) {
 				t.Errorf("OpenBackend(%q): error %q should mention %q", name, msg, want)
 			}
@@ -47,19 +47,22 @@ func TestOpenBackend_EmptyNameOpensSqlite(t *testing.T) {
 	}
 }
 
-// TestOpenBackend_SqliteOpensFile asserts the sqlite backend opens (and
-// creates) a store at the resolved path.
-func TestOpenBackend_SqliteOpensFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "store.sqlite")
-	store, cleanup, err := OpenBackend("sqlite", path, zap.NewNop(), true)
+// TestOpenBackend_TursoOpensFile asserts the turso backend opens (and
+// creates) a store at the resolved path, while explicit sqlite is refused.
+func TestOpenBackend_TursoOpensFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.turso")
+	store, cleanup, err := OpenBackend("turso", path, zap.NewNop(), true)
 	if err != nil {
-		t.Fatalf("OpenBackend(sqlite): %v", err)
+		t.Fatalf("OpenBackend(turso): %v", err)
 	}
 	if store == nil {
-		t.Fatal("nil sqlite store")
+		t.Fatal("nil turso store")
 	}
 	if err := cleanup(); err != nil {
-		t.Fatalf("close sqlite backend: %v", err)
+		t.Fatalf("close turso backend: %v", err)
+	}
+	if s, _, err := OpenBackend("sqlite", path, zap.NewNop(), true); err == nil {
+		t.Fatalf("OpenBackend(sqlite) succeeded unexpectedly: %T", s)
 	}
 }
 

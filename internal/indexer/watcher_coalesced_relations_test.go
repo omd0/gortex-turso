@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"go.uber.org/zap"
@@ -28,7 +28,7 @@ func TestOverlappingToolReceiptsResolveEarlierNewSameFileCalls(t *testing.T) {
 	first := base + "func Earlier() { Target() }\n"
 	last := first + "func Later() { Target() }\n"
 	require.NoError(t, os.WriteFile(path, []byte(base), 0600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "coalesced.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "coalesced.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	core, logs := observer.New(zap.DebugLevel)

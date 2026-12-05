@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -1004,8 +1004,8 @@ type phaseWriteSource struct {
 	txns atomic.Int64
 }
 
-func (s *phaseWriteSource) WriteMark() store_sqlite.VFSIOMark {
-	return store_sqlite.VFSIOMark{Available: true, Transactions: s.txns.Load()}
+func (s *phaseWriteSource) WriteMark() store_turso.VFSIOMark {
+	return store_turso.VFSIOMark{Available: true, Transactions: s.txns.Load()}
 }
 func TestIncrementalPhaseWriteSourceRetargetAndExplicitOverride(t *testing.T) {
 	a := &phaseWriteSource{Store: graph.New()}

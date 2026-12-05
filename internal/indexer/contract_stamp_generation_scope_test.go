@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -22,14 +22,14 @@ func TestContractStampUnroutedGenerationDoesNotMoveLeasedRows(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, inputs.State.Accepted)
 	require.NoError(t, inputs.Validate(t.Context()))
-	var handles []*store_sqlite.Store
+	var handles []*store_turso.Store
 	if view.ComposesBaseCorpus() {
 		handles = append(handles, f.store.AtGeneration(0))
 	}
 	for _, source := range view.GenerationSources() {
 		handles = append(handles, source.Handle)
 	}
-	scanner := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": handles}, nil)
+	scanner := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": handles}, nil)
 	const path = "fixture/consts.go"
 	before, err := scanner.scan(t.Context(), []string{path})
 	require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestContractStampUnroutedGenerationDoesNotMoveLeasedRows(t *testing.T) {
 	afterNodes, err := graph.ContractFileNodesContext(t.Context(), view.Reader, "fixture", []string{path})
 	require.NoError(t, err)
 	require.Equal(t, beforeNodes, afterNodes, "full selected raw node frames did not change")
-	require.ErrorIs(t, f.store.AtGeneration(w.commit).AddBatchChecked([]*graph.Node{{ID: path + "::Forbidden", FilePath: path, Kind: graph.KindFunction}}, nil), store_sqlite.ErrPayloadGenerationSealed)
+	require.ErrorIs(t, f.store.AtGeneration(w.commit).AddBatchChecked([]*graph.Node{{ID: path + "::Forbidden", FilePath: path, Kind: graph.KindFunction}}, nil), store_turso.ErrPayloadGenerationSealed)
 	after, err := scanner.scan(t.Context(), []string{path})
 	require.NoError(t, err)
 	require.True(t, after.Settled)
@@ -84,14 +84,14 @@ func TestContractStampPublishedPendingRowsAndMutableABAStayGuarded(t *testing.T)
 				view := w.view(t)
 				inputs, err := f.options.Materializer.CaptureContractInputs(t.Context(), view, "fixture", contractLinkedCheckout)
 				require.NoError(t, err)
-				var handles []*store_sqlite.Store
+				var handles []*store_turso.Store
 				if view.ComposesBaseCorpus() {
 					handles = append(handles, f.store.AtGeneration(0))
 				}
 				for _, source := range view.GenerationSources() {
 					handles = append(handles, source.Handle)
 				}
-				scanner = newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": handles}, nil)
+				scanner = newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": handles}, nil)
 				handle, actor = f.store.AtGeneration(w.commit), contractLinkedCheckout
 				selected = view.Reader
 			}
@@ -108,7 +108,7 @@ func TestContractStampPublishedPendingRowsAndMutableABAStayGuarded(t *testing.T)
 				// mutations; this is the immutability the scanner relies on.
 				pending := *receipt
 				pending.Accepted = false
-				require.ErrorIs(t, handle.SetContractBoundaryReceiptsContext(t.Context(), []graph.ContractBoundaryReceipt{pending}), store_sqlite.ErrPayloadGenerationSealed)
+				require.ErrorIs(t, handle.SetContractBoundaryReceiptsContext(t.Context(), []graph.ContractBoundaryReceipt{pending}), store_turso.ErrPayloadGenerationSealed)
 				after, err := scanner.scan(t.Context(), []string{path})
 				require.NoError(t, err)
 				require.Equal(t, before.Stamps[path], after.Stamps[path])
@@ -125,7 +125,7 @@ func TestContractStampPublishedPendingRowsAndMutableABAStayGuarded(t *testing.T)
 			require.Positive(t, during.Stamps[path].Seq)
 			require.False(t, contractCoverageBracketHolds(before, during, []string{path}))
 			if published {
-				require.ErrorIs(t, handle.AddBatchChecked([]*graph.Node{{ID: path + "::Forbidden", FilePath: path, Kind: graph.KindFunction}}, nil), store_sqlite.ErrPayloadGenerationSealed)
+				require.ErrorIs(t, handle.AddBatchChecked([]*graph.Node{{ID: path + "::Forbidden", FilePath: path, Kind: graph.KindFunction}}, nil), store_turso.ErrPayloadGenerationSealed)
 			}
 			require.NoError(t, handle.AcceptContractBoundaryReceiptsContext(t.Context(), []graph.ContractBoundaryReceipt{pending}))
 			after, err := scanner.scan(t.Context(), []string{path})
@@ -156,7 +156,7 @@ func TestContractStampPublishedPendingRowsAndMutableABAStayGuarded(t *testing.T)
 func TestContractStampPendingBeforePublicationKeepsItsOpenWindow(t *testing.T) {
 	f := newRouteConstantFixture(t)
 	const path = "fixture/consts.go"
-	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "pending-proof-control", CheckoutID: contractLinkedCheckout, LayerID: "pending", GenerationKind: "commit", CreatedAt: 1})
+	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "pending-proof-control", CheckoutID: contractLinkedCheckout, LayerID: "pending", GenerationKind: "commit", CreatedAt: 1})
 	require.NoError(t, err)
 	row, found, err := f.store.ContractBoundaryReceiptContext(t.Context(), "fixture", "", path)
 	require.NoError(t, err)
@@ -170,7 +170,7 @@ func TestContractStampPendingBeforePublicationKeepsItsOpenWindow(t *testing.T) {
 	// This deliberately partial fixture has no selected-input authority. It
 	// checks that publication alone cannot bless a pending row's core writes.
 	inputs := &graphview.SelectedContractInputs{Witnesses: []graph.ContractInputWitness{{GenerationID: generation, State: graph.ContractInputState{RepoPrefix: "fixture", CheckoutID: contractLinkedCheckout}}}}
-	scanner := newContractStampScanner(inputs, map[string][]*store_sqlite.Store{"fixture": {handle}}, nil)
+	scanner := newContractStampScanner(inputs, map[string][]*store_turso.Store{"fixture": {handle}}, nil)
 	scan, err := scanner.scan(t.Context(), []string{path})
 	require.NoError(t, err)
 	require.False(t, scan.Settled)

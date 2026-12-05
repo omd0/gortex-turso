@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	store_sqlite "github.com/zzet/gortex/internal/graph/store_sqlite"
+	store_turso "github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type receiverMutationFallbackStore struct {
@@ -57,13 +57,13 @@ type testFataler interface {
 	Cleanup(func())
 }
 
-func receiverMutationSQLiteFixture(t testFataler, noiseCalls int) *store_sqlite.Store {
+func receiverMutationSQLiteFixture(t testFataler, noiseCalls int) *store_turso.Store {
 	t.Helper()
 	tempDir, ok := any(t).(interface{ TempDir() string })
 	if !ok {
 		t.Fatal("test helper does not provide TempDir")
 	}
-	s, err := store_sqlite.Open(filepath.Join(tempDir.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(tempDir.TempDir(), "graph.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

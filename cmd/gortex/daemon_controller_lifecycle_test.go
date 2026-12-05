@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -23,7 +23,7 @@ import (
 
 // buildCatalogController builds a controller over a real sqlite store, which
 // is what gives the lifecycle a checkout catalog to record identities in.
-func buildCatalogController(t *testing.T) (*realController, *indexer.MultiIndexer, *store_sqlite.Catalog, string) {
+func buildCatalogController(t *testing.T) (*realController, *indexer.MultiIndexer, *store_turso.Catalog, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git binary not available in PATH")
@@ -36,7 +36,7 @@ func buildCatalogController(t *testing.T) (*realController, *indexer.MultiIndexe
 	cm, err := config.NewConfigManager(cfgPath)
 	require.NoError(t, err)
 
-	store, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -102,7 +102,7 @@ func TestControllerTrackUntrackDrivesTheCheckoutLifecycle(t *testing.T) {
 	intents, err := catalog.ListTrackingIntents(ctx, binding.OwnerCheckoutID)
 	require.NoError(t, err)
 	require.Len(t, intents, 1)
-	assert.Equal(t, store_sqlite.IntentSourceCLITrack, intents[0].SourceKind,
+	assert.Equal(t, store_turso.IntentSourceCLITrack, intents[0].SourceKind,
 		"the control-socket call is what is recorded as having asked")
 
 	// The wire verb carries the same preview-and-confirm gate as the tool
@@ -132,7 +132,7 @@ func TestControllerTrackUntrackDrivesTheCheckoutLifecycle(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &untracked))
 	assert.Equal(t, "untracked", untracked.Status)
 	assert.Equal(t, tracked.Prefix, untracked.Prefix)
-	assert.Equal(t, []string{string(store_sqlite.IntentSourceCLITrack)}, untracked.Revoked)
+	assert.Equal(t, []string{string(store_turso.IntentSourceCLITrack)}, untracked.Revoked)
 
 	assert.Nil(t, mi.GetMetadata(tracked.Prefix))
 	checkouts, err := catalog.ListCheckouts(ctx, binding.FamilyID)
@@ -190,7 +190,7 @@ func TestControllerReloadDrivesTheCheckoutLifecycle(t *testing.T) {
 	transition, ok, err := catalog.GetIntentTransition(ctx, binding.OwnerCheckoutID)
 	require.NoError(t, err)
 	require.True(t, ok, "the removal is durable, not just reported")
-	assert.Equal(t, store_sqlite.IntentTransitionPending, transition.State)
+	assert.Equal(t, store_turso.IntentTransitionPending, transition.State)
 }
 
 // reloadPayload is what the controller's reload reports over the socket.

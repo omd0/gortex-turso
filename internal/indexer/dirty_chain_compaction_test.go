@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -251,7 +251,7 @@ func TestDirtyChainCompactionCanceledByForegroundEdit(t *testing.T) {
 	// generation over the commit generation describes the state it compacted.
 	topRow, _ := f.generation(top)
 	for _, row := range f.generations() {
-		if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_sqlite.ViewGenerationReady &&
+		if row.GenerationKind == DirtyLayerGenerationKind && row.State == store_turso.ViewGenerationReady &&
 			row.BaseGenerationID == f.route().CommitGenerationID && row.LowerViewFingerprint == topRow.LowerViewFingerprint {
 			t.Fatalf("the canceled compaction published generation %d", row.GenerationID)
 		}

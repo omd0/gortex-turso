@@ -19,7 +19,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
@@ -29,7 +29,7 @@ import (
 
 type contractConsumerFixture struct {
 	srv      *Server
-	store    *store_sqlite.Store
+	store    *store_turso.Store
 	root     string
 	states   map[string]graph.ContractInputState
 	sequence int
@@ -38,7 +38,7 @@ type contractConsumerFixture struct {
 func newContractConsumerFixture(t *testing.T) *contractConsumerFixture {
 	t.Helper()
 	root := t.TempDir()
-	store, err := store_sqlite.Open(filepath.Join(root, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(root, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	f := &contractConsumerFixture{store: store, root: root, states: make(map[string]graph.ContractInputState)}
@@ -104,7 +104,7 @@ func (f *contractConsumerFixture) publishRowsForTargets(t *testing.T, selected *
 		input, err := graphview.ComposeSelectedContractInputs(repo, actor, captures...)
 		require.NoError(t, err)
 		f.sequence++
-		generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "ref_view", GraphID: "contract-test", LayerID: fmt.Sprintf("analysis-%d", f.sequence), GenerationKind: "commit", TreeOID: fmt.Sprintf("analysis-tree-%d", f.sequence), CreatedAt: 1})
+		generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "ref_view", GraphID: "contract-test", LayerID: fmt.Sprintf("analysis-%d", f.sequence), GenerationKind: "commit", TreeOID: fmt.Sprintf("analysis-tree-%d", f.sequence), CreatedAt: 1})
 		require.NoError(t, err)
 		ownerMeta := make(map[string]any, len(meta))
 		for key, value := range meta {
@@ -126,7 +126,7 @@ func (f *contractConsumerFixture) publishRowsForTargets(t *testing.T, selected *
 			{NodeID: canonical.ID, Tokens: strings.Join(search.Tokenize(canonical.Name), " ")},
 			{NodeID: bridge.ID, Tokens: strings.Join(search.Tokenize(bridge.Name), " ")},
 		}))
-		require.NoError(t, handle.SetProducerState(store_sqlite.ProducerCompleteness{Producer: string(graphview.CapContracts), State: store_sqlite.ProducerStateComplete}))
+		require.NoError(t, handle.SetProducerState(store_turso.ProducerCompleteness{Producer: string(graphview.CapContracts), State: store_turso.ProducerStateComplete}))
 		attachment := graph.ContractAttachment{RepoPrefix: repo, CheckoutID: actor, PayloadGeneration: generation, InputVersion: input.State.InputVersion, InputFingerprint: input.State.InputFingerprint}
 		receiver := f.store
 		if selected != nil {
@@ -437,18 +437,18 @@ func TestContractConsumerLinkedCompanionBindingUsesActualMaterializedAncestry(t 
 	worktreeRoot := filepath.Join(f.root, "worktree")
 	require.NoError(t, os.MkdirAll(worktreeRoot, 0o755))
 	seedViewCatalog(t, f.store, graphID, filepath.Join(f.root, "repo"), worktreeRoot)
-	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "selected-contract-core", GenerationKind: "commit", TreeOID: "selected-contract-tree", CreatedAt: 1000})
+	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "selected-contract-core", GenerationKind: "commit", TreeOID: "selected-contract-tree", CreatedAt: 1000})
 	require.NoError(t, err)
 	state := graph.ContractInputState{RepoPrefix: "repo", CheckoutID: viewTestWorktree, InputVersion: "boundary-v1", InputFingerprint: "selected-linked", Accepted: true}
 	require.NoError(t, handle.SetContractInputStateWithWorkContext(t.Context(), nil, state, nil))
 	handle.AddBatch([]*graph.Node{{ID: "repo/handler.go", Name: "handler.go", Kind: graph.KindFile, FilePath: "repo/handler.go", RepoPrefix: "repo"}, {ID: "repo/handler.go::Handle", Name: "SelectedLinkedHandler", Kind: graph.KindFunction, FilePath: "repo/handler.go", RepoPrefix: "repo", WorkspaceID: "ws", ProjectID: "project"}}, nil)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_turso.OwnershipReplace}}))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), generation, 2000))
-	dirty, dirtyHandle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "selected-contract-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "selected-contract-tree", CreatedAt: 3000})
+	dirty, dirtyHandle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "selected-contract-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "selected-contract-tree", CreatedAt: 3000})
 	require.NoError(t, err)
 	require.NoError(t, dirtyHandle.SetContractInputStateWithWorkContext(t.Context(), &state, state, nil))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), dirty, 4000))
-	routeViewCheckout(t, f.store, graphID, generation, dirty, store_sqlite.RouteActive)
+	routeViewCheckout(t, f.store, graphID, generation, dirty, store_turso.RouteActive)
 	selected, err := f.srv.materializer.MaterializeCheckout(t.Context(), viewTestWorktree)
 	require.NoError(t, err)
 	defer selected.Close()
@@ -850,18 +850,18 @@ func TestContractConsumerWorktreeStaleCaptureWakesTheWaiter(t *testing.T) {
 	worktreeRoot := filepath.Join(f.root, "worktree")
 	require.NoError(t, os.MkdirAll(worktreeRoot, 0o755))
 	seedViewCatalog(t, f.store, graphID, filepath.Join(f.root, "repo"), worktreeRoot)
-	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "stale-contract-core", GenerationKind: "commit", TreeOID: "stale-contract-tree", CreatedAt: 1000})
+	generation, handle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "stale-contract-core", GenerationKind: "commit", TreeOID: "stale-contract-tree", CreatedAt: 1000})
 	require.NoError(t, err)
 	state := graph.ContractInputState{RepoPrefix: "repo", CheckoutID: viewTestWorktree, InputVersion: "boundary-v1", InputFingerprint: "selected-linked", Accepted: true}
 	require.NoError(t, handle.SetContractInputStateWithWorkContext(t.Context(), nil, state, nil))
 	handle.AddBatch([]*graph.Node{{ID: "repo/handler.go", Name: "handler.go", Kind: graph.KindFile, FilePath: "repo/handler.go", RepoPrefix: "repo"}, {ID: "repo/handler.go::Handle", Name: "Handle", Kind: graph.KindFunction, FilePath: "repo/handler.go", RepoPrefix: "repo", WorkspaceID: "ws", ProjectID: "project"}}, nil)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/handler.go", Mode: store_turso.OwnershipReplace}}))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), generation, 2000))
-	dirty, dirtyHandle, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "stale-contract-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "stale-contract-tree", CreatedAt: 3000})
+	dirty, dirtyHandle, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: graphID, CheckoutID: viewTestWorktree, LayerID: "stale-contract-dirty", GenerationKind: "dirty", BaseGenerationID: generation, TreeOID: "stale-contract-tree", CreatedAt: 3000})
 	require.NoError(t, err)
 	require.NoError(t, dirtyHandle.SetContractInputStateWithWorkContext(t.Context(), &state, state, nil))
 	require.NoError(t, f.store.PublishPayloadGeneration(t.Context(), dirty, 4000))
-	routeViewCheckout(t, f.store, graphID, generation, dirty, store_sqlite.RouteActive)
+	routeViewCheckout(t, f.store, graphID, generation, dirty, store_turso.RouteActive)
 	selected, err := f.srv.materializer.MaterializeCheckout(t.Context(), viewTestWorktree)
 	require.NoError(t, err)
 	defer selected.Close()

@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -23,7 +23,7 @@ func TestNameOnlyCandidatesKeepFoldedLiteralsScopeAndRealHorizon(t *testing.T) {
 		t.Run(fmt.Sprintf("SQLite_%t", native), func(t *testing.T) {
 			var store graph.Store = graph.New()
 			if native {
-				sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "literal-names.sqlite"))
+				sql, err := store_turso.Open(filepath.Join(t.TempDir(), "literal-names.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, sql.Close()) })
 				store = sql
@@ -62,7 +62,7 @@ func TestNameOnlyCandidatesKeepFoldedLiteralsScopeAndRealHorizon(t *testing.T) {
 }
 
 func TestNameOnlyCursorKeepsActualMatchesAndHonestLateFilters(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "name-pages.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "name-pages.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	for i := range 20 {
@@ -110,7 +110,7 @@ func TestNameOnlyCursorKeepsActualMatchesAndHonestLateFilters(t *testing.T) {
 }
 
 type nameCandidateContextStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	entered chan context.Context
 	calls   atomic.Int32
 }
@@ -119,13 +119,13 @@ func (s *nameCandidateContextStore) FindFoldedNameCandidatesContext(ctx context.
 	s.calls.Add(1)
 	s.entered <- ctx
 	// A delegate-only barrier: real SQL pool admission/cancellation is covered
-	// separately in store_sqlite, rather than mislabeling this as a pool wait.
+	// separately in store_turso, rather than mislabeling this as a pool wait.
 	<-ctx.Done()
 	return s.Store.FindFoldedNameCandidatesContext(ctx, needle, limit, filter)
 }
 
 func TestNameOnlyDelegationPreservesOriginalContextAndCancellation(t *testing.T) {
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "name-cancel.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "name-cancel.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	sql.AddNode(&graph.Node{ID: "main.go::Target", Name: "Target", Kind: graph.KindFunction, FilePath: "main.go"})
@@ -186,7 +186,7 @@ func TestNameOnlyUnsupportedReaderCannotClaimEmpty(t *testing.T) {
 }
 
 func TestNameOnlyClosedStoreCannotClaimEmptyResult(t *testing.T) {
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "name-closed.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "name-closed.sqlite"))
 	require.NoError(t, err)
 	closed := false
 	t.Cleanup(func() {
@@ -205,7 +205,7 @@ func TestNameOnlyClosedStoreCannotClaimEmptyResult(t *testing.T) {
 }
 
 func TestNameOnlySearchKeepsOptionalContractExclusionBeforeHorizon(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "name-optional-contract.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "name-optional-contract.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	const wanted = "z.go::Needle"

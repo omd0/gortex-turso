@@ -25,7 +25,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -61,7 +61,7 @@ func prepareProjectionLatencyFixture(t *testing.T, source, revision string, entr
 	require.NoError(t, err)
 	manager.LoadWorkspaceConfig("", root)
 	cfg := manager.GetRepoConfig("").Index
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, testRegistry(), cfg, zap.NewNop())

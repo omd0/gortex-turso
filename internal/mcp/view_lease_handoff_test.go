@@ -14,7 +14,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -126,8 +126,8 @@ func TestDetachedWorkerKeepsReadingAfterTheRequestReturned(t *testing.T) {
 		t.Fatal("the handed-off reader lost the dirty layer's own content")
 	}
 	stack.dropRoute(t)
-	if err := stack.retireDirty(t); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while a detached worker reads = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := stack.retireDirty(t); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while a detached worker reads = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 	if err := stack.waitDrainBounded(t); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("WaitDrain while a detached worker reads = %v, want %v", err, context.DeadlineExceeded)
@@ -235,8 +235,8 @@ func TestCheckoutRefreshAdmissionPinsTheViewUntilPublication(t *testing.T) {
 	// payload now.
 	assertOutstandingHandoffs(t, viewmetrics.HandoffCheckoutRefresh, 1)
 	stack.dropRoute(t)
-	if err := stack.retireDirty(t); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while publication is outstanding = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := stack.retireDirty(t); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while publication is outstanding = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 	if err := stack.waitDrainBounded(t); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("WaitDrain while publication is outstanding = %v, want %v", err, context.DeadlineExceeded)
@@ -304,8 +304,8 @@ func TestScheduledFileMutationPinsTheViewUntilTheTicketReports(t *testing.T) {
 
 	assertOutstandingHandoffs(t, viewmetrics.HandoffFileMutation, 1)
 	stack.dropRoute(t)
-	if err := stack.retireDirty(t); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while the reindex is outstanding = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := stack.retireDirty(t); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while the reindex is outstanding = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 
 	done <- indexer.MutationResult{RequestedGeneration: 11, AppliedGeneration: 11, Reindexed: true}
@@ -423,8 +423,8 @@ func TestAbandonedHandlerRetainsAndNamesItsView(t *testing.T) {
 	// Still held while the handler runs, and retirement still refuses.
 	assertOutstandingHandoffs(t, viewmetrics.HandoffAbandonedHandler, 1)
 	stack.dropRoute(t)
-	if err := stack.retireDirty(t); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while a handler is abandoned = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := stack.retireDirty(t); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while a handler is abandoned = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 
 	releaseHandler()
@@ -646,9 +646,9 @@ func TestALiveRequestStillJoinsEveryHoldItHolds(t *testing.T) {
 		t.Errorf("refused handoffs = %d, want 0", got)
 	}
 	stack.dropRoute(t)
-	if err := stack.retireDirty(t); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
+	if err := stack.retireDirty(t); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
 		t.Fatalf("retire while the joined pin is outstanding = %v, want %v",
-			err, store_sqlite.ErrPayloadGenerationInUse)
+			err, store_turso.ErrPayloadGenerationInUse)
 	}
 	pin.release()
 	assertOutstandingHandoffs(t, viewmetrics.HandoffAbandonedHandler, 0)

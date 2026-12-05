@@ -3,7 +3,6 @@ package indexer
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,9 +22,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"gopkg.in/yaml.v3"
@@ -34,7 +34,7 @@ import (
 type sizeCensusFixture struct {
 	t            *testing.T
 	root, dbPath string
-	store        *store_sqlite.Store
+	store        *store_turso.Store
 	idx          *Indexer
 	mtime        time.Time
 }
@@ -73,7 +73,7 @@ func writeSizeCensusGIF(t *testing.T, path string, size int) {
 func (f *sizeCensusFixture) open(limit int64) {
 	f.t.Helper()
 	var err error
-	f.store, err = store_sqlite.Open(f.dbPath)
+	f.store, err = store_turso.Open(f.dbPath)
 	require.NoError(f.t, err)
 	registry := newTestRegistry()
 	registry.Register(languages.NewImageAssetExtractor())
@@ -337,7 +337,7 @@ func TestSizeSkipCensusForeignRepoOrGenerationCannotSupplyStub(t *testing.T) {
 			f.close()
 			if scope == "other_generation" {
 				// Test-only database, Store closed; metadata encoded by real AddBatch.
-				db, err := sql.Open("sqlite", f.dbPath)
+				db, err := tursotest.Open(f.dbPath)
 				require.NoError(t, err)
 				result, err := db.Exec(`UPDATE nodes SET view_gen = 7 WHERE id = ?`, foreign.ID)
 				require.NoError(t, err)
@@ -538,7 +538,7 @@ func TestSizeSkipReceiptPublicationDoesNotRequireReadableContent(t *testing.T) {
 	require.EqualValues(t, size, info.Size())
 	t.Log("permission preflight exercised: content read denied, metadata stat succeeds")
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := newTestRegistry()
@@ -609,7 +609,7 @@ func TestSizeSkipFailureBoundaryRemovesOldReceiptAndRetries(t *testing.T) {
 			require.NoError(t, err)
 			peerMtime := peerInfo.ModTime().UnixNano()
 			dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
-			var store *store_sqlite.Store
+			var store *store_turso.Store
 			var idx *Indexer
 			closeFixture := func() {
 				if idx != nil {
@@ -624,7 +624,7 @@ func TestSizeSkipFailureBoundaryRemovesOldReceiptAndRetries(t *testing.T) {
 			t.Cleanup(closeFixture)
 			openFixture := func() {
 				var err error
-				store, err = store_sqlite.Open(dbPath)
+				store, err = store_turso.Open(dbPath)
 				require.NoError(t, err)
 				registry := newTestRegistry()
 				registry.Register(languages.NewImageAssetExtractor())
@@ -738,7 +738,7 @@ func TestSizeSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 			peerMtime := peerInfo.ModTime().UnixNano()
 			dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
 			var idx *Indexer
-			var store *store_sqlite.Store
+			var store *store_turso.Store
 			t.Cleanup(func() {
 				if idx != nil {
 					idx.Close()
@@ -747,7 +747,7 @@ func TestSizeSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 					require.NoError(t, store.Close())
 				}
 			})
-			store, err = store_sqlite.Open(dbPath)
+			store, err = store_turso.Open(dbPath)
 			require.NoError(t, err)
 			newIndexer := func(logger *zap.Logger) *Indexer {
 				registry := newTestRegistry()
@@ -856,7 +856,7 @@ func TestSizeSkipFailureBoundaryIndexCtxWiring(t *testing.T) {
 			idx = nil
 			require.NoError(t, store.Close())
 			store = nil
-			store, err = store_sqlite.Open(dbPath)
+			store, err = store_turso.Open(dbPath)
 			require.NoError(t, err)
 			idx = newIndexer(zap.NewNop())
 			idx.SetFileMtimes(store.LoadFileMtimes("repo"))

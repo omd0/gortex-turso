@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -37,9 +37,9 @@ func standDownDelta(before, after viewmetrics.Snapshot, reason string) int64 {
 func TestGatedDeferredRetirementDoesNotScanWhileAnEditCycleHoldsTheLane(t *testing.T) {
 	l, _ := gatedYoungDebtLifecycle(t)
 	l.analysisEditCycle = func() bool { return true }
-	l.retireQuantum = func(context.Context, int64, func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(context.Context, int64, func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		t.Fatal("a quantum started while an edit cycle held the lane")
-		return store_sqlite.PayloadRetirementProgress{}, nil
+		return store_turso.PayloadRetirementProgress{}, nil
 	}
 	scans, passes := deferredRetirementScans.Load(), deferredRetirementPassStandDowns.Load()
 	before := viewmetrics.Read()
@@ -69,7 +69,7 @@ func TestGatedDeferredRetirementWaitsForTheEditIdle(t *testing.T) {
 	last := time.Now().Add(-5 * time.Second)
 	l.foregroundWork = func() (string, time.Time) { return "", last }
 	quanta := 0
-	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, generationID int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		quanta++
 		return l.store.RetirePayloadGenerationQuantum(ctx, generationID, inUse)
 	}
@@ -91,12 +91,12 @@ func TestGatedDeferredRetirementWaitsForTheEditIdle(t *testing.T) {
 
 // requireGenerationStateWithPayloadOrRetired accepts any progress: the burst
 // either fenced the generation or removed it.
-func requireGenerationStateWithPayloadOrRetired(t *testing.T, store *store_sqlite.Store, id int64) {
+func requireGenerationStateWithPayloadOrRetired(t *testing.T, store *store_turso.Store, id int64) {
 	t.Helper()
 	row, found, err := store.Catalog().GetViewGeneration(t.Context(), id)
 	require.NoError(t, err)
 	if found {
-		require.Equal(t, store_sqlite.ViewGenerationRetiring, row.State)
+		require.Equal(t, store_turso.ViewGenerationRetiring, row.State)
 	}
 }
 
@@ -109,9 +109,9 @@ func TestAgedRetirementBesideAChainFoldKeepsOneBurstPerSecond(t *testing.T) {
 	l.deferredRetirementEligibleSince.Store(time.Now().Add(-3 * time.Minute).UnixNano())
 	l.foldInFlight = func() bool { return true }
 	bursts := 0
-	l.retireQuantum = func(context.Context, int64, func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(context.Context, int64, func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		bursts++
-		return store_sqlite.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, store_sqlite.ErrPayloadSweepBudgetExhausted
+		return store_turso.PayloadRetirementProgress{ChunksCommitted: 1, RowsDeleted: 16}, store_turso.ErrPayloadSweepBudgetExhausted
 	}
 	before := viewmetrics.Read()
 	firstSweep := time.Now()

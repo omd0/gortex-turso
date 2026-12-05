@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type observedReparseWindow struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	ordinary, reparses int
 	afterOpen          func()
 }
@@ -75,7 +75,7 @@ func TestClaimedPopulatedReparseUsesManagedWindowAndClosesOnCancel(t *testing.T)
 				row, found, readErr := builder.Store.Catalog().GetViewGeneration(t.Context(), claim.GenerationID)
 				require.NoError(t, readErr)
 				require.True(t, found)
-				require.Equal(t, store_sqlite.ViewGenerationBuilding, row.State)
+				require.Equal(t, store_turso.ViewGenerationBuilding, row.State)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, claim.GenerationID, id)
@@ -105,7 +105,7 @@ func TestClaimedPopulatedReparseUsesManagedWindowAndClosesOnCancel(t *testing.T)
 }
 
 func TestManagedReparseAdmissionErrorsAbortPreparation(t *testing.T) {
-	for _, cause := range []error{context.Canceled, context.DeadlineExceeded, store_sqlite.ErrDedicatedBaseCandidate, store_sqlite.ErrPayloadGenerationSealed, store_sqlite.ErrGenerationBulkCheckpointBusy} {
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded, store_turso.ErrDedicatedBaseCandidate, store_turso.ErrPayloadGenerationSealed, store_turso.ErrGenerationBulkCheckpointBusy} {
 		loader := &reparseRefusalLoader{cause: cause}
 		window := &generationBulkWindow{loader: loader, reparseLoader: loader, generationID: 1}
 		err := window.openContext(t.Context())

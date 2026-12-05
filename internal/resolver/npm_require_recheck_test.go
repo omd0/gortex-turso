@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The whole-graph require re-check hydrates only calls into the repositories
@@ -197,7 +197,7 @@ func TestNpmRequireRecheckReadErrorDoesNotMarkDone(t *testing.T) {
 	})
 
 	t.Run("SQLite BindAnalysisPages cancelled scan never marks done", func(t *testing.T) {
-		sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "recheck-paged.sqlite"))
+		sq, err := store_turso.Open(filepath.Join(t.TempDir(), "recheck-paged.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = sq.Close() })
 		seed(sq)
@@ -271,7 +271,7 @@ func TestTrackedNpmBatchWarmZeroPointReads(t *testing.T) {
 	openStore := func(t *testing.T, backend string) graph.Store {
 		t.Helper()
 		if backend == "sqlite" {
-			sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "warm.sqlite"))
+			sq, err := store_turso.Open(filepath.Join(t.TempDir(), "warm.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sq.Close()) })
 			return sq

@@ -171,10 +171,10 @@ func init() {
 		"extra Host name a token-less HTTP listener answers to, on /mcp and every /v1 route (localhost, 127.0.0.1, [::1] and host.docker.internal always work); repeatable")
 	daemonStartCmd.Flags().StringSliceVar(&daemonHTTPConversationAllow, "conversation-host", nil,
 		"older spelling of --http-allowed-host; repeatable")
-	daemonStartCmd.Flags().StringVar(&daemonBackend, "backend", "sqlite",
-		"storage backend: sqlite (pure-Go embedded SQL, persists to --backend-path so warm restarts skip re-indexing). It is the only backend; point --backend-path at a throwaway file for a store that does not outlive the run")
+	daemonStartCmd.Flags().StringVar(&daemonBackend, "backend", "turso",
+		"storage backend: turso (native embedded Turso/Limbo DB with FTS & vectors, persists to --backend-path so warm restarts skip re-indexing). Point --backend-path at a throwaway file for a store that does not outlive the run")
 	daemonStartCmd.Flags().StringVar(&daemonBackendPath, "backend-path", "",
-		"path to the store file (its parent directory is created if absent). Defaults to ~/.gortex/store/store.sqlite")
+		"path to the store file (its parent directory is created if absent). Defaults to ~/.gortex/store/store.turso")
 	daemonStartCmd.Flags().Uint64Var(&daemonBackendBufferPoolMBIgnored, "backend-buffer-pool-mb", 0,
 		"deprecated no-op; sqlite sizes its page cache via a pragma, so there is no advisory cap to set")
 	// Hidden rather than removed: cobra hard-errors on an unknown flag, so a
@@ -2177,7 +2177,7 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 		header = append(header, "state")
 		colConfigs = append(colConfigs, table.ColumnConfig{Number: len(colConfigs) + 1, Align: text.AlignLeft})
 	}
-	header = append(header, "total", "files", "nodes", "edges",
+	header = append(header, "mem est.", "files", "nodes", "edges",
 		"nodes_b", "edges_b", "search_b", "vectors_b")
 	for i := 0; i < 8; i++ {
 		colConfigs = append(colConfigs, table.ColumnConfig{Number: len(colConfigs) + 1, Align: text.AlignRight})
@@ -2188,8 +2188,17 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	t.SetColumnConfigs(colConfigs)
 
 	var attributed uint64
+	var unavailable bool
 	for _, r := range rows {
 		attributed += r.Memory.TotalBytes
+		memoryKnown := repoMemoryKnown(st.EnrichmentComplete, r)
+		unavailable = unavailable || !memoryKnown
+		memoryCell := func(n uint64) string {
+			if !memoryKnown {
+				return "—"
+			}
+			return formatBytes(n)
+		}
 		row := table.Row{r.Prefix}
 		if showWS {
 			ws := r.Workspace
@@ -2202,14 +2211,14 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 			row = append(row, repoStateLabel(r))
 		}
 		row = append(row,
-			formatBytes(r.Memory.TotalBytes),
+			memoryCell(r.Memory.TotalBytes),
 			r.Files,
 			r.Nodes,
 			r.Edges,
-			formatBytes(r.Memory.NodesBytes),
-			formatBytes(r.Memory.EdgesBytes),
-			formatBytes(r.Memory.SearchBytes),
-			formatBytes(r.Memory.VectorsBytes),
+			memoryCell(r.Memory.NodesBytes),
+			memoryCell(r.Memory.EdgesBytes),
+			memoryCell(r.Memory.SearchBytes),
+			memoryCell(r.Memory.VectorsBytes),
 		)
 		row = append(row, r.Path)
 		t.AppendRow(row)
@@ -2230,9 +2239,19 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	}
 
 	t.Render()
+	if unavailable {
+		fmt.Fprintln(w, "  — = per-repo memory estimate unavailable")
+	}
 	renderMissingRepoWarning(w, rows)
 	renderEmptyIndexWarning(w, rows)
 	renderIndexFailureWarning(w, rows)
+}
+
+// Older and current daemons both use an all-zero breakdown when attribution
+// is skipped during warm-up, or when they only have populated index counts.
+func repoMemoryKnown(enriched bool, r daemon.TrackedRepoStatus) bool {
+	return r.Memory.TotalBytes > 0 ||
+		(enriched && r.Nodes == 0 && r.Edges == 0 && !r.Loading && !r.Missing && !r.Unloaded)
 }
 
 // repoStateLabel names a tracked repo's inventory state for the status

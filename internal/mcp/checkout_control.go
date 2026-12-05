@@ -9,7 +9,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/pathkey"
 )
@@ -20,10 +20,10 @@ type checkoutControlKey struct{}
 // Recovery and receipts must remain reachable while publication is pending,
 // but may observe only the checkout the session is authorized to address.
 type checkoutControlScope struct {
-	Checkout       store_sqlite.Checkout
+	Checkout       store_turso.Checkout
 	RepoPrefix     string
 	GraphID        string
-	Route          *store_sqlite.CheckoutRoute
+	Route          *store_turso.CheckoutRoute
 	Selector       graphview.Selector
 	CheckoutScoped bool
 }
@@ -111,11 +111,11 @@ func viewlessCatalogTool(name string) bool {
 
 // Catalog lookup must not depend on a ready corpus listing its repository:
 // that is precisely the missing state a recovery request is meant to repair.
-func (s *Server) registeredCheckoutForPath(ctx context.Context, path string) (store_sqlite.Checkout, bool, error) {
+func (s *Server) registeredCheckoutForPath(ctx context.Context, path string) (store_turso.Checkout, bool, error) {
 	// SetMaterializer is optional: a backend without a catalog leaves the
 	// server none, and every request stays on the base corpus.
 	if s.materializer == nil {
-		return store_sqlite.Checkout{}, false, nil
+		return store_turso.Checkout{}, false, nil
 	}
 	return graphview.RegisteredCheckoutForPath(ctx, s.materializer.Catalog, path)
 }
@@ -131,9 +131,9 @@ func (s *Server) registeredCheckoutForPath(ctx context.Context, path string) (st
 // still refused rather than silently served out of an incomplete state. A nil
 // materializer or a catalog read failure fail closed: they report "not routed",
 // so the guard refuses rather than admits.
-func (s *Server) routedCheckoutForPath(ctx context.Context, path string) (store_sqlite.Checkout, bool, error) {
+func (s *Server) routedCheckoutForPath(ctx context.Context, path string) (store_turso.Checkout, bool, error) {
 	if s.materializer == nil || s.materializer.Catalog == nil {
-		return store_sqlite.Checkout{}, false, nil
+		return store_turso.Checkout{}, false, nil
 	}
 	checkout, found, err := s.registeredCheckoutForPath(ctx, path)
 	if err != nil || !found {
@@ -149,8 +149,8 @@ func (s *Server) routedCheckoutForPath(ctx context.Context, path string) (store_
 // registeredWorktreeSelector shares exact-root matching between control and
 // graph requests. In particular, a new nested worktree cannot resolve to its
 // already registered parent while discovery is still pending.
-func (s *Server) registeredWorktreeSelector(ctx context.Context, selector graphview.Selector) (store_sqlite.Checkout, error) {
-	var checkout store_sqlite.Checkout
+func (s *Server) registeredWorktreeSelector(ctx context.Context, selector graphview.Selector) (store_turso.Checkout, error) {
+	var checkout store_turso.Checkout
 	var found bool
 	var err error
 	subject := selector.CheckoutID
@@ -204,7 +204,7 @@ func (s *Server) resolveCheckoutControlScope(ctx context.Context, selector graph
 		}
 		return nil, graphview.NewViewError(graphview.CodeCapabilityUnavailable, "checkout control requires a checkout catalog")
 	}
-	var checkout store_sqlite.Checkout
+	var checkout store_turso.Checkout
 	var found bool
 	var err error
 	switch selector.Kind {
@@ -244,7 +244,7 @@ func (s *Server) resolveCheckoutControlScope(ctx context.Context, selector graph
 	}
 	scope := &checkoutControlScope{
 		Checkout: checkout, RepoPrefix: s.repoPrefixForCheckout(ctx, checkout), Selector: selector,
-		CheckoutScoped: checkout.EffectiveMode == store_sqlite.CheckoutModeAutomatic || selector.Kind == graphview.SelectorWorktree,
+		CheckoutScoped: checkout.EffectiveMode == store_turso.CheckoutModeAutomatic || selector.Kind == graphview.SelectorWorktree,
 	}
 	if selector.Kind == graphview.SelectorAuto {
 		scope.Selector = graphview.Selector{Kind: graphview.SelectorWorktree, CheckoutID: checkout.CheckoutID}

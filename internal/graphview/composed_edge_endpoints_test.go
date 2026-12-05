@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Composed-view endpoint projections: every answer must equal the composed
@@ -46,7 +46,7 @@ func epIDs(files ...string) []string {
 
 // epBase is the committed corpus: symbols in every file and edges recorded
 // both in the source's own file and in another file (the caller's).
-func epBase(t *testing.T, store *store_sqlite.Store) {
+func epBase(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	nodes := []*graph.Node{
 		epNode(epReplaced, "Keep"), epNode(epReplaced, "Drop"),
@@ -77,7 +77,7 @@ func epBase(t *testing.T, store *store_sqlite.Store) {
 // epFirstGeneration replaces epReplaced (keeping Keep, dropping Drop), deletes
 // epDeleted, declares epContext context, tombstones untouched.go::B and
 // replaces the adjacency of source.go::Hub.
-func epFirstGeneration(t *testing.T, store *store_sqlite.Store) *store_sqlite.Store {
+func epFirstGeneration(t *testing.T, store *store_turso.Store) *store_turso.Store {
 	t.Helper()
 	_, handle := beginTestGeneration(t, store, "endpoints-first")
 	keep := epNode(epReplaced, "Keep")
@@ -87,19 +87,19 @@ func epFirstGeneration(t *testing.T, store *store_sqlite.Store) *store_sqlite.St
 		epEdge(newer.ID, epUntouched+"::A", graph.EdgeReads, epReplaced, 5),
 		epEdge(epSource+"::Hub", newer.ID, graph.EdgeCalls, epSource, 8),
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: epReplaced, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: epDeleted, Mode: store_sqlite.OwnershipDelete},
-		{FilePath: epContext, Mode: store_sqlite.OwnershipContext},
-		{FilePath: epSource, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: epReplaced, Mode: store_turso.OwnershipReplace},
+		{FilePath: epDeleted, Mode: store_turso.OwnershipDelete},
+		{FilePath: epContext, Mode: store_turso.OwnershipContext},
+		{FilePath: epSource, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
 	if err := handle.SetNodeTombstones([]string{epUntouched + "::B"}); err != nil {
 		t.Fatalf("SetNodeTombstones: %v", err)
 	}
-	if err := handle.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{
-		{SourceID: epSource + "::Hub", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{
+		{SourceID: epSource + "::Hub", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetEdgeSourceMasks: %v", err)
 	}
@@ -108,7 +108,7 @@ func epFirstGeneration(t *testing.T, store *store_sqlite.Store) *store_sqlite.St
 }
 
 // epSecondGeneration replaces caller.go on top of the first generation.
-func epSecondGeneration(t *testing.T, store *store_sqlite.Store) *store_sqlite.Store {
+func epSecondGeneration(t *testing.T, store *store_turso.Store) *store_turso.Store {
 	t.Helper()
 	_, handle := beginTestGeneration(t, store, "endpoints-second")
 	call := epNode(epCaller, "Call")
@@ -116,8 +116,8 @@ func epSecondGeneration(t *testing.T, store *store_sqlite.Store) *store_sqlite.S
 		epEdge(call.ID, epReplaced+"::New", graph.EdgeCalls, epCaller, 10),
 		epEdge(call.ID, epReplaced+"::Keep", graph.EdgeReferences, epCaller, 11),
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: epCaller, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: epCaller, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}

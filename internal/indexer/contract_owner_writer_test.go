@@ -10,7 +10,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -49,7 +49,7 @@ func TestBridgeRegistryRoundtripPreservesSharedIDRecords(t *testing.T) {
 	factories := map[string]func(*testing.T) graph.Store{
 		"memory": func(t *testing.T) graph.Store { return graph.New() },
 		"sqlite": func(t *testing.T) graph.Store {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			return store
@@ -144,7 +144,7 @@ func TestBridgeRegistryOwnerRecoveryPreservesSymbolLessProvider(t *testing.T) {
 			name = "provider_last"
 		}
 		t.Run(name, func(t *testing.T) {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -193,7 +193,7 @@ func TestBridgeRegistryOwnerRecoveryPreservesSymbolLessProvider(t *testing.T) {
 }
 
 func TestBridgeRegistryLegacyRemovedScalarDoesNotResurrect(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	provider := contracts.Contract{
@@ -258,7 +258,7 @@ func TestBridgeRegistryBothWritersRetainFileOwnersAndRemoveOne(t *testing.T) {
 			name = "incremental"
 		}
 		t.Run(name, func(t *testing.T) {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -368,7 +368,7 @@ func TestBridgeRegistryInvalidSymbolOwnerDoesNotHideScalar(t *testing.T) {
 				t.Run(backend+"/"+writer+"/"+source, func(t *testing.T) {
 					var store graph.Store = graph.New()
 					if backend == "sqlite" {
-						sqliteStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						sqliteStore, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						t.Cleanup(func() { require.NoError(t, sqliteStore.Close()) })
 						store = sqliteStore
@@ -413,7 +413,7 @@ func producerCompatStore(t *testing.T, backend string) graph.Store {
 	if backend == "memory" {
 		return graph.New()
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "producer.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "producer.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return store

@@ -4,7 +4,6 @@ package main
 
 import (
 	"bufio"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -24,11 +23,12 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/platform"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/testenv"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The helper owns a real SQLite store and exclusive daemon-style flock. Its
@@ -51,7 +51,7 @@ func TestDaemonHandoffProcessHelper(t *testing.T) {
 		t.Fatalf("helper lock: %v, %v", ok, err)
 	}
 	defer lock.Unlock() //nolint:errcheck // helper cleanup
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func startOwnedHandoffChild(t *testing.T, legacy, slow bool) *ownedHandoffChild 
 
 func assertHandoffStoreIntegrity(t *testing.T, path string) {
 	t.Helper()
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatalf("replacement open/migration: %v", err)
 	}
@@ -196,7 +196,7 @@ func assertHandoffStoreIntegrity(t *testing.T, path string) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := tursotest.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestEnsureDaemonMismatchedHandoffConcurrentClientsReachPublicTools(t *testi
 			serviceActive = func() bool { return false }
 			var spawns atomic.Int32
 			var newDaemon *daemon.Server
-			var newStore *store_sqlite.Store
+			var newStore *store_turso.Store
 			var storeLock *flock.Flock
 			var serveDone chan error
 			t.Cleanup(func() {
@@ -338,7 +338,7 @@ func TestEnsureDaemonMismatchedHandoffConcurrentClientsReachPublicTools(t *testi
 					return fmt.Errorf("replacement store lock: %v %v", ok, err)
 				}
 				var err error
-				newStore, err = store_sqlite.Open(child.path)
+				newStore, err = store_turso.Open(child.path)
 				if err != nil {
 					return err
 				}

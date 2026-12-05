@@ -3,7 +3,7 @@ package graph
 import "testing"
 
 // TestClassifyNodePrefix pins the ownership rule the SQLite predicates in
-// store_sqlite/prefix_diagnostics.go transcribe. The two must agree; a
+// store_turso/prefix_diagnostics.go transcribe. The two must agree; a
 // change here without a matching change there splits the backends.
 func TestClassifyNodePrefix(t *testing.T) {
 	cases := []struct {

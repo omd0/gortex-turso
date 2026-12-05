@@ -7,12 +7,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type capturedRepoNameCounter struct {
 	graph.Reader
-	store                  *store_sqlite.Store
+	store                  *store_turso.Store
 	broad, scoped, decoded int
 }
 
@@ -42,7 +42,7 @@ func TestContractFollowupCapturedRepoNamesAvoidRepeatedDecoding(t *testing.T) {
 		}
 	}
 	require.NoError(t, s.AddBatchChecked(nodes, nil))
-	_, selected, err := s.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "repo-name-a", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
+	_, selected, err := s.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "repo-name-a", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
 	require.NoError(t, err)
 	require.NoError(t, selected.AddBatchChecked([]*graph.Node{{ID: "a/current.go::Match", Name: "Match", Kind: graph.KindFunction, RepoPrefix: "a", FilePath: "a/current.go", Meta: map[string]any{"selected": true}}}, nil))
 	readers := map[string]graph.Reader{}

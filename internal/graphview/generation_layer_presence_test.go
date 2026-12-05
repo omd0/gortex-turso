@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A generation that only masks (no node or edge rows of its own, like the
@@ -18,7 +18,7 @@ func TestMasksOnlyGenerationLayerSkipsRowReadsAndKeepsItsMasks(t *testing.T) {
 	epBase(t, store)
 	first := epFirstGeneration(t, store)
 	_, handle := beginTestGeneration(t, store, "masks-only")
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: epDeleted, Mode: store_sqlite.OwnershipDelete}}); err != nil {
+	if err := handle.SetFileMasks([]store_turso.FileMask{{FilePath: epDeleted, Mode: store_turso.OwnershipDelete}}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
 	if err := handle.SetNodeTombstones([]string{epUntouched + "::A"}); err != nil {

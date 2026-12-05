@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestImportPublicationPreparesMetadataBeforeLaneAdmission(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
 	identity := f.request.Identity
-	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: identity.OwnerKind, GraphID: identity.GraphID,
 		CheckoutID: identity.CheckoutID, GenerationKind: DirtyLayerGenerationKind,
 		TreeOID: identity.TreeOID, ConfigHash: identity.ConfigHash,
@@ -50,7 +50,7 @@ func TestImportPublicationPreparesMetadataBeforeLaneAdmission(t *testing.T) {
 		}}
 		// Fault-inject slow metadata preparation at the actual per-call
 		// dispatch boundary, without a global hook or an alternate publisher.
-		prepare := func(ctx context.Context, generation int64) (*store_sqlite.PreparedPayloadGenerationPublication, error) {
+		prepare := func(ctx context.Context, generation int64) (*store_turso.PreparedPayloadGenerationPublication, error) {
 			close(entered)
 			select {
 			case <-resume:
@@ -90,7 +90,7 @@ func TestImportPublicationPreparesMetadataBeforeLaneAdmission(t *testing.T) {
 		t.Fatal(result)
 	}
 	row, found, err := f.c.catalog.GetViewGeneration(t.Context(), id)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationReady {
+	if err != nil || !found || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("successful publication: %+v/%v", row, err)
 	}
 }
@@ -98,7 +98,7 @@ func TestImportPublicationPreparesMetadataBeforeLaneAdmission(t *testing.T) {
 func TestImportPublicationCancellationDoesNotAdmitOrPublish(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
 	identity := f.request.Identity
-	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: identity.OwnerKind, GraphID: identity.GraphID,
 		CheckoutID: identity.CheckoutID, GenerationKind: DirtyLayerGenerationKind,
 		TreeOID: identity.TreeOID, ConfigHash: identity.ConfigHash,
@@ -119,7 +119,7 @@ func TestImportPublicationCancellationDoesNotAdmitOrPublish(t *testing.T) {
 		t.Fatalf("cancelled preparation admitted=%v error=%v", admitted, err)
 	}
 	row, found, err := f.c.catalog.GetViewGeneration(t.Context(), id)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationBuilding || row.PublishedAt != 0 {
+	if err != nil || !found || row.State != store_turso.ViewGenerationBuilding || row.PublishedAt != 0 {
 		t.Fatalf("cancelled preparation published: %+v/%v", row, err)
 	}
 }

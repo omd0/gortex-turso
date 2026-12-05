@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/search"
@@ -38,8 +38,8 @@ const coordinatorAdminName = "worktree"
 type coordinatorFixture struct {
 	t testing.TB
 
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
 	leases  *graphview.LeaseManager
 	// storePath is the file the fixture's store is open on, so a test can
 	// instrument the database itself — see checkout_layer_reuse_test.go, which
@@ -76,7 +76,7 @@ func newCoordinatorFixtureWithTree(t testing.TB, tree map[string]string) *coordi
 
 // newCoordinatorFixtureIndexedBy is newCoordinatorFixtureWithTree with the
 // base corpus indexed by index (a semantic-enabled index, say).
-func newCoordinatorFixtureIndexedBy(t testing.TB, tree map[string]string, index func(testing.TB, *store_sqlite.Store, string)) *coordinatorFixture {
+func newCoordinatorFixtureIndexedBy(t testing.TB, tree map[string]string, index func(testing.TB, *store_turso.Store, string)) *coordinatorFixture {
 	t.Helper()
 	builderIsolateGit(t)
 
@@ -150,7 +150,7 @@ func (f *coordinatorFixture) writeCatalogIdentity() {
 	ctx := context.Background()
 	now := time.Now().Unix()
 
-	err := f.catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	err := f.catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          f.familyID,
 		CommonDirIdentity: filepath.Join(f.primary, ".git"),
 		State:             reconcile.FamilyStateReady,
@@ -161,16 +161,16 @@ func (f *coordinatorFixture) writeCatalogIdentity() {
 		f.t.Fatalf("upsert family: %v", err)
 	}
 
-	primary := store_sqlite.Checkout{
+	primary := store_turso.Checkout{
 		CheckoutID:     f.primaryID,
 		Incarnation:    "incarnation-primary",
 		FamilyID:       f.familyID,
 		RootPath:       f.primary,
 		GitDir:         filepath.Join(f.primary, ".git"),
 		AdminName:      "@main",
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeDedicated,
-		EffectiveMode:  store_sqlite.CheckoutModeDedicated,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeDedicated,
+		EffectiveMode:  store_turso.CheckoutModeDedicated,
 		HeadRef:        "refs/heads/main",
 		HeadTree:       f.treeA,
 		LastAccessible: now,
@@ -186,14 +186,14 @@ func (f *coordinatorFixture) writeCatalogIdentity() {
 	automatic.RootPath = f.worktree
 	automatic.GitDir = filepath.Join(f.primary, ".git", "worktrees", coordinatorAdminName)
 	automatic.AdminName = coordinatorAdminName
-	automatic.DesiredMode = store_sqlite.CheckoutModeAutomatic
-	automatic.EffectiveMode = store_sqlite.CheckoutModeAutomatic
+	automatic.DesiredMode = store_turso.CheckoutModeAutomatic
+	automatic.EffectiveMode = store_turso.CheckoutModeAutomatic
 	automatic.HeadRef = "refs/heads/feature"
 	if err := f.catalog.AllocateCheckout(ctx, automatic); err != nil {
 		f.t.Fatalf("allocate the automatic checkout: %v", err)
 	}
 
-	err = f.catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	err = f.catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         f.graphID,
 		OwnerCheckoutID: f.primaryID,
 		RepoPrefix:      builderRepoPrefix,
@@ -284,16 +284,16 @@ func (f *coordinatorFixture) commitTreeB() string {
 // tests need from it is a second row that can hold a route.
 func (f *coordinatorFixture) siblingCheckout(adminName string) string {
 	f.t.Helper()
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:     "checkout-" + adminName,
 		Incarnation:    "incarnation-" + adminName,
 		FamilyID:       f.familyID,
 		RootPath:       filepath.Join(filepath.Dir(f.worktree), adminName),
 		GitDir:         filepath.Join(f.primary, ".git", "worktrees", adminName),
 		AdminName:      adminName,
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode:  store_sqlite.CheckoutModeAutomatic,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeAutomatic,
+		EffectiveMode:  store_turso.CheckoutModeAutomatic,
 		HeadRef:        "refs/heads/" + adminName,
 		HeadTree:       f.treeA,
 		LastAccessible: time.Now().Unix(),
@@ -305,7 +305,7 @@ func (f *coordinatorFixture) siblingCheckout(adminName string) string {
 	return checkout.CheckoutID
 }
 
-func (f *coordinatorFixture) route() store_sqlite.CheckoutRoute {
+func (f *coordinatorFixture) route() store_turso.CheckoutRoute {
 	f.t.Helper()
 	route, found, err := f.catalog.GetCheckoutRoute(context.Background(), f.checkoutID)
 	if err != nil || !found {
@@ -314,7 +314,7 @@ func (f *coordinatorFixture) route() store_sqlite.CheckoutRoute {
 	return route
 }
 
-func (f *coordinatorFixture) generation(id int64) (store_sqlite.ViewGeneration, bool) {
+func (f *coordinatorFixture) generation(id int64) (store_turso.ViewGeneration, bool) {
 	f.t.Helper()
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), id)
 	if err != nil {
@@ -327,9 +327,9 @@ func (f *coordinatorFixture) generation(id int64) (store_sqlite.ViewGeneration, 
 // are a dense autoincrement sequence and a retired one leaves a hole, so the
 // walk covers a fixed range rather than stopping at the first gap. No test
 // here builds anywhere near that many.
-func (f *coordinatorFixture) generations() []store_sqlite.ViewGeneration {
+func (f *coordinatorFixture) generations() []store_turso.ViewGeneration {
 	f.t.Helper()
-	var out []store_sqlite.ViewGeneration
+	var out []store_turso.ViewGeneration
 	for id := int64(1); id <= 64; id++ {
 		if row, found := f.generation(id); found {
 			out = append(out, row)
@@ -420,7 +420,7 @@ func TestCheckoutCoordinatorLogsFullIndexOrigin(t *testing.T) {
 		t.Fatalf("dirty enrichment roots = %v, want [%s]", roots, f.worktree)
 	}
 	row, found := f.generation(cycle.DirtyGenerationID)
-	if !found || row.GenerationKind != DirtyLayerGenerationKind || row.State != store_sqlite.ViewGenerationReady {
+	if !found || row.GenerationKind != DirtyLayerGenerationKind || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("dirty generation = %+v, found=%v; want a published ready dirty layer", row, found)
 	}
 	if nodes := f.store.AtGeneration(cycle.DirtyGenerationID).FindNodesByName("Origin"); len(nodes) != 1 {
@@ -1019,7 +1019,7 @@ func TestCoordinatorCleanCheckoutReachesAReadyRoute(t *testing.T) {
 		}
 
 		route := f.route()
-		if route.State != store_sqlite.RouteActive {
+		if route.State != store_turso.RouteActive {
 			t.Fatalf("the route is %q, want an active one: %+v", route.State, route)
 		}
 		if route.CommitGenerationID == 0 || route.DirtyGenerationID == 0 {
@@ -1102,7 +1102,7 @@ func Sneaked() {
 	c.SweepRetirements(context.Background())
 	route := f.route()
 	for _, row := range f.generations() {
-		if row.State == store_sqlite.ViewGenerationBuilding {
+		if row.State == store_turso.ViewGenerationBuilding {
 			t.Fatalf("generation %d was left building", row.GenerationID)
 		}
 		if row.GenerationID != route.CommitGenerationID && row.GenerationID != route.DirtyGenerationID {
@@ -1167,7 +1167,7 @@ func TestCoordinatorKeepsThePreviousRouteWhenEveryBuildIsTorn(t *testing.T) {
 		t.Fatal("the coordinator did not signal itself for another window")
 	}
 	for _, row := range f.generations() {
-		if row.State == store_sqlite.ViewGenerationBuilding {
+		if row.State == store_turso.ViewGenerationBuilding {
 			t.Fatalf("generation %d was left building", row.GenerationID)
 		}
 	}
@@ -1216,7 +1216,7 @@ func TestCoordinatorRescheduleWhenTheRouteMovesUnderIt(t *testing.T) {
 	if !found {
 		t.Fatalf("the winner's generation %d is not in the catalog", won.CommitGenerationID)
 	}
-	if beforeLoss.State != store_sqlite.ViewGenerationReady {
+	if beforeLoss.State != store_turso.ViewGenerationReady {
 		t.Fatalf("the winner published generation %d in state %s, want ready",
 			beforeLoss.GenerationID, beforeLoss.State)
 	}
@@ -1280,7 +1280,7 @@ func TestCoordinatorRescheduleWhenTheRouteMovesUnderIt(t *testing.T) {
 	// leases it — so the offer that follows the supersede collects it outright
 	// and only the winner's generations are left.
 	for _, row := range f.generations() {
-		if row.State == store_sqlite.ViewGenerationBuilding {
+		if row.State == store_turso.ViewGenerationBuilding {
 			t.Fatalf("generation %d was left building", row.GenerationID)
 		}
 		if row.GenerationID != route.CommitGenerationID && row.GenerationID != route.DirtyGenerationID {
@@ -1306,7 +1306,7 @@ func TestCoordinatorNeverRoutesAWorkingTreeLayerOverAnotherTree(t *testing.T) {
 	materializer := &graphview.Materializer{Store: f.store, Catalog: f.catalog, Leases: f.leases}
 
 	watching := false
-	midBuild := store_sqlite.CheckoutRoute{}
+	midBuild := store_turso.CheckoutRoute{}
 	var served []int64
 	c := f.inertCoordinator(t, CheckoutCoordinatorConfig{
 		// The barrier runs on this test's own goroutine, between the commit
@@ -1497,7 +1497,7 @@ func TestCoordinatorSweepCollectsATornAttempt(t *testing.T) {
 		dirtyBarrier: func() {
 			once.Do(func() {
 				for _, row := range f.generations() {
-					if row.State == store_sqlite.ViewGenerationBuilding {
+					if row.State == store_turso.ViewGenerationBuilding {
 						torn = row.GenerationID
 					}
 				}
@@ -1519,7 +1519,7 @@ func TestCoordinatorSweepCollectsATornAttempt(t *testing.T) {
 	if !found {
 		t.Fatalf("generation %d was collected while a reader still held it", torn)
 	}
-	if row.State != store_sqlite.ViewGenerationFailed {
+	if row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("the torn attempt is %q, want failed (never servable, never a chain parent)", row.State)
 	}
 	if retired := c.SweepRetirements(ctx); retired != 0 {
@@ -1546,11 +1546,11 @@ func TestCoordinatorLeavesAGenerationAnotherCheckoutRoutes(t *testing.T) {
 
 	first := coordinatorReconcile(t, c)
 	sibling := f.siblingCheckout("sibling")
-	err := f.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	err := f.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         sibling,
 		GraphID:            f.graphID,
 		CommitGenerationID: first.CommitGenerationID,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	})
 	if err != nil {
 		t.Fatalf("route the sibling checkout: %v", err)
@@ -1708,7 +1708,7 @@ func TestCoordinatorCloseCancelsAnInFlightBuild(t *testing.T) {
 			t.Fatalf("close routed the canceled dirty generation: %+v", route)
 		}
 		for _, row := range f.generations() {
-			if row.State == store_sqlite.ViewGenerationBuilding {
+			if row.State == store_turso.ViewGenerationBuilding {
 				t.Fatalf("close left generation %d building", row.GenerationID)
 			}
 			if row.GenerationKind == DirtyLayerGenerationKind && servableGeneration(row.State) {
@@ -1742,7 +1742,7 @@ func TestCommitLayerReaderUsesRecordedNonzeroBase(t *testing.T) {
 	// Poison generation zero so the former hard-coded ancestry returns a
 	// deterministic wrong answer.
 	f.store.AddBatch([]*graph.Node{nodeAt(99)}, nil)
-	baseGeneration, baseHandle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	baseGeneration, baseHandle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      checkoutLayerOwnerKind,
 		GraphID:        f.graphID,
 		LayerID:        "test-nonzero-base",
@@ -1759,7 +1759,7 @@ func TestCommitLayerReaderUsesRecordedNonzeroBase(t *testing.T) {
 		t.Fatalf("PublishPayloadGeneration(base): %v", err)
 	}
 
-	commitGeneration, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	commitGeneration, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        checkoutLayerOwnerKind,
 		GraphID:          f.graphID,
 		LayerID:          "test-commit-over-nonzero-base",
@@ -1917,7 +1917,7 @@ func TestCheckoutLifecycleRunsACoordinatorPerAutomaticCheckout(t *testing.T) {
 	// Matched by identity rather than by path: git spells a worktree root with
 	// its symlinks resolved, and the fixture's temporary directory is reached
 	// through one on some platforms.
-	var automatic *store_sqlite.Checkout
+	var automatic *store_turso.Checkout
 	for i := range checkouts {
 		if checkouts[i].CheckoutID != tracked.CheckoutID {
 			automatic = &checkouts[i]
@@ -1929,7 +1929,7 @@ func TestCheckoutLifecycleRunsACoordinatorPerAutomaticCheckout(t *testing.T) {
 	if automatic.AdminName != filepath.Base(worktree) {
 		t.Fatalf("the second identity is %q, not the observed worktree", automatic.AdminName)
 	}
-	if automatic.EffectiveMode != store_sqlite.CheckoutModeAutomatic {
+	if automatic.EffectiveMode != store_turso.CheckoutModeAutomatic {
 		t.Fatalf("the observed worktree is %q, want automatic", automatic.EffectiveMode)
 	}
 	// Dormant until selected: the identity exists, but no coordinator listens.
@@ -2093,7 +2093,7 @@ func TestCheckoutLifecycleCollectsAForgottenCheckoutsPayload(t *testing.T) {
 // It is what a process that died starts back up as. Whatever a sweep collects
 // through it, it had to find in the catalog — the in-memory ledgers every other
 // retirement path reads from went with the crash.
-func newSweepLifecycle(t *testing.T, store *store_sqlite.Store) *CheckoutLifecycle {
+func newSweepLifecycle(t *testing.T, store *store_turso.Store) *CheckoutLifecycle {
 	t.Helper()
 	mi := NewMultiIndexer(store, newTestRegistry(), search.NewNull(), nil, zap.NewNop())
 	lc, err := NewCheckoutLifecycle(CheckoutLifecycleConfig{
@@ -2139,14 +2139,14 @@ func TestSweepCollectsCrashOrphanedGenerations(t *testing.T) {
 
 	// A discarded generation for the routed checkout that the route does not
 	// name — what a supersede leaves behind when the retire never runs.
-	superseded, err := f.catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	superseded, err := f.catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind:      checkoutLayerOwnerKind,
 		GraphID:        f.graphID,
 		LayerID:        commitLayerID(f.checkoutID),
 		CheckoutID:     f.checkoutID,
 		GenerationKind: CommitLayerGenerationKind,
 		TreeOID:        "tree-superseded",
-		State:          store_sqlite.ViewGenerationSuperseded,
+		State:          store_turso.ViewGenerationSuperseded,
 	})
 	if err != nil {
 		t.Fatalf("seed the superseded generation: %v", err)
@@ -2155,14 +2155,14 @@ func TestSweepCollectsCrashOrphanedGenerations(t *testing.T) {
 	// And a published commit layer for a checkout nothing routes any more —
 	// what a coordinator's reuse cache was holding when it stopped.
 	stranded := f.siblingCheckout("stranded")
-	orphan, err := f.catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	orphan, err := f.catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind:      checkoutLayerOwnerKind,
 		GraphID:        f.graphID,
 		LayerID:        commitLayerID(stranded),
 		CheckoutID:     stranded,
 		GenerationKind: CommitLayerGenerationKind,
 		TreeOID:        f.treeA,
-		State:          store_sqlite.ViewGenerationReady,
+		State:          store_turso.ViewGenerationReady,
 	})
 	if err != nil {
 		t.Fatalf("seed the stranded commit layer: %v", err)
@@ -2207,7 +2207,7 @@ func (f *coordinatorFixture) movePrimaryHead(t *testing.T, tree string) {
 	if err != nil || !found {
 		t.Fatalf("read the primary checkout: found=%v err=%v", found, err)
 	}
-	err = f.catalog.UpdateCheckoutObservation(context.Background(), store_sqlite.UpdateCheckoutObservationRequest{
+	err = f.catalog.UpdateCheckoutObservation(context.Background(), store_turso.UpdateCheckoutObservationRequest{
 		CheckoutID: row.CheckoutID, Incarnation: row.Incarnation, State: row.State,
 		RootPath: row.RootPath, GitDir: row.GitDir,
 		HeadRef: row.HeadRef, HeadCommit: row.HeadCommit, HeadTree: tree,

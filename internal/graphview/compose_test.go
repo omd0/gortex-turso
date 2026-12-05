@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The stacked-view equivalence fixture.
@@ -95,9 +95,9 @@ func stackFileMeta(path string, nodeCount int) graph.FileMetaRow {
 }
 
 // openStackStore opens an empty database for one test.
-func openStackStore(t testing.TB, name string) *store_sqlite.Store {
+func openStackStore(t testing.TB, name string) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), name+".sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), name+".sqlite"))
 	if err != nil {
 		t.Fatalf("open %s store: %v", name, err)
 	}
@@ -107,7 +107,7 @@ func openStackStore(t testing.TB, name string) *store_sqlite.Store {
 
 // seedStackCorpus writes the indexed corpus every stack sits on: four
 // files, seven symbols, and the adjacency between them.
-func seedStackCorpus(t *testing.T, store *store_sqlite.Store) {
+func seedStackCorpus(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	store.AddBatch([]*graph.Node{
 		stackFileNode(stackKeepFile, 40),
@@ -155,7 +155,7 @@ func seedStackCorpus(t *testing.T, store *store_sqlite.Store) {
 // the claims a file-granular layer cannot make: dep.go is masked by no
 // generation in the stack, yet one of its symbols moves and another
 // disappears.
-func writeStackCommitGeneration(t *testing.T, store *store_sqlite.Store, baseGenerations ...int64) int64 {
+func writeStackCommitGeneration(t *testing.T, store *store_turso.Store, baseGenerations ...int64) int64 {
 	t.Helper()
 	if len(baseGenerations) > 1 {
 		t.Fatalf("writeStackCommitGeneration: got %d base generations, want at most one", len(baseGenerations))
@@ -164,7 +164,7 @@ func writeStackCommitGeneration(t *testing.T, store *store_sqlite.Store, baseGen
 	if len(baseGenerations) == 1 {
 		baseGeneration = baseGenerations[0]
 	}
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          stackCommitLayerID,
@@ -195,15 +195,15 @@ func writeStackCommitGeneration(t *testing.T, store *store_sqlite.Store, baseGen
 	}); err != nil {
 		t.Fatalf("SetFileMetas(commit): %v", err)
 	}
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackAddedFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_sqlite.OwnershipDelete},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackAddedFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_turso.OwnershipDelete},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(commit): %v", err)
 	}
-	if err := handle.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{
-		{SourceID: stackCallerID, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{
+		{SourceID: stackCallerID, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetEdgeSourceMasks(commit): %v", err)
 	}
@@ -221,9 +221,9 @@ func writeStackCommitGeneration(t *testing.T, store *store_sqlite.Store, baseGen
 // moved and now calling New, and added.go is deleted again — a path the
 // layer below claimed, so the delete has to win over a replacement
 // rather than over the corpus.
-func writeStackDirtyGeneration(t *testing.T, store *store_sqlite.Store, baseGeneration int64) int64 {
+func writeStackDirtyGeneration(t *testing.T, store *store_turso.Store, baseGeneration int64) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          stackDirtyLayerID,
@@ -246,15 +246,15 @@ func writeStackDirtyGeneration(t *testing.T, store *store_sqlite.Store, baseGene
 	if err := handle.SetFileMetas(stackRepo, []graph.FileMetaRow{stackFileMeta(stackKeepFile, 2)}); err != nil {
 		t.Fatalf("SetFileMetas(dirty): %v", err)
 	}
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: stackRepo, FilePath: stackKeepFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackAddedFile, Mode: store_sqlite.OwnershipDelete},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: stackRepo, FilePath: stackKeepFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackAddedFile, Mode: store_turso.OwnershipDelete},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(dirty): %v", err)
 	}
-	if err := handle.SetProducerState(store_sqlite.ProducerCompleteness{
+	if err := handle.SetProducerState(store_turso.ProducerCompleteness{
 		Producer: string(CapResolutionCrossRepo),
-		State:    store_sqlite.ProducerStateIncomplete,
+		State:    store_turso.ProducerStateIncomplete,
 		Reason:   "the working tree is resolved locally only",
 	}); err != nil {
 		t.Fatalf("SetProducerState(dirty): %v", err)
@@ -269,7 +269,7 @@ func writeStackDirtyGeneration(t *testing.T, store *store_sqlite.Store, baseGene
 // one plain corpus. It is written by hand rather than derived from the
 // fixtures above, so a mistake in the composition cannot cancel out
 // against the same mistake in the reference.
-func seedStackFlatCorpus(t *testing.T, store *store_sqlite.Store) {
+func seedStackFlatCorpus(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	store.AddBatch([]*graph.Node{
 		stackFileNode(stackKeepFile, 12),
@@ -297,7 +297,7 @@ func seedStackFlatCorpus(t *testing.T, store *store_sqlite.Store) {
 
 // stackedReader builds the composed stack over one seeded store and
 // returns it with the identity that names it.
-func stackedReader(t *testing.T, store *store_sqlite.Store, commit, dirty int64) (graph.Reader, RepoViewID) {
+func stackedReader(t *testing.T, store *store_turso.Store, commit, dirty int64) (graph.Reader, RepoViewID) {
 	t.Helper()
 	commitLayer, err := NewGenerationLayer(store.AtGeneration(commit))
 	if err != nil {

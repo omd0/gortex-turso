@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -117,9 +117,9 @@ func buildDirtyOver(
 func routeDirtySlot(t *testing.T, f *coordinatorFixture, generationID int64) {
 	t.Helper()
 	route := f.route()
-	err := f.catalog.FlipCheckoutRouteSlot(context.Background(), store_sqlite.FlipCheckoutRouteSlotRequest{
-		CheckoutID: f.checkoutID, Slot: store_sqlite.RouteSlotDirty, GenerationID: generationID,
-		ExpectedRouteEpoch: route.RouteEpoch, State: store_sqlite.RouteActive,
+	err := f.catalog.FlipCheckoutRouteSlot(context.Background(), store_turso.FlipCheckoutRouteSlotRequest{
+		CheckoutID: f.checkoutID, Slot: store_turso.RouteSlotDirty, GenerationID: generationID,
+		ExpectedRouteEpoch: route.RouteEpoch, State: store_turso.RouteActive,
 	})
 	if err != nil {
 		t.Fatalf("route generation %d: %v", generationID, err)
@@ -135,7 +135,7 @@ func (x *dirtyChainFixture) sample(t *testing.T) gitstate.DirtySnapshot {
 	return sample
 }
 
-func (x *dirtyChainFixture) commitRow(t *testing.T) store_sqlite.ViewGeneration {
+func (x *dirtyChainFixture) commitRow(t *testing.T) store_turso.ViewGeneration {
 	t.Helper()
 	row, found := x.f.generation(x.commit)
 	if !found {
@@ -188,7 +188,7 @@ func TestReconcileDirtySlotKeepsRootedChainRouted(t *testing.T) {
 	var (
 		mu       sync.Mutex
 		armed    bool
-		observed store_sqlite.CheckoutRoute
+		observed store_turso.CheckoutRoute
 		seen     bool
 		f        *coordinatorFixture
 	)
@@ -213,7 +213,7 @@ func TestReconcileDirtySlotKeepsRootedChainRouted(t *testing.T) {
 	mu.Lock()
 	gotObserved, gotSeen := observed, seen
 	mu.Unlock()
-	if !gotSeen || gotObserved.DirtyGenerationID != x.d2 || gotObserved.State != store_sqlite.RouteActive {
+	if !gotSeen || gotObserved.DirtyGenerationID != x.d2 || gotObserved.State != store_turso.RouteActive {
 		t.Fatalf("mid-build the route was %+v (seen=%v), want the chain %d still routed", gotObserved, gotSeen, x.d2)
 	}
 	after := f.route()

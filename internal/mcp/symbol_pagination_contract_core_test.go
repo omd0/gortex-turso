@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -91,7 +91,7 @@ func TestContractCoreEdgesForwardsSearchMutationRevision(t *testing.T) {
 	g := graph.New()
 	g.AddNode(&graph.Node{ID: "repo/a.go::A", Name: "A", Kind: graph.KindFunction, FilePath: "repo/a.go", RepoPrefix: "repo"})
 	// The daemon's SQLite store selects the deepest composite wrapper shape.
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "revision.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "revision.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{{ID: "repo/a.go::A", Name: "A", Kind: graph.KindFunction, FilePath: "repo/a.go", RepoPrefix: "repo"}}, nil)

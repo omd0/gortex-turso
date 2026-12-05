@@ -9,7 +9,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 )
 
@@ -166,7 +166,7 @@ func (l *CheckoutLifecycle) previewUntrack(ctx context.Context, pathOrPrefix str
 				return UntrackPreview{Prefix: owned.RepoPrefix, CheckoutID: checkout.CheckoutID,
 					Incarnation: checkout.Incarnation, FamilyID: checkout.FamilyID,
 					GraphID: owned.GraphID, Plan: UntrackPlanAlreadyAutomatic,
-					Accessible: checkout.State == store_sqlite.CheckoutStateReady}, nil
+					Accessible: checkout.State == store_turso.CheckoutStateReady}, nil
 			}
 		}
 	}
@@ -185,13 +185,13 @@ func (l *CheckoutLifecycle) previewUntrack(ctx context.Context, pathOrPrefix str
 	}
 	out.CheckoutID, out.Incarnation = checkout.CheckoutID, checkout.Incarnation
 	out.FamilyID = checkout.FamilyID
-	out.Accessible = checkout.State == store_sqlite.CheckoutStateReady
+	out.Accessible = checkout.State == store_turso.CheckoutStateReady
 
 	graphs, err := l.catalog.ListDedicatedGraphs(ctx, checkout.FamilyID)
 	if err != nil {
 		return out, err
 	}
-	var owned, primary *store_sqlite.DedicatedGraph
+	var owned, primary *store_turso.DedicatedGraph
 	for i := range graphs {
 		if graphs[i].OwnerCheckoutID == checkout.CheckoutID {
 			owned = &graphs[i]
@@ -250,7 +250,7 @@ func (l *CheckoutLifecycle) previewUntrack(ctx context.Context, pathOrPrefix str
 		return out, err
 	}
 	if !found {
-		return out, fmt.Errorf("%w: family %s", store_sqlite.ErrCatalogNotFound, checkout.FamilyID)
+		return out, fmt.Errorf("%w: family %s", store_turso.ErrCatalogNotFound, checkout.FamilyID)
 	}
 	out.Plan = UntrackPlanDemote
 	out.PrimaryEpoch = family.PrimaryEpoch
@@ -320,11 +320,11 @@ func (l *CheckoutLifecycle) PreviewForget(ctx context.Context, pathOrPrefix stri
 	return preview, nil
 }
 
-func automaticUntrackTarget(checkout store_sqlite.Checkout) bool {
-	return checkout.DesiredMode == store_sqlite.CheckoutModeAutomatic &&
-		checkout.EffectiveMode == store_sqlite.CheckoutModeAutomatic &&
-		checkout.State != store_sqlite.CheckoutStateForgetting &&
-		checkout.State != store_sqlite.CheckoutStatePrimaryClosureRetiring
+func automaticUntrackTarget(checkout store_turso.Checkout) bool {
+	return checkout.DesiredMode == store_turso.CheckoutModeAutomatic &&
+		checkout.EffectiveMode == store_turso.CheckoutModeAutomatic &&
+		checkout.State != store_turso.CheckoutStateForgetting &&
+		checkout.State != store_turso.CheckoutStatePrimaryClosureRetiring
 }
 
 // demote hands one dedicated checkout to the family's automatic lane.
@@ -341,8 +341,8 @@ func automaticUntrackTarget(checkout store_sqlite.Checkout) bool {
 // on what it is reading.
 func (l *CheckoutLifecycle) demote(
 	ctx context.Context,
-	checkout store_sqlite.Checkout,
-	owned *store_sqlite.DedicatedGraph,
+	checkout store_turso.Checkout,
+	owned *store_turso.DedicatedGraph,
 	authorization reconcile.DemotionAuthorization,
 ) error {
 	coordinator, err := l.buildCoordinator(ctx, authorization.PrimaryGraphID, checkout)
@@ -373,7 +373,7 @@ func (l *CheckoutLifecycle) demote(
 		l.oweRetirement(coordinator.DrainRetirements()...)
 		l.oweRoutedGenerations(ctx, checkout.CheckoutID)
 		if deleteErr := l.catalog.DeleteCheckoutRoute(ctx, checkout.CheckoutID); deleteErr != nil &&
-			!errors.Is(deleteErr, store_sqlite.ErrCatalogNotFound) {
+			!errors.Is(deleteErr, store_turso.ErrCatalogNotFound) {
 			l.logger.Warn("checkout lifecycle: could not withdraw a rolled-back route",
 				zap.String("checkout", checkout.CheckoutID), zap.Error(deleteErr))
 		}
@@ -414,7 +414,7 @@ func (l *CheckoutLifecycle) demote(
 // graphGenerations lists the payload generations built over one graph, so a
 // retirement can offer them once nothing routes to them any more.
 func (l *CheckoutLifecycle) graphGenerations(ctx context.Context, graphID string) []int64 {
-	rows, err := l.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{GraphID: graphID})
+	rows, err := l.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{GraphID: graphID})
 	if err != nil {
 		l.logger.Debug("checkout lifecycle: could not list a graph's generations",
 			zap.String("graph", graphID), zap.Error(err))

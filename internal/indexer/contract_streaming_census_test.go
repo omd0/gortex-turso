@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/search"
@@ -41,7 +41,7 @@ func TestContractColdStreamingTextCensusMatchesGitTree(t *testing.T) {
 			tree := git("rev-parse", "HEAD^{tree}")
 			var inventories [][]string
 			for _, gitTree := range []bool{false, true} {
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, store.Close()) })
 				idx := New(store, newAssetTestRegistry(), config.Default().Index, zap.NewNop())

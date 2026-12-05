@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -83,8 +83,8 @@ func TestContractInventorySuccessorKeepsOverlayPrecedenceAndMaskChanges(t *testi
 	require.NoError(t, a.SetFileMetas("r", []graph.FileMetaRow{row}))
 	row.ContentHash = "b"
 	require.NoError(t, b.SetFileMetas("r", []graph.FileMetaRow{row}))
-	for _, handle := range []*store_sqlite.Store{a, b} {
-		require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_sqlite.OwnershipReplace}}))
+	for _, handle := range []*store_turso.Store{a, b} {
+		require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_turso.OwnershipReplace}}))
 	}
 	makeProjection := func(base, overlay graph.Reader) *contractInventoryProjection {
 		handle := a
@@ -106,7 +106,7 @@ func TestContractInventorySuccessorKeepsOverlayPrecedenceAndMaskChanges(t *testi
 	require.NoError(t, err)
 	require.Equal(t, "a", got[row.FilePath].ContentHash, "the same handles do not prove the same overlay precedence")
 	require.Equal(t, 1, current.entries["r"].physicalReads)
-	require.NoError(t, b.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_sqlite.OwnershipDelete}}))
+	require.NoError(t, b.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_turso.OwnershipDelete}}))
 	current = makeProjection(a, b)
 	current.seed(values)
 	got, err = current.read(t.Context(), "r")
@@ -122,7 +122,7 @@ func TestContractInventorySuccessorDoesNotHideStaleMaterializedMasks(t *testing.
 	require.NoError(t, base.SetFileMetas("r", []graph.FileMetaRow{row}))
 	staleLayer, err := graphview.NewGenerationLayerContext(t.Context(), overlay)
 	require.NoError(t, err)
-	require.NoError(t, overlay.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_sqlite.OwnershipDelete}}))
+	require.NoError(t, overlay.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "r", FilePath: row.FilePath, Mode: store_turso.OwnershipDelete}}))
 	freshLayer, err := graphview.NewGenerationLayerContext(t.Context(), overlay)
 	require.NoError(t, err)
 	current := inventoryProjectionFor(graph.NewOverlaidViewWithLayer(base, freshLayer), base, overlay)
@@ -144,7 +144,7 @@ func TestContractInventorySuccessorKeepsOwnerCloseRefusal(t *testing.T) {
 			name = "owner"
 		}
 		t.Run(name, func(t *testing.T) {
-			s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "close.sqlite"))
+			s, err := store_turso.Open(filepath.Join(t.TempDir(), "close.sqlite"))
 			require.NoError(t, err)
 			closed := false
 			t.Cleanup(func() {

@@ -3124,7 +3124,7 @@ func (s *Server) ResolveToolScope(toolName string, repo any) (*ScopedRepos, *mcp
 //
 // Reading it is NOT free and it must never be put on a liveness path: on the
 // SQL backend NodeCount and EdgeCount are whole-generation COUNT(*) scans
-// (store_sqlite/store.go, stmtNodeCount / stmtEdgeCount — the O(repos) counter
+// (store_turso/store.go, stmtNodeCount / stmtEdgeCount — the O(repos) counter
 // path countsFromIndexState is reachable only through Stats()). It is read once
 // per analysis run, which is what it is priced for.
 //

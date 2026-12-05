@@ -17,7 +17,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"go.uber.org/zap"
@@ -90,7 +90,7 @@ func newSharedReceiptFixtureWithRetirement(tb testing.TB, autoRetirement bool) *
 	require.NoError(tb, err)
 	require.NoError(tb, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Target() {}\n// stream-0-tail\n// stream-1-tail\n"), 0600))
 	storeDir := tb.TempDir()
-	store, err := store_sqlite.Open(filepath.Join(storeDir, "shared.sqlite"))
+	store, err := store_turso.Open(filepath.Join(storeDir, "shared.sqlite"))
 	require.NoError(tb, err)
 	closeStore := sync.OnceFunc(func() { require.NoError(tb, store.Close()) })
 	tb.Cleanup(closeStore)

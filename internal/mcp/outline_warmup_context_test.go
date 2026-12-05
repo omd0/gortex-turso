@@ -12,11 +12,11 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type heldWarmHotspotStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	owner   *Server
 	ctx     context.Context
 	entered chan struct{}

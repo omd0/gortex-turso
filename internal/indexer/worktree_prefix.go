@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -177,16 +177,16 @@ func (l *CheckoutLifecycle) prefixHolder(ctx context.Context) func(string) (stri
 // checkoutStateOf reads one checkout row, reporting the not-tracked error
 // rather than a bare bool so every flow refuses an unknown identity the same
 // way.
-func (l *CheckoutLifecycle) checkoutStateOf(ctx context.Context, checkoutID string) (store_sqlite.Checkout, error) {
+func (l *CheckoutLifecycle) checkoutStateOf(ctx context.Context, checkoutID string) (store_turso.Checkout, error) {
 	if l.catalog == nil {
-		return store_sqlite.Checkout{}, errNoCatalog
+		return store_turso.Checkout{}, errNoCatalog
 	}
 	checkout, found, err := l.catalog.GetCheckout(ctx, checkoutID)
 	if err != nil {
-		return store_sqlite.Checkout{}, err
+		return store_turso.Checkout{}, err
 	}
 	if !found {
-		return store_sqlite.Checkout{}, fmt.Errorf("%w: checkout %s", ErrCheckoutNotTracked, checkoutID)
+		return store_turso.Checkout{}, fmt.Errorf("%w: checkout %s", ErrCheckoutNotTracked, checkoutID)
 	}
 	return checkout, nil
 }

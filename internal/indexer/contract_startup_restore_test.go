@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
 )
@@ -23,7 +23,7 @@ func TestContractRuntimeWarmRestoreCandidateAdmission(t *testing.T) {
 			cm := newTestConfigManager(t)
 			cm.Global().ReplaceRepos([]config.RepoEntry{entry})
 			path := filepath.Join(t.TempDir(), "restart.sqlite")
-			store, err := store_sqlite.Open(path)
+			store, err := store_turso.Open(path)
 			require.NoError(t, err)
 			seed := NewMultiIndexer(graph.Store(store), newTestRegistry(), search.NewNull(), cm, zap.NewNop())
 			if enabled {
@@ -34,7 +34,7 @@ func TestContractRuntimeWarmRestoreCandidateAdmission(t *testing.T) {
 			prior := seed.GetIndexer("repo").FileMtimes()
 			before := store.Stats()
 			require.NoError(t, store.Close())
-			store, err = store_sqlite.Open(path)
+			store, err = store_turso.Open(path)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			restarted := NewMultiIndexer(graph.Store(store), newTestRegistry(), search.NewNull(), cm, zap.NewNop())

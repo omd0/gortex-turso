@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -35,14 +35,14 @@ import (
 // the load-bearing arm. That is the one type that has always implemented the
 // sink, so an assertion made against it stays green no matter what the shipped
 // backend does — which is exactly how the production gap this file covers
-// stayed invisible. *store_sqlite.Store is what
+// stayed invisible. *store_turso.Store is what
 // internal/serverstack/backend.go openSqliteBackend hands the daemon, so it is
 // what has to carry the fact, and it is what produces the receipt every
 // assertion below is derived from.
 
 func newSqliteBackedServer(t *testing.T) (*Server, graph.Store) {
 	t.Helper()
-	st, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fanout.sqlite"))
+	st, err := store_turso.Open(filepath.Join(t.TempDir(), "fanout.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 	s := newTestServer(t)
@@ -58,7 +58,7 @@ func newSqliteBackedServer(t *testing.T) (*Server, graph.Store) {
 // rather than against a store the test built and kept to itself, so a server
 // wired to a backend without the sink fails here.
 //
-// Revert-red: drop *store_sqlite.Store.RecordMutationFanoutTruncation (or the
+// Revert-red: drop *store_turso.Store.RecordMutationFanoutTruncation (or the
 // FanoutTruncations drain from its accumulator's receipt()) and the sqlite arm
 // fails at the carrier assertion, exactly as the shipped daemon behaved before
 // this item: a truncated affected-by pass reading as a complete one.
@@ -456,7 +456,7 @@ func TestServedEditThroughARealWatcherNamesTheDerivedFanoutCut(t *testing.T) {
 			[]byte(fmt.Sprintf("package p\n\nfunc Caller%d() int { return F(%d) }\n", c, c)), 0o644))
 	}
 
-	st, err := store_sqlite.Open(filepath.Join(t.TempDir(), "e2e.sqlite"))
+	st, err := store_turso.Open(filepath.Join(t.TempDir(), "e2e.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 

@@ -7,7 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The startup census's counts, reused.
@@ -63,7 +63,7 @@ func (idx *Indexer) storedCensusCounts(ctx context.Context) (state graph.RepoInd
 	if !ok {
 		return state, 0, false, false
 	}
-	if st, isStore := idx.graph.(*store_sqlite.Store); isStore {
+	if st, isStore := idx.graph.(*store_turso.Store); isStore {
 		generation = st.ViewGeneration()
 	}
 	state, found, err := reader.GetRepoIndexState(idx.repoPrefix)
@@ -73,7 +73,7 @@ func (idx *Indexer) storedCensusCounts(ctx context.Context) (state graph.RepoInd
 	if found && (state.NodeCount > 0 || state.EdgeCount > 0) {
 		return state, generation, true, true
 	}
-	st, isStore := idx.graph.(*store_sqlite.Store)
+	st, isStore := idx.graph.(*store_turso.Store)
 	if found || !isStore || generation <= 0 {
 		return state, generation, found, false
 	}

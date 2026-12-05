@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // dedicatedChainFixture seeds one dedicated graph and the base generations
@@ -15,9 +15,9 @@ import (
 // earlier chains were replaced.
 type dedicatedChainFixture struct {
 	t       testing.TB
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
-	request store_sqlite.PayloadGenerationRequest
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
+	request store_turso.PayloadGenerationRequest
 	seq     int
 }
 
@@ -34,7 +34,7 @@ func newDedicatedChainFixture(t *testing.T) *dedicatedChainFixture {
 	ctx := context.Background()
 	catalog := inner.store.Catalog()
 	now := time.Now().Unix()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          dedicatedChainFamilyID,
 		CommonDirIdentity: "common-dedicated-chain",
 		State:             "ready",
@@ -43,13 +43,13 @@ func newDedicatedChainFixture(t *testing.T) *dedicatedChainFixture {
 	}); err != nil {
 		t.Fatalf("upsert family: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    dedicatedChainCheckoutID,
 		Incarnation:   "incarnation-dedicated-chain",
 		FamilyID:      dedicatedChainFamilyID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      now,
 	}); err != nil {
 		t.Fatalf("upsert owner checkout: %v", err)
@@ -66,7 +66,7 @@ func newDedicatedChainFixture(t *testing.T) *dedicatedChainFixture {
 
 func (f *dedicatedChainFixture) upsertGraph(active int64) {
 	f.t.Helper()
-	if err := f.catalog.UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	if err := f.catalog.UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:            dedicatedChainGraphID,
 		OwnerCheckoutID:    dedicatedChainCheckoutID,
 		RepoPrefix:         dedicatedChainRepoPrefix,
@@ -80,7 +80,7 @@ func (f *dedicatedChainFixture) upsertGraph(active int64) {
 }
 
 // base seeds one dedicated base generation over parent.
-func (f *dedicatedChainFixture) base(state store_sqlite.ViewGenerationState, parent int64) int64 {
+func (f *dedicatedChainFixture) base(state store_turso.ViewGenerationState, parent int64) int64 {
 	f.t.Helper()
 	f.seq++
 	request := f.request
@@ -93,13 +93,13 @@ func (f *dedicatedChainFixture) base(state store_sqlite.ViewGenerationState, par
 // reference that keeps a replaced base alive until the dependent recomposes.
 func (f *dedicatedChainFixture) dependentLayer(checkoutID string, parent int64) int64 {
 	f.t.Helper()
-	if err := f.catalog.UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	if err := f.catalog.UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID:    checkoutID,
 		Incarnation:   "incarnation-" + checkoutID,
 		FamilyID:      dedicatedChainFamilyID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      time.Now().Unix(),
 	}); err != nil {
 		f.t.Fatalf("upsert dependent checkout %s: %v", checkoutID, err)
@@ -110,7 +110,7 @@ func (f *dedicatedChainFixture) dependentLayer(checkoutID string, parent int64) 
 	request.CheckoutID = checkoutID
 	request.LayerID = fmt.Sprintf("dependent-layer-%02d", f.seq)
 	request.BaseGenerationID = parent
-	return seedLifecycleListingGeneration(f.t, f.store, request, store_sqlite.ViewGenerationReady)
+	return seedLifecycleListingGeneration(f.t, f.store, request, store_turso.ViewGenerationReady)
 }
 
 // activate points the graph at its live head, the way adoption does.
@@ -142,9 +142,9 @@ func TestDedicatedChainRetirementRetiresAReplacedRootAfterTwoAdvances(t *testing
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	first := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	second := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	first := f.base(store_turso.ViewGenerationSuperseded, 0)
+	second := f.base(store_turso.ViewGenerationSuperseded, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
 
 	lifecycle := f.lifecycle(1)
@@ -164,9 +164,9 @@ func TestDedicatedChainRetirementRetainsTheConfiguredWindow(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	first := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	second := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	first := f.base(store_turso.ViewGenerationSuperseded, 0)
+	second := f.base(store_turso.ViewGenerationSuperseded, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
 
 	lifecycle := f.lifecycle(2)
@@ -186,11 +186,11 @@ func TestDedicatedChainRetirementNeverRetiresTheLiveAncestry(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	root := f.base(store_sqlite.ViewGenerationReady, 0)
-	middle := f.base(store_sqlite.ViewGenerationReady, root)
-	head := f.base(store_sqlite.ViewGenerationReady, middle)
+	root := f.base(store_turso.ViewGenerationReady, 0)
+	middle := f.base(store_turso.ViewGenerationReady, root)
+	head := f.base(store_turso.ViewGenerationReady, middle)
 	f.activate(head)
-	replaced := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	replaced := f.base(store_turso.ViewGenerationSuperseded, 0)
 
 	lifecycle := f.lifecycle(-1)
 	candidates := lifecycle.orphanedGenerations(ctx, nil, nil)
@@ -214,9 +214,9 @@ func TestDedicatedChainRetirementDrainsAReplacedChainInOneSweep(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	replacedRoot := f.base(store_sqlite.ViewGenerationReady, 0)
-	replacedDelta := f.base(store_sqlite.ViewGenerationSuperseded, replacedRoot)
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	replacedRoot := f.base(store_turso.ViewGenerationReady, 0)
+	replacedDelta := f.base(store_turso.ViewGenerationSuperseded, replacedRoot)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
 
 	lifecycle := f.lifecycle(-1)
@@ -235,9 +235,9 @@ func TestDedicatedChainRetirementWaitsForALeaseOnASupersededBase(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
-	replaced := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	replaced := f.base(store_turso.ViewGenerationSuperseded, 0)
 
 	lifecycle := f.lifecycle(-1)
 	lease := lifecycle.leases.Acquire(replaced)
@@ -264,15 +264,15 @@ func TestDedicatedChainRetirementKeepsADependentsBaseUntilItRecomposes(t *testin
 	ctx := context.Background()
 	const dependentCheckoutID = "checkout-dedicated-chain-dependent"
 
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
-	replaced := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	replaced := f.base(store_turso.ViewGenerationSuperseded, 0)
 	dependent := f.dependentLayer(dependentCheckoutID, replaced)
-	if err := f.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	if err := f.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         dependentCheckoutID,
 		GraphID:            dedicatedChainGraphID,
 		CommitGenerationID: dependent,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("upsert dependent route: %v", err)
 	}
@@ -307,9 +307,9 @@ func TestDedicatedChainRetirementDoesNotDeferToTheOwnersCoordinator(t *testing.T
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
-	replaced := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	replaced := f.base(store_turso.ViewGenerationSuperseded, 0)
 
 	lifecycle := f.lifecycle(-1)
 	served := map[string]struct{}{dedicatedChainCheckoutID: {}}
@@ -324,20 +324,20 @@ func TestDedicatedChainRetirementLeavesAGraphItCannotReadAlone(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
-	replaced := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	replaced := f.base(store_turso.ViewGenerationSuperseded, 0)
 
 	lifecycle := f.lifecycle(-1)
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if got := lifecycle.dedicatedChainRetirementCandidates(cancelled, []store_sqlite.ViewGeneration{{
+	if got := lifecycle.dedicatedChainRetirementCandidates(cancelled, []store_turso.ViewGeneration{{
 		GenerationID:   replaced,
 		GraphID:        dedicatedChainGraphID,
 		CheckoutID:     dedicatedChainCheckoutID,
 		OwnerKind:      checkoutLayerOwnerKind,
 		GenerationKind: DedicatedBaseGenerationKind,
-		State:          store_sqlite.ViewGenerationSuperseded,
+		State:          store_turso.ViewGenerationSuperseded,
 	}}); len(got) != 0 {
 		t.Fatalf("candidates from an unreadable graph = %v, want none", got)
 	}
@@ -361,10 +361,10 @@ func TestDedicatedChainRetirementRetainsNothingForADeletedGraph(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	first := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	second := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	third := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	live := f.base(store_sqlite.ViewGenerationReady, 0)
+	first := f.base(store_turso.ViewGenerationSuperseded, 0)
+	second := f.base(store_turso.ViewGenerationSuperseded, 0)
+	third := f.base(store_turso.ViewGenerationSuperseded, 0)
+	live := f.base(store_turso.ViewGenerationReady, 0)
 	f.activate(live)
 	if err := f.catalog.DeleteDedicatedGraph(ctx, dedicatedChainGraphID); err != nil {
 		t.Fatalf("delete dedicated graph: %v", err)
@@ -402,15 +402,15 @@ func TestDedicatedChainRetirementAlwaysReOffersARetiringBase(t *testing.T) {
 	f := newDedicatedChainFixture(t)
 	ctx := context.Background()
 
-	root := f.base(store_sqlite.ViewGenerationReady, 0)
-	interrupted := f.base(store_sqlite.ViewGenerationReady, root)
-	head := f.base(store_sqlite.ViewGenerationReady, interrupted)
+	root := f.base(store_turso.ViewGenerationReady, 0)
+	interrupted := f.base(store_turso.ViewGenerationReady, root)
+	head := f.base(store_turso.ViewGenerationReady, interrupted)
 	f.activate(head)
 	// The fence lands after the chain is built — nothing can be built over a
 	// retiring generation, which is why this state only ever arises from a
 	// retirement that started and did not finish.
 	if err := f.catalog.SetViewGenerationState(ctx, interrupted,
-		store_sqlite.ViewGenerationRetiring, store_sqlite.ViewGenerationReady); err != nil {
+		store_turso.ViewGenerationRetiring, store_turso.ViewGenerationReady); err != nil {
 		t.Fatalf("fence the interrupted generation: %v", err)
 	}
 
@@ -439,15 +439,15 @@ func TestDedicatedChainRetirementCapsOneSweepsBacklog(t *testing.T) {
 
 	// Rows for a graph that no longer exists: nothing is retained, so the cap
 	// is the only thing that can bound the result.
-	rows := make([]store_sqlite.ViewGeneration, 0, maxDedicatedChainRetirementCandidates+64)
+	rows := make([]store_turso.ViewGeneration, 0, maxDedicatedChainRetirementCandidates+64)
 	for i := 0; i < cap(rows); i++ {
-		rows = append(rows, store_sqlite.ViewGeneration{
+		rows = append(rows, store_turso.ViewGeneration{
 			GenerationID:   int64(i + 1),
 			GraphID:        "graph-that-was-deleted",
 			CheckoutID:     dedicatedChainCheckoutID,
 			OwnerKind:      checkoutLayerOwnerKind,
 			GenerationKind: DedicatedBaseGenerationKind,
-			State:          store_sqlite.ViewGenerationSuperseded,
+			State:          store_turso.ViewGenerationSuperseded,
 		})
 	}
 	lifecycle := f.lifecycle(0)

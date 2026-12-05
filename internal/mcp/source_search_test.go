@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"go.uber.org/zap"
@@ -23,7 +23,7 @@ func TestSourceSearchPendingScopePrecedesLimit(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(stack.worktreeRoot, "selected"), 0755))
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "aaa.go"), []byte("package outside\n// needle outside\n"), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "selected", "new.go"), []byte("package selected\n// needle current addition\n"), 0644))
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{answer: func(int, string, string) (*indexer.CheckoutRefreshTicket, error) {
 		t.Fatal("scoped text search waited for relationship publication")
 		return nil, nil
@@ -187,7 +187,7 @@ func TestSourceSearchFallbackWaitsWithinOriginalDeadline(t *testing.T) {
 	view, err := stack.srv.resolveSourceRequestView(ctx, graphview.Selector{Kind: graphview.SelectorAuto}, &req, "search_text", freshness, capabilityRequest{})
 	require.NoError(t, err)
 	require.NotNil(t, view)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	waiter := &fakeFreshnessWaiter{answerCtx: func(waitCtx context.Context, _ int, _, _ string) (*indexer.CheckoutRefreshTicket, error) {
 		actual, ok := waitCtx.Deadline()
 		require.True(t, ok)
@@ -214,7 +214,7 @@ func TestSourceSearchWorktreeKeepsRepoEntryExclude(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(stack.worktreeRoot, "selected", "secrets"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "selected", "secrets", "key.go"), []byte("package secrets\n// excludedneedle secret\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "selected", "public.go"), []byte("package public\n// excludedneedle public\n"), 0o644))
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	res, err := stack.callHandler(t, stack.worktreeRoot, "search_text", freshArgs(map[string]any{"query": "excludedneedle", "path": "selected", requireExactArgName: true}, time.Second), stack.srv.handleSearchText)
 	require.NoError(t, err)
 	require.False(t, res.IsError, viewResultText(t, res))

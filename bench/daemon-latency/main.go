@@ -32,7 +32,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -153,7 +153,7 @@ func buildInProcessServer(repoRoot string) (graph.Store, *gortexmcp.Server, func
 	if err != nil {
 		die("temp store dir: %v", err)
 	}
-	g, err := store_sqlite.Open(filepath.Join(tmpDir, "bench.sqlite"))
+	g, err := store_turso.Open(filepath.Join(tmpDir, "bench.sqlite"))
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
 		die("open store: %v", err)

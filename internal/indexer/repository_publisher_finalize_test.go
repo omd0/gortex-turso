@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 )
@@ -24,7 +24,7 @@ func (*publisherFinalizationBoundaryHooks) ReleaseGraph(context.Context, string,
 	return nil
 }
 
-func publisherFinalizationFixture(t *testing.T) (*CheckoutLifecycle, *dedicatedBaseRuntime, store_sqlite.RepositoryCleanupIdentity, store_sqlite.DedicatedGraph) {
+func publisherFinalizationFixture(t *testing.T) (*CheckoutLifecycle, *dedicatedBaseRuntime, store_turso.RepositoryCleanupIdentity, store_turso.DedicatedGraph) {
 	t.Helper()
 	l, identity := repositoryAdmissionFixture(t)
 	r := &dedicatedBaseRuntime{}
@@ -44,7 +44,7 @@ func publisherFinalizationFixture(t *testing.T) (*CheckoutLifecycle, *dedicatedB
 	return l, r, identity, graph
 }
 
-func publisherFinalizationPrepare(t *testing.T, l *CheckoutLifecycle, identity store_sqlite.RepositoryCleanupIdentity) *repositoryCleanupState {
+func publisherFinalizationPrepare(t *testing.T, l *CheckoutLifecycle, identity store_turso.RepositoryCleanupIdentity) *repositoryCleanupState {
 	t.Helper()
 	got, owner, found, err := l.closeRepositoryAdmission(t.Context(), identity.GraphID)
 	if err != nil || !found || got != identity {
@@ -81,7 +81,7 @@ func publisherFinalizationPrepare(t *testing.T, l *CheckoutLifecycle, identity s
 
 func TestRepositoryFinalizationReclaimsPublisherAcrossSameOwnerRetracks(t *testing.T) {
 	l, r, identity, graph := publisherFinalizationFixture(t)
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
 	var prior *repositoryCleanupState
 	for i := range 16 {
 		if i != 0 {
@@ -101,7 +101,7 @@ func TestRepositoryFinalizationReclaimsPublisherAcrossSameOwnerRetracks(t *testi
 			if done, err := l.finalizeRepositoryCleanupState(t.Context(), prior); err != nil || !done {
 				t.Fatalf("old lifecycle retry done=%v err=%v", done, err)
 			}
-			if err := r.FinalizeDedicatedBaseOwner(identity.GraphID, owner, prior.publisher); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+			if err := r.FinalizeDedicatedBaseOwner(identity.GraphID, owner, prior.publisher); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 				t.Fatalf("old runtime callback=%v", err)
 			}
 			if r.ownerAdmissions[identity.GraphID] != current {
@@ -124,7 +124,7 @@ func TestRepositoryFinalizationPreservesDirectPublisherReplacement(t *testing.T)
 		t.Fatal(err)
 	}
 	state := publisherFinalizationPrepare(t, l, identity)
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
 	// Simulate a separate privileged runtime caller replacing the local slot.
 	// Normal lifecycle registration remains closed until its own finalization.
 	if err := r.RegisterDedicatedBaseOwner(identity.GraphID, owner); err != nil {
@@ -136,7 +136,7 @@ func TestRepositoryFinalizationPreservesDirectPublisherReplacement(t *testing.T)
 		t.Fatal(err)
 	}
 	awaitDedicatedDrain(t, next)
-	if done, err := l.finalizeRepositoryCleanupState(t.Context(), state); done || !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if done, err := l.finalizeRepositoryCleanupState(t.Context(), state); done || !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale lifecycle capability done=%v err=%v", done, err)
 	}
 	if r.ownerAdmissions[identity.GraphID] != current || state.finalized || l.repositoryClosing[identity.GraphID] != state.owner || l.repositoryOwners[identity.GraphID] != repositoryCleanupOwner(identity) {

@@ -9,7 +9,7 @@ import (
 	"sort"
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
-	_ "modernc.org/sqlite"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // Small walks never open a database. A large walk spills compact values into
@@ -43,12 +43,15 @@ func (storage *symbolPageStorage) close() {
 	}
 }
 func openSymbolPageArtifact(ctx context.Context, path string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", path)
+	if err := tursonative.Initialize(); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("turso", path)
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.ExecContext(ctx, "PRAGMA synchronous=OFF; PRAGMA cache_size=-1024"); err != nil {
+	if err = db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -65,7 +68,7 @@ func (storage *symbolPageStorage) spill(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "sequence.sqlite")
+	path := filepath.Join(dir, "sequence.turso")
 	success := false
 	defer func() {
 		if !success {
@@ -77,8 +80,14 @@ func (storage *symbolPageStorage) spill(ctx context.Context) error {
 		return err
 	}
 	defer db.Close()
-	if _, err = db.ExecContext(ctx, `CREATE TABLE candidates(id TEXT PRIMARY KEY, ordinal INTEGER NOT NULL UNIQUE, node BLOB, row BLOB, rank BLOB, emitted INTEGER NOT NULL); CREATE INDEX pending_candidates ON candidates(emitted,ordinal); CREATE TABLE pages(position INTEGER PRIMARY KEY, result BLOB NOT NULL, nodes BLOB NOT NULL)`); err != nil {
-		return err
+	for _, stmt := range []string{
+		`CREATE TABLE candidates(id TEXT PRIMARY KEY, ordinal INTEGER NOT NULL UNIQUE, node BLOB, row BLOB, rank BLOB, emitted INTEGER NOT NULL)`,
+		`CREATE INDEX pending_candidates ON candidates(emitted,ordinal)`,
+		`CREATE TABLE pages(position INTEGER PRIMARY KEY, result BLOB NOT NULL, nodes BLOB NOT NULL)`,
+	} {
+		if _, err = db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

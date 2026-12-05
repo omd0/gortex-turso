@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -27,8 +27,8 @@ const retentionGraphID = "graph-retention"
 type retentionFixture struct {
 	t         *testing.T
 	lifecycle *CheckoutLifecycle
-	store     *store_sqlite.Store
-	catalog   *store_sqlite.Catalog
+	store     *store_turso.Store
+	catalog   *store_turso.Catalog
 	now       time.Time
 }
 
@@ -58,7 +58,7 @@ func newRetentionFixture(t *testing.T, bounds RefViewRetention) *retentionFixtur
 func (f *retentionFixture) publishGeneration(layerID string) int64 {
 	f.t.Helper()
 	ctx := context.Background()
-	generationID, handle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      refViewOwnerKind,
 		GraphID:        retentionGraphID,
 		LayerID:        layerID,
@@ -91,7 +91,7 @@ func (f *retentionFixture) publishGeneration(layerID string) int64 {
 // whose process died leaves behind.
 func (f *retentionFixture) beginGeneration(layerID string, createdAt time.Time) int64 {
 	f.t.Helper()
-	generationID, _, err := f.store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, _, err := f.store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      refViewOwnerKind,
 		GraphID:        retentionGraphID,
 		LayerID:        layerID,
@@ -108,7 +108,7 @@ func (f *retentionFixture) beginGeneration(layerID string, createdAt time.Time) 
 // graphBytes sums the payload sizes the publishes recorded.
 func (f *retentionFixture) graphBytes() int64 {
 	f.t.Helper()
-	rows, err := f.catalog.ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{
+	rows, err := f.catalog.ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{
 		GraphID: retentionGraphID,
 	})
 	if err != nil {
@@ -125,7 +125,7 @@ func (f *retentionFixture) graphBytes() int64 {
 func (f *retentionFixture) serve(refViewID string, generationID int64, selected time.Time) {
 	f.t.Helper()
 	ctx := context.Background()
-	if err := f.catalog.UpsertRefView(ctx, store_sqlite.RefView{
+	if err := f.catalog.UpsertRefView(ctx, store_turso.RefView{
 		RefViewID:               refViewID,
 		GraphID:                 retentionGraphID,
 		SelectorKind:            "git_ref",
@@ -136,7 +136,7 @@ func (f *retentionFixture) serve(refViewID string, generationID int64, selected 
 		ActiveTree:              "tree-" + refViewID,
 		DesiredBuildFingerprint: "fp-" + refViewID,
 		ActiveBuildFingerprint:  "fp-" + refViewID,
-		State:                   store_sqlite.RefViewReady,
+		State:                   store_turso.RefViewReady,
 		ExactView:               true,
 		LastResolved:            selected.Unix(),
 		LastSelected:            selected.Unix(),
@@ -147,7 +147,7 @@ func (f *retentionFixture) serve(refViewID string, generationID int64, selected 
 
 func (f *retentionFixture) liveGenerations() map[int64]bool {
 	f.t.Helper()
-	rows, err := f.catalog.ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{
+	rows, err := f.catalog.ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{
 		GraphID: retentionGraphID,
 	})
 	if err != nil {
@@ -354,7 +354,7 @@ func TestRefViewRetentionKeepsAnInFlightBuild(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read the in-flight generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationBuilding {
+	if row.State != store_turso.ViewGenerationBuilding {
 		t.Errorf("the in-flight generation is %s, want it left building", row.State)
 	}
 }
@@ -404,7 +404,7 @@ func TestQueueRefViewRetirementIsDurableAndWaitsForLease(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read queued generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationSuperseded {
+	if row.State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("queued generation state = %s, want superseded", row.State)
 	}
 
@@ -449,7 +449,7 @@ func TestQueueRefViewRetirementRejectsStalePointerCandidate(t *testing.T) {
 		generationID: oldGeneration,
 		refViewID:    "moving-ref",
 		reason:       viewmetrics.EvictedStale,
-	}, store_sqlite.ViewGenerationReady)
+	}, store_turso.ViewGenerationReady)
 	if queued {
 		t.Fatal("stale ref-view candidate was queued")
 	}
@@ -461,7 +461,7 @@ func TestQueueRefViewRetirementRejectsStalePointerCandidate(t *testing.T) {
 		t.Fatalf("replacement active generation = %d, want %d", view.ActiveGenerationID, replacement)
 	}
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), oldGeneration)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationReady {
+	if err != nil || !found || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("stale candidate mutated: found=%v state=%s err=%v", found, row.State, err)
 	}
 }
@@ -499,12 +499,12 @@ func TestQueueUnpointedCandidateDoesNotSupersedeNewlyPointedGeneration(t *testin
 	queued := f.lifecycle.queueRefViewRetirement(context.Background(), retentionGraphID, refViewCandidate{
 		generationID: generationID,
 		reason:       viewmetrics.EvictedStale,
-	}, store_sqlite.ViewGenerationReady)
+	}, store_turso.ViewGenerationReady)
 	if queued {
 		t.Fatal("unpointed candidate was queued after a ref began serving it")
 	}
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), generationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationReady {
+	if err != nil || !found || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("newly pointed generation mutated: found=%v state=%s err=%v", found, row.State, err)
 	}
 	view, found, err := f.catalog.GetRefView(context.Background(), "new-pointer")
@@ -528,7 +528,7 @@ func TestQueueUnpointedRefViewRetirementPersistsBeforeQueue(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read unpointed generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationSuperseded {
+	if row.State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("unpointed generation state = %s, want superseded", row.State)
 	}
 	f.lifecycle.coordMu.Lock()

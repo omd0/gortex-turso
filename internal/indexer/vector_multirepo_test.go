@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -32,7 +32,7 @@ func requirePublishedVectorStats(
 
 func TestIndexMultiRepoPublishesCombinedDurableVectorCorpus(t *testing.T) {
 	repos := coldOrchestrationRepos(t, 2)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "multi-vectors.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "multi-vectors.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	sw := search.NewSwappable(initialSearchBackend(store))
@@ -58,7 +58,7 @@ func TestUntrackRepoRemovesVectorsAndRepublishesAggregateStats(t *testing.T) {
 	repos := coldOrchestrationRepos(t, 2)
 	cm := newTestConfigManager(t)
 	cm.Global().ReplaceRepos(append([]config.RepoEntry(nil), repos...))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "untrack-vectors.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "untrack-vectors.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	sw := search.NewSwappable(initialSearchBackend(store))

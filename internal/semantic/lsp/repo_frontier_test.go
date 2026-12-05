@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
 type lspFrontierCountingStore struct {
 	graph.Store
-	sqlite *store_sqlite.Store
+	sqlite *store_turso.Store
 
 	fileCountCalls   int
 	nodePageCalls    int
@@ -112,7 +112,7 @@ func (s *lspFrontierCountingStore) observeFiles(files []string) {
 }
 
 func TestReadLSPRepoProjectionBoundsFrontiersAndMatchesLegacyDecisions(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "lsp-frontier.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "lsp-frontier.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

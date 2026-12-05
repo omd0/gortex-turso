@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -112,7 +112,7 @@ func TestReconcileFamilyAgainstRealGit(t *testing.T) {
 		t.Fatal("git did not report an administrative name for the linked worktree")
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(root, "catalog.sqlite"))
+	store, err := store_turso.Open(filepath.Join(root, "catalog.sqlite"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestReconcileFamilyAgainstRealGit(t *testing.T) {
 	catalog := store.Catalog()
 
 	const familyID = "real-fam"
-	err = catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	err = catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          familyID,
 		CommonDirIdentity: inv.CommonDir,
 		State:             "family_ready",
@@ -128,7 +128,7 @@ func TestReconcileFamilyAgainstRealGit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed family: %v", err)
 	}
-	err = catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	err = catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:       "graph-primary",
 		RepoPrefix:    "real",
 		FamilyID:      familyID,
@@ -283,7 +283,7 @@ func TestReconcileFamilyAgainstRealGit(t *testing.T) {
 	runGit(t, repo, "worktree", "add", "-q", "--", worktree, "feature")
 	report = pass()
 	revived := find(report, adminName)
-	if revived.Action != ActionRemovalCancelled || revived.State != store_sqlite.CheckoutStateReconciling {
+	if revived.Action != ActionRemovalCancelled || revived.State != store_turso.CheckoutStateReconciling {
 		t.Fatalf("recreated worktree = %+v", revived)
 	}
 	if revived.CheckoutID != linked.CheckoutID || revived.Incarnation != linked.Incarnation {

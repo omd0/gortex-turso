@@ -20,7 +20,7 @@ import (
 	"github.com/zeebo/blake3"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -40,7 +40,7 @@ type externalScopeObservation struct {
 }
 
 type externalRevisionScopeStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed    atomic.Bool
 	calls    atomic.Int32
 	mu       sync.Mutex
@@ -104,7 +104,7 @@ func TestRegisteredExternalScopeRevisionKeepsOnlyCheckedLocalFileRows(t *testing
 				before := "package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"
 				require.NoError(t, os.WriteFile(path, []byte(before), 0600))
 				require.NoError(t, os.WriteFile(filepath.Join(root, "aux.go"), []byte("package probe\n\nfunc Other() int { return 4 }\n"), 0600))
-				sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "external-scope.sqlite"))
+				sql, err := store_turso.Open(filepath.Join(t.TempDir(), "external-scope.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, sql.Close()) })
 				backend := &externalRevisionScopeStore{Store: sql}

@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -62,7 +62,7 @@ func TestChangedSinceMtimesCensusDeletesNewlyExcludedTrackedFile(t *testing.T) {
 
 func TestCleanCensusRestoresDurableVectorsWithoutEmbedding(t *testing.T) {
 	root := vectorPersistFixture(t, 1)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -84,7 +84,7 @@ func TestCleanCensusRestoresDurableVectorsWithoutEmbedding(t *testing.T) {
 
 func TestCleanCensusRebuildsMigrationClearedVectorCorpus(t *testing.T) {
 	root := vectorPersistFixture(t, 1)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -107,7 +107,7 @@ func TestCleanCensusRebuildsMigrationClearedVectorCorpus(t *testing.T) {
 }
 
 func TestRestoreDurableVectorBackendRequiresCurrentRepositoryCorpus(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch([]*graph.Node{
@@ -146,7 +146,7 @@ func TestReconcileRepoCtxUsesCleanCensusNoOp(t *testing.T) {
 	cm := newTestConfigManager(t)
 	cm.Global().ReplaceRepos([]config.RepoEntry{entry})
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -189,7 +189,7 @@ func TestReconcileRepoCtxRestagesStaleExtractorVersionsWithoutChurn(t *testing.T
 	cm := newTestConfigManager(t)
 	cm.Global().ReplaceRepos([]config.RepoEntry{entry})
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 

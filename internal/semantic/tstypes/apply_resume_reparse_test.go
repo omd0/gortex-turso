@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -38,7 +38,7 @@ func indexedResumeStore(t *testing.T, files map[string]string) (string, string) 
 		require.NoError(t, os.WriteFile(abs, []byte(content), 0o644))
 	}
 	dbPath := filepath.Join(t.TempDir(), "store.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	_, err = resumeIndexer(store).Index(root)
 	require.NoError(t, err)
@@ -63,9 +63,9 @@ func reparseThroughIndexer(t *testing.T, dbPath, root, rel, content string) {
 // withResumeIndexer runs fn with a fresh indexer over the store at dbPath,
 // as one daemon run does, with the default type engines registered. wrap,
 // when set, replaces the store the indexer writes through.
-func withResumeIndexer(t *testing.T, dbPath, root string, cfg semantic.Config, wrap func(*store_sqlite.Store) graph.Store, fn func(*indexer.Indexer)) {
+func withResumeIndexer(t *testing.T, dbPath, root string, cfg semantic.Config, wrap func(*store_turso.Store) graph.Store, fn func(*indexer.Indexer)) {
 	t.Helper()
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	var g graph.Store = store
@@ -91,7 +91,7 @@ func runResumeIndexer(g graph.Store, root string, cfg semantic.Config, fn func(*
 // resumeClearFailStore fails the repository-wide discard of resume points
 // and lets every other write through.
 type resumeClearFailStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	failed int
 }
 
@@ -217,7 +217,7 @@ export function callC(m: Mid): void { m.go(); }
 `
 	clean := semantic.RepoEnrichState{SHA: resumeSHA}
 	onWatch := semantic.Config{Enabled: true, EnrichOnWatch: true}
-	saveInPlace := func(dbPath, root string, wrap func(*store_sqlite.Store) graph.Store) {
+	saveInPlace := func(dbPath, root string, wrap func(*store_turso.Store) graph.Store) {
 		abs := filepath.Join(root, filepath.FromSlash(reparsed))
 		require.NoError(t, os.WriteFile(abs, []byte(saves[1]), 0o644))
 		withResumeIndexer(t, dbPath, root, onWatch, wrap, func(idx *indexer.Indexer) {
@@ -228,7 +228,7 @@ export function callC(m: Mid): void { m.go(); }
 	dbPath, root := indexedResumeStore(t, files)
 	stale := cutUntilPast(t, dbPath, root, clean, "src/c.ts")
 	var failing *resumeClearFailStore
-	saveInPlace(dbPath, root, func(s *store_sqlite.Store) graph.Store {
+	saveInPlace(dbPath, root, func(s *store_turso.Store) graph.Store {
 		failing = &resumeClearFailStore{Store: s}
 		return failing
 	})
@@ -315,7 +315,7 @@ export function callB(s: Svc): number { s.run(); return helper(); }
 // markerWriteLostStore drops the indexer's marker-only node writes, as a
 // crash after a re-parse's fact write and before its marker write would.
 type markerWriteLostStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	dropped int
 }
 
@@ -369,7 +369,7 @@ export class C extends Base { finish(): void { this.done(); } }
 	abs := filepath.Join(root, filepath.FromSlash(reparsed))
 	require.NoError(t, os.WriteFile(abs, []byte(saved), 0o644))
 	withResumeIndexer(t, dbPath, root, semantic.Config{Enabled: true},
-		func(s *store_sqlite.Store) graph.Store { return &markerWriteLostStore{Store: s} },
+		func(s *store_turso.Store) graph.Store { return &markerWriteLostStore{Store: s} },
 		func(idx *indexer.Indexer) {
 			_, err := idx.IncrementalReindexPaths(root, []string{abs})
 			require.NoError(t, err)
@@ -431,7 +431,7 @@ export function callC(m: Mid): void { m.go(); }
 `
 	clean := semantic.RepoEnrichState{SHA: resumeSHA}
 	onWatch := semantic.Config{Enabled: true, EnrichOnWatch: true}
-	saveInPlace := func(dbPath, root string, wrap func(*store_sqlite.Store) graph.Store) {
+	saveInPlace := func(dbPath, root string, wrap func(*store_turso.Store) graph.Store) {
 		abs := filepath.Join(root, filepath.FromSlash(reparsed))
 		require.NoError(t, os.WriteFile(abs, []byte(saves[1]), 0o644))
 		withResumeIndexer(t, dbPath, root, onWatch, wrap, func(idx *indexer.Indexer) {
@@ -442,7 +442,7 @@ export function callC(m: Mid): void { m.go(); }
 	dbPath, root := indexedResumeStore(t, files)
 	stale := cutUntilPast(t, dbPath, root, clean, "src/c.ts")
 	var crashing *discardCrashStore
-	saveInPlace(dbPath, root, func(s *store_sqlite.Store) graph.Store {
+	saveInPlace(dbPath, root, func(s *store_turso.Store) graph.Store {
 		crashing = &discardCrashStore{markerWriteLostStore: markerWriteLostStore{Store: s}}
 		return crashing
 	})
@@ -464,7 +464,7 @@ export function callC(m: Mid): void { m.go(); }
 // and every node and mtime write after it, as a crash between a re-parse's
 // eviction and its fact write would.
 type factWriteCrashStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	path    string
 	crashed bool
 }
@@ -540,7 +540,7 @@ export function callB(s: Svc): number { s.run(); return helper(); }
 `
 	saved := files[importer] + "// saved\n"
 	clean := semantic.RepoEnrichState{SHA: resumeSHA}
-	deleteGone := func(dbPath, root string, wrap func(*store_sqlite.Store) graph.Store) {
+	deleteGone := func(dbPath, root string, wrap func(*store_turso.Store) graph.Store) {
 		abs := filepath.Join(root, "src", "gone.ts")
 		require.NoError(t, os.Remove(abs))
 		withResumeIndexer(t, dbPath, root, semantic.Config{Enabled: true}, wrap, func(idx *indexer.Indexer) {
@@ -557,7 +557,7 @@ export function callB(s: Svc): number { s.run(); return helper(); }
 	reparseThroughIndexer(t, dbPath, root, importer, saved)
 	cutUntilPast(t, dbPath, root, clean, importer)
 	var crashing *factWriteCrashStore
-	deleteGone(dbPath, root, func(s *store_sqlite.Store) graph.Store {
+	deleteGone(dbPath, root, func(s *store_turso.Store) graph.Store {
 		crashing = &factWriteCrashStore{Store: s, path: importer}
 		return crashing
 	})
@@ -656,7 +656,7 @@ func TestStreamedApplyCrashAfterInPlaceEnrichMatchesUncutPass(t *testing.T) {
 	const reparsed = "src/a.ts"
 	clean := semantic.RepoEnrichState{SHA: resumeSHA}
 	onWatch := semantic.Config{Enabled: true, EnrichOnWatch: true}
-	saveInPlace := func(dbPath, root string, wrap func(*store_sqlite.Store) graph.Store) {
+	saveInPlace := func(dbPath, root string, wrap func(*store_turso.Store) graph.Store) {
 		abs := filepath.Join(root, filepath.FromSlash(reparsed))
 		require.NoError(t, os.WriteFile(abs, []byte(saves[1]), 0o644))
 		withResumeIndexer(t, dbPath, root, onWatch, wrap, func(idx *indexer.Indexer) {
@@ -667,7 +667,7 @@ func TestStreamedApplyCrashAfterInPlaceEnrichMatchesUncutPass(t *testing.T) {
 	dbPath, root := indexedResumeStore(t, files)
 	stale := cutUntilPast(t, dbPath, root, clean, "src/c.ts")
 	var crashing *enrichCrashStore
-	saveInPlace(dbPath, root, func(s *store_sqlite.Store) graph.Store {
+	saveInPlace(dbPath, root, func(s *store_turso.Store) graph.Store {
 		crashing = &enrichCrashStore{markerWriteLostStore: markerWriteLostStore{Store: s}}
 		return crashing
 	})
@@ -707,7 +707,7 @@ func TestStreamedApplyRechecksResumeAfterStaging(t *testing.T) {
 	cutUntilPast(t, dbPath, root, clean, "src/u000.ts")
 	core, logs := observer.New(zap.InfoLevel)
 	got, _ := resumeRunCut(t, dbPath, root, clean, resumeCut{logger: zap.New(core), duringStaging: func(g graph.Store) {
-		s, ok := g.(*store_sqlite.Store)
+		s, ok := g.(*store_turso.Store)
 		require.True(t, ok)
 		reparseResumeFileIn(t, s, root, reparsed)
 	}})
@@ -854,7 +854,7 @@ export class A extends B000 { go(): void { this.run().done(); } }
 	assert.Equal(t, []any{"a file was re-parsed, added or removed since it was recorded"}, refusalReasons(logs))
 
 	wantDB, wantRoot := indexedResumeStore(t, resumeFixture(100))
-	editResumeStore(t, wantDB, func(s *store_sqlite.Store) { add(s, wantRoot) })
+	editResumeStore(t, wantDB, func(s *store_turso.Store) { add(s, wantRoot) })
 	want, _ := resumeRun(t, wantDB, wantRoot, clean, 0)
 	require.False(t, want.Partial)
 	assert.Equal(t, resumeSnapshot(t, wantDB), resumeSnapshot(t, dbPath), "the refused pass must reach the uncut graph")

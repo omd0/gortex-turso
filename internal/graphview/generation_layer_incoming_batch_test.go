@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type countedIncomingLayer struct {
@@ -27,7 +27,7 @@ func (l *countedIncomingLayer) LayerInEdgesByNodeIDs(ids []string) map[string][]
 }
 
 func TestOverlaidIncomingBatchPreservesLayerMasksAndPointFallback(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "incoming.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "incoming.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestOverlaidIncomingBatchPreservesLayerMasksAndPointFallback(t *testing.T) 
 		t.Fatal(err)
 	}
 	lower := &countedIncomingLayer{GenerationLayer: &GenerationLayer{handle: lowerHandle, contextPaths: map[string]struct{}{"ctx.go": {}}}}
-	upper := &countedIncomingLayer{GenerationLayer: &GenerationLayer{handle: upperHandle, covered: map[string]store_sqlite.OwnershipMode{"replace.go": store_sqlite.OwnershipReplace}, removed: map[string]struct{}{"removed": {}}}}
+	upper := &countedIncomingLayer{GenerationLayer: &GenerationLayer{handle: upperHandle, covered: map[string]store_turso.OwnershipMode{"replace.go": store_turso.OwnershipReplace}, removed: map[string]struct{}{"removed": {}}}}
 	ids := []string{"target", "", "target", "second", "missing"}
 	pointView := graph.NewOverlaidViewWithLayer(graph.NewOverlaidViewWithLayer(base, struct{ graph.OverlayLayerReader }{lower}), struct{ graph.OverlayLayerReader }{upper})
 	want := pointView.GetInEdgesByNodeIDs(ids)

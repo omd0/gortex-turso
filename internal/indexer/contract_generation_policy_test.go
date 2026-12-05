@@ -8,7 +8,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestAsyncContractProducerRestagesLegacyGenerationIdentity(t *testing.T) {
@@ -29,7 +29,7 @@ func TestAsyncContractProducerRestagesLegacyGenerationIdentity(t *testing.T) {
 		t.Fatal("enabled producer identity must be distinct and stable")
 	}
 	identity := GenerationIdentity{ExtractorVersions: current}
-	old := store_sqlite.ViewGeneration{ExtractorVersions: legacy}
+	old := store_turso.ViewGeneration{ExtractorVersions: legacy}
 	if sameCommitLayerInputs(old, identity) {
 		t.Fatal("legacy commit layer remained reusable under async producer")
 	}

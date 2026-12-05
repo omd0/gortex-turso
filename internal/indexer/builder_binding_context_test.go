@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -272,7 +272,7 @@ func TestDeclaredContextPublicationKeepsAuthoritativeInheritedEdge(t *testing.T)
 	}
 	separation, err := b.withholdContextPayload(t.Context(), req, plan, corpus)
 	require.NoError(t, err)
-	id, handle, _, err := store.BeginPayloadGenerationWithStatus(t.Context(), store_sqlite.PayloadGenerationRequest{
+	id, handle, _, err := store.BeginPayloadGenerationWithStatus(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: req.Identity.OwnerKind, GraphID: req.Identity.GraphID, LayerID: req.Identity.LayerID, CheckoutID: req.Identity.CheckoutID, GenerationKind: req.Identity.GenerationKind,
 	})
 	require.NoError(t, err)

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -24,7 +24,7 @@ func TestPointRelationsReadFrontierVersionAndOwnerGuards(t *testing.T) {
 			other := filepath.Join(root, "other.go")
 			require.NoError(t, os.WriteFile(path, []byte("package main\nfunc Target() {}\n"), 0600))
 			require.NoError(t, os.WriteFile(other, []byte("package main\nfunc Other() {}\n"), 0600))
-			db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "read-fence.sqlite"))
+			db, err := store_turso.Open(filepath.Join(t.TempDir(), "read-fence.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			registry := parser.NewRegistry()
@@ -83,7 +83,7 @@ func TestSetBatchDoesNotAcquirePointRelationsReadAuthority(t *testing.T) {
 	for _, path := range paths {
 		require.NoError(t, os.WriteFile(path, []byte("package main\n"), 0600))
 	}
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "set.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "set.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	registry := parser.NewRegistry()

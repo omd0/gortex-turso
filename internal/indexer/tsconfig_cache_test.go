@@ -18,7 +18,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -27,7 +27,7 @@ import (
 // gate across the first ReindexEdgesApplied call, releasing it as soon as the
 // timed-out rebind returns false so subsequent digest writes see a free gate.
 type gateHoldingReindexStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	holdOnce     sync.Once
 	dropped      atomic.Int32
 	droppedEdges atomic.Int32

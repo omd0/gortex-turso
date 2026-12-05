@@ -8,7 +8,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -55,15 +55,15 @@ func moveRouteAfterGate(t *testing.T, stack *viewStack, move routeMoveAfterGate)
 			t.Errorf("the gate passed a route that is not ready: %+v (found=%v, err=%v)", route, found, err)
 			return
 		}
-		flip := store_sqlite.FlipCheckoutRouteSlotRequest{
+		flip := store_turso.FlipCheckoutRouteSlotRequest{
 			CheckoutID:         checkoutID,
-			Slot:               store_sqlite.RouteSlotDirty,
+			Slot:               store_turso.RouteSlotDirty,
 			GenerationID:       stack.dirty,
-			State:              store_sqlite.RouteActive,
+			State:              store_turso.RouteActive,
 			ExpectedRouteEpoch: route.RouteEpoch,
 		}
 		if move == routeWithdrawnAfterGate {
-			flip.GenerationID, flip.State = 0, store_sqlite.RoutePending
+			flip.GenerationID, flip.State = 0, store_turso.RoutePending
 		}
 		if err := catalog.FlipCheckoutRouteSlot(ctx, flip); err != nil {
 			t.Errorf("move the route after the gate: %v", err)

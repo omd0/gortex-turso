@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type deadCodeReadCounts struct{ candidates, implements, files, queries, allNodes, outgoing, lookups int }
@@ -72,7 +72,7 @@ func scopedDeadCodeStore(t testing.TB, sqlite bool) graph.Store {
 	if !sqlite {
 		return graph.New()
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "dead-code.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "dead-code.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store

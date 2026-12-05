@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -24,7 +24,7 @@ import (
 type dedicatedDeltaFixture struct {
 	builder      *SparseGenerationBuilder
 	request      dedicatedBuilderFixtureRequest
-	baseClaim    store_sqlite.DedicatedBaseBuildClaim
+	baseClaim    store_turso.DedicatedBaseBuildClaim
 	base         LayerBase
 	materializer *graphview.Materializer
 	git          func(...string) string
@@ -48,19 +48,19 @@ func newDedicatedDeltaFixture(t testing.TB) dedicatedDeltaFixture {
 	git("-c", "user.name=Delta Test", "-c", "user.email=delta@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "full lower fixture")
 	request.Identity.TreeOID, request.Identity.ProvenanceCommitOID = git("rev-parse", "HEAD^{tree}"), git("rev-parse", "HEAD")
 	catalog := builder.Store.Catalog()
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
-		GraphID: request.Identity.GraphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"}, Token: "delta-fixture-authority",
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
+		GraphID: request.Identity.GraphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"}, Token: "delta-fixture-authority",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority,
-		Identity: store_sqlite.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority,
+		Identity: store_turso.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
 			ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "delta-fixture-full", CreatedAt: 1})
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "delta-fixture-full", CreatedAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func newDedicatedDeltaFixture(t testing.TB) dedicatedDeltaFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatal(err)
 	}
 	materializer := &graphview.Materializer{Store: builder.Store, Catalog: catalog, Leases: graphview.NewLeaseManager(), Logger: builder.Logger}
@@ -91,13 +91,13 @@ func (f dedicatedDeltaFixture) reserve(t testing.TB, tree string) ClaimedDedicat
 	}
 	identity := f.baseClaim.Desire.Identity
 	identity.TreeOID = tree
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: f.baseClaim.Desire.Authority, ExpectedDesiredEpoch: p.Desire.Epoch, Identity: identity,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, ExpectedActiveGenerationID: f.baseClaim.GenerationID, AttemptToken: fmt.Sprintf("delta-attempt-%d", desire.Epoch),
 		BaseGenerationID: f.baseClaim.GenerationID, LowerViewFingerprint: fmt.Sprintf("test-full-lower-%d", f.baseClaim.GenerationID), CreatedAt: 2,
 	})
@@ -258,31 +258,31 @@ func (f dedicatedDeltaFixture) coldPositive(t *testing.T, ctx context.Context, r
 	t.Cleanup(func() { _ = store.Close() })
 	catalog := store.Catalog()
 	owner := request.Claim.Desire.Authority
-	family := store_sqlite.RepositoryFamily{FamilyID: owner.FamilyID, CommonDirIdentity: filepath.Join(f.request.RootPath, ".git"), State: "active"}
+	family := store_turso.RepositoryFamily{FamilyID: owner.FamilyID, CommonDirIdentity: filepath.Join(f.request.RootPath, ".git"), State: "active"}
 	if err := catalog.UpsertRepositoryFamily(ctx, family); err != nil {
 		t.Fatal(err)
 	}
-	checkout := store_sqlite.Checkout{CheckoutID: owner.Owner.CheckoutID, Incarnation: owner.Owner.Incarnation,
+	checkout := store_turso.Checkout{CheckoutID: owner.Owner.CheckoutID, Incarnation: owner.Owner.Incarnation,
 		FamilyID: family.FamilyID, RootPath: f.request.RootPath, GitDir: family.CommonDirIdentity, AdminName: "main",
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadTree: request.Claim.Desire.Identity.TreeOID, HeadCommit: f.git("rev-parse", "HEAD")}
 	if err := catalog.UpsertCheckout(ctx, checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{GraphID: owner.GraphID, OwnerCheckoutID: checkout.CheckoutID,
-		RepoPrefix: owner.RepoPrefix, FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_sqlite.DedicatedGraphReady}); err != nil {
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{GraphID: owner.GraphID, OwnerCheckoutID: checkout.CheckoutID,
+		RepoPrefix: owner.RepoPrefix, FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_turso.DedicatedGraphReady}); err != nil {
 		t.Fatal(err)
 	}
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: owner.GraphID, Owner: owner.Owner, Token: "cold-positive-authority"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority, Identity: request.Claim.Desire.Identity})
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority, Identity: request.Claim.Desire.Identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "cold-positive-full", ProvenanceCommitOID: checkout.HeadCommit, CreatedAt: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +297,7 @@ func (f dedicatedDeltaFixture) coldPositive(t *testing.T, ctx context.Context, r
 	if err != nil || id != claim.GenerationID || report.Coalesced {
 		t.Fatalf("cold full id=%d report=%+v err=%v", id, report, err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatal(err)
 	}
 	materializer := graphview.Materializer{Store: store, Catalog: catalog, Leases: graphview.NewLeaseManager(), Logger: builder.Logger}
@@ -457,7 +457,7 @@ func TestClaimedDedicatedDeltaConsecutiveAdoptedLayersFullPayload(t *testing.T) 
 		}
 	}
 	catalog := f.builder.Store.Catalog()
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: first.Claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: first.Claim}); err != nil {
 		t.Fatal(err)
 	}
 	active, found, err := catalog.GetDedicatedGraph(ctx, first.Claim.Desire.Authority.GraphID)
@@ -507,7 +507,7 @@ func TestClaimedDedicatedDeltaConsecutiveAdoptedLayersFullPayload(t *testing.T) 
 	if err != nil || !found || row.BaseGenerationID != firstID {
 		t.Fatalf("second payload ancestry lost first delta: %+v %v", row, err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: second.Claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: second.Claim}); err != nil {
 		t.Fatal(err)
 	}
 	active, found, err = catalog.GetDedicatedGraph(ctx, second.Claim.Desire.Authority.GraphID)
@@ -555,7 +555,7 @@ func TestClaimedDedicatedDeltaStaleAndPolicyGuards(t *testing.T) {
 				bad.Claim.BaseGenerationID++
 			}
 			_, _, err := f.builder.BuildClaimedDedicatedDelta(ctx, bad)
-			if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) && !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+			if !errors.Is(err, store_turso.ErrCatalogStaleGuard) && !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 				t.Fatalf("guard error=%v", err)
 			}
 		})
@@ -669,7 +669,7 @@ func TestClaimedDedicatedDeltaTreeEquivalentCommitReusesBase(t *testing.T) {
 	}
 	// The dispatcher must reuse this existing full base, not force it through
 	// the positive-parent delta builder and manufacture a no-op generation.
-	if _, _, err := f.builder.BuildClaimedDedicatedDelta(ctx, request); !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if _, _, err := f.builder.BuildClaimedDedicatedDelta(ctx, request); !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("full reservation admitted as delta: %v", err)
 	}
 	if err := check(); err != nil {
@@ -682,7 +682,7 @@ func TestClaimedDedicatedDeltaPolicyChangeRequiresReseed(t *testing.T) {
 	ctx := context.Background()
 	identity := f.baseClaim.Desire.Identity
 	identity.ConfigHash = "new-output-affecting-policy"
-	desire, err := f.builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := f.builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: f.baseClaim.Desire.Authority, ExpectedDesiredEpoch: f.baseClaim.Desire.Epoch, Identity: identity,
 	})
 	if err != nil {
@@ -692,10 +692,10 @@ func TestClaimedDedicatedDeltaPolicyChangeRequiresReseed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	_, err = f.builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, ExpectedActiveGenerationID: f.baseClaim.GenerationID, AttemptToken: "wrong-policy-parent", BaseGenerationID: f.baseClaim.GenerationID,
 	})
-	if !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("policy-incompatible parent reservation accepted: %v", err)
 	}
 	if err := check(); err != nil {
@@ -725,13 +725,13 @@ func TestClaimedDedicatedDeltaParentRevisionChangeRefused(t *testing.T) {
 	}
 	identity := f.baseClaim.Desire.Identity
 	identity.TreeOID, identity.DependencyRevision = tree, "cohort-v1:changed"
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: f.baseClaim.Desire.Authority, ExpectedDesiredEpoch: p.Desire.Epoch, Identity: identity,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, ExpectedActiveGenerationID: f.baseClaim.GenerationID, AttemptToken: "delta-attempt-revision-changed",
 		BaseGenerationID: f.baseClaim.GenerationID, LayerID: fmt.Sprintf("dedicated-delta:%d", f.baseClaim.GenerationID),
 		LowerViewFingerprint: fmt.Sprintf("test-full-lower-%d", f.baseClaim.GenerationID), CreatedAt: 2,
@@ -746,7 +746,7 @@ func TestClaimedDedicatedDeltaParentRevisionChangeRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, report, err := f.builder.BuildClaimedDedicatedDelta(ctx, request)
-	if !errors.Is(err, errDedicatedDeltaParentRevision) || !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if !errors.Is(err, errDedicatedDeltaParentRevision) || !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("revision-changed parent extended the chain: id=%d report=%+v err=%v", id, report, err)
 	}
 	if err := check(); err != nil {

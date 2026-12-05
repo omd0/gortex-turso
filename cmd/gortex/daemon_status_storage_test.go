@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -23,7 +23,7 @@ import (
 func TestStatusStorageReportsTheStoreWAL(t *testing.T) {
 	t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT", "full")
 	t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT_MAX_S", "")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "status.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "status.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{
@@ -65,7 +65,7 @@ func TestStatusStorageIsOmittedWithoutASQLiteStore(t *testing.T) {
 
 // TestStatusWALReclaimAveragesAndDurations pins the counter conversion.
 func TestStatusWALReclaimAveragesAndDurations(t *testing.T) {
-	got := walReclaimStatus(store_sqlite.WALReclaimStats{
+	got := walReclaimStatus(store_turso.WALReclaimStats{
 		ThresholdBytes: 256 << 20, Attempts: 5, Resets: 3, Deferrals: 1, Skips: 1,
 		FramesReclaimed: 24092, BytesReclaimed: 90 << 20,
 		PauseCount: 4, PauseTotal: 800 * time.Millisecond, PauseMax: 250400 * time.Microsecond, PauseLast: 190 * time.Millisecond,
@@ -166,7 +166,7 @@ func TestStatusCarriesStorageAndBuildLaneWhileBusy(t *testing.T) {
 	t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT", "full")
 	t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT_MAX_S", "")
 	c := probeController(t, "repos:\n  - path: /work/alpha\n")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "status.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "status.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	c.graph = store
@@ -197,7 +197,7 @@ func TestStatusCarriesStorageAndBuildLaneWhileBusy(t *testing.T) {
 
 func TestStatusWALObservationCausesAndNullablePeak(t *testing.T) {
 	for _, observed := range []bool{false, true} {
-		snapshot := store_sqlite.WALReclaimStats{
+		snapshot := store_turso.WALReclaimStats{
 			CancelledWriterParked: 3, CancelledWriteIntent: 2, CancelledOther: 1,
 			WALPeakObserved: observed,
 		}
@@ -227,7 +227,7 @@ func TestStatusStorageReportsTheDaemonsClosePolicy(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT", mode)
 			t.Setenv("GORTEX_SQLITE_CLOSE_CHECKPOINT_MAX_S", "")
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "policy.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "policy.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			st := storageStatusFor(store)

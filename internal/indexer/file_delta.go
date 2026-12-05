@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/crashpool"
 )
@@ -794,7 +794,7 @@ func (idx *Indexer) rawEdgesPriorCompleted(graphPath string, prior []*graph.Node
 	if idx == nil || (idx.contractCoreRuntime.Load() == nil && idx.contractCoreInputs == nil) {
 		return false
 	}
-	physical, ok := idx.graph.(*store_sqlite.Store)
+	physical, ok := idx.graph.(*store_turso.Store)
 	if !ok || physical.ViewGeneration() != 0 {
 		return false
 	}

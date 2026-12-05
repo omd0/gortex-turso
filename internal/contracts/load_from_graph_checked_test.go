@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestCheckedContractRegistryPreservesOwnersSelectorsAndEmptyNamespace(t *testing.T) {
@@ -120,7 +120,7 @@ func TestCheckedContractRegistryNeverReturnsPartialOrCanceledResult(t *testing.T
 // graphview catalog publication in this contracts-package test.
 type sparseSQLContractLayer struct {
 	*graph.OverlayLayer
-	handle *store_sqlite.Store
+	handle *store_turso.Store
 }
 
 func (l *sparseSQLContractLayer) LayerContractRepoProjectionContext(ctx context.Context, repo string) (graph.ContractFileProjection, error) {

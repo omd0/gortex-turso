@@ -8,7 +8,7 @@ import (
 	"sync"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -249,7 +249,7 @@ func (m *Materializer) OpenContractAnalysis(ctx context.Context, core graph.Read
 		}
 		complete := false
 		for _, state := range states {
-			if state.Producer == string(CapContracts) && state.State == store_sqlite.ProducerStateComplete {
+			if state.Producer == string(CapContracts) && state.State == store_turso.ProducerStateComplete {
 				complete = true
 			}
 		}
@@ -365,7 +365,7 @@ type contractRegistrySourceReadScope struct {
 	native []contractRegistryNativeSourceRead
 }
 type contractRegistryNativeSourceRead struct {
-	handle *store_sqlite.Store
+	handle *store_turso.Store
 	nodes  map[string]*graph.Node
 }
 
@@ -376,7 +376,7 @@ func (scope *contractRegistrySourceReadScope) read(ctx context.Context, reader g
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	handle, native := reader.(*store_sqlite.Store)
+	handle, native := reader.(*store_turso.Store)
 	native = native && handle != nil && handle.ViewGeneration() == BaseCorpusGeneration
 	if native {
 		for _, physical := range scope.native {

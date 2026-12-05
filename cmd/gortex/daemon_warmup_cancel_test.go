@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -46,7 +46,7 @@ func TestWarmupDaemonStateCancellationStopsBeforeReadyAndWatcher(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\nfunc Main() {}\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "other.go"), []byte("package main\nfunc Other() {}\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, ".gortex.yaml"), []byte("index:\n  workers: 1\n"), 0o600))
-	store, err := store_sqlite.Open(filepath.Join(root, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(root, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	cm, err := config.NewConfigManager(filepath.Join(root, "config.yaml"))

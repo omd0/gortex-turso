@@ -558,6 +558,14 @@ type CoordinatedBulkLoader interface {
 	AbortCoordinatedBulkLoad() error
 }
 
+// ConcurrentWriter is an optional capability implemented by stores that
+// support simultaneous multi-connection write transactions (for example, Turso
+// MVCC BEGIN CONCURRENT). Callers can fan out independent write batches up to
+// ConcurrentWriterLimit().
+type ConcurrentWriter interface {
+	ConcurrentWriterLimit() int
+}
+
 // EndOrAbortCoordinatedBulkLoad ends l's coordinated window and, when the end
 // fails, aborts it. It is for an owner's last call on the window: an end that
 // fails with the window still open would otherwise leave it open until the

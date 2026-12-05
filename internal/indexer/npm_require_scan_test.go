@@ -11,11 +11,11 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type hydrationCountingPager struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	hydrated int
 }
 
@@ -29,7 +29,7 @@ func (p *hydrationCountingPager) ReadUnresolvedEdgePage(ctx context.Context, sca
 // call rows, and for a non-provider only the repository's own rows: other
 // repositories' bare unresolved calls never load.
 func TestUnresolvedRequireCallsHydratesOnlyScopedCallRows(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "require-scan.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "require-scan.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -125,7 +125,7 @@ func TestUnresolvedRequireCallsLogsAndHonorsContext(t *testing.T) {
 		for range unresolvedRequireCalls(ctx, g, "a", nil) {
 			t.Fatal("non-paging store must honor cancelled ctx")
 		}
-		sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "cancel.sqlite"))
+		sq, err := store_turso.Open(filepath.Join(t.TempDir(), "cancel.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = sq.Close() })
 		sq.AddBatch([]*graph.Node{{ID: "a/x.js::run", Kind: graph.KindFunction, Name: "run", FilePath: "a/x.js", RepoPrefix: "a"}}, []*graph.Edge{

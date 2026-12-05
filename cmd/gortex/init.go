@@ -39,7 +39,7 @@ import (
 	"github.com/zzet/gortex/internal/claudemd"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -638,7 +638,7 @@ func indexRepoForInit(ctx context.Context, root string, logger *zap.Logger) (gra
 		_ = os.RemoveAll(tmpDir)
 		return nil, nil, err
 	}
-	st, err := store_sqlite.Open(filepath.Join(tmpDir, "init.sqlite"))
+	st, err := store_turso.Open(filepath.Join(tmpDir, "init.turso"))
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
 		return nil, nil, err

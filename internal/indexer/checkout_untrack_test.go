@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestPreviewUntrackRejectsUnknownRelativeSelectorFromTrackedRoot reproduces
@@ -111,17 +111,17 @@ func TestUntrackAlreadyAutomaticWithRetainedBinding(t *testing.T) {
 	before, err := f.lc.PreviewUntrack(ctx, f.worktree)
 	require.NoError(t, err)
 	require.Equal(t, UntrackPlanDemote, before.Plan)
-	_, blocked, err := f.catalog.RevokeTrackingIntents(ctx, tracked.CheckoutID, 1, []store_sqlite.IntentSourceKind{store_sqlite.IntentSourceCLITrack})
+	_, blocked, err := f.catalog.RevokeTrackingIntents(ctx, tracked.CheckoutID, 1, []store_turso.IntentSourceKind{store_turso.IntentSourceCLITrack})
 	require.NoError(t, err)
 	require.Empty(t, blocked)
-	require.NoError(t, f.catalog.UpdateCheckoutState(ctx, store_sqlite.UpdateCheckoutStateRequest{
+	require.NoError(t, f.catalog.UpdateCheckoutState(ctx, store_turso.UpdateCheckoutStateRequest{
 		CheckoutID: tracked.CheckoutID, Incarnation: before.Incarnation,
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeAutomatic, EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeAutomatic, EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}))
 
-	require.NoError(t, f.catalog.UpsertTrackingIntent(ctx, store_sqlite.TrackingIntent{
+	require.NoError(t, f.catalog.UpsertTrackingIntent(ctx, store_turso.TrackingIntent{
 		IntentID: "intent-after-demotion", CheckoutID: tracked.CheckoutID,
-		SourceKind: store_sqlite.IntentSourceProjectMembership, SourceLocator: "project:test",
+		SourceKind: store_turso.IntentSourceProjectMembership, SourceLocator: "project:test",
 		Active: true, CreatedAt: 2,
 	}))
 
@@ -145,7 +145,7 @@ func TestUntrackAlreadyAutomaticWithRetainedBinding(t *testing.T) {
 	require.True(t, f.configLists(f.worktree), "the no-op must not rewrite configuration")
 	intents, err := f.catalog.ListTrackingIntents(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
-	require.True(t, slices.ContainsFunc(intents, func(intent store_sqlite.TrackingIntent) bool {
+	require.True(t, slices.ContainsFunc(intents, func(intent store_turso.TrackingIntent) bool {
 		return intent.IntentID == "intent-after-demotion" && intent.Active
 	}), "the no-op must preserve a newer tracking intent")
 	forget, err := f.lc.PreviewForget(ctx, tracked.Prefix)
@@ -154,10 +154,10 @@ func TestUntrackAlreadyAutomaticWithRetainedBinding(t *testing.T) {
 
 	automatic, err := f.lc.PreviewUntrack(ctx, tracked.Prefix)
 	require.NoError(t, err)
-	require.NoError(t, f.catalog.UpdateCheckoutState(ctx, store_sqlite.UpdateCheckoutStateRequest{
+	require.NoError(t, f.catalog.UpdateCheckoutState(ctx, store_turso.UpdateCheckoutStateRequest{
 		CheckoutID: tracked.CheckoutID, Incarnation: before.Incarnation,
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 	}))
 	_, err = f.lc.ApplyUntrack(ctx, automatic)
-	require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard, "a no-op preview must not apply after promotion")
+	require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard, "a no-op preview must not apply after promotion")
 }

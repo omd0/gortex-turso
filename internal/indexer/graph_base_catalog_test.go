@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type graphBaseCatalogFixture struct {
-	catalog   *store_sqlite.Catalog
-	dedicated store_sqlite.DedicatedGraph
+	catalog   *store_turso.Catalog
+	dedicated store_turso.DedicatedGraph
 	want      primaryBase
 }
 
@@ -31,18 +31,18 @@ func newGraphBaseCatalogFixture(t testing.TB, scenario string) graphBaseCatalogF
 			t.Fatal(err)
 		}
 	}
-	family := store_sqlite.RepositoryFamily{
+	family := store_turso.RepositoryFamily{
 		FamilyID: "guard-family", CommonDirIdentity: filepath.Join(root, "git-common"), State: "active",
 	}
 	must(catalog.UpsertRepositoryFamily(ctx, family))
-	owner := store_sqlite.Checkout{
+	owner := store_turso.Checkout{
 		CheckoutID: "guard-owner", Incarnation: "guard-owner-incarnation", FamilyID: family.FamilyID,
 		RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main",
-		State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated, HeadTree: strings.Repeat("a", 40),
+		State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated, HeadTree: strings.Repeat("a", 40),
 	}
 	must(catalog.UpsertCheckout(ctx, owner))
-	dedicated := store_sqlite.DedicatedGraph{
+	dedicated := store_turso.DedicatedGraph{
 		GraphID: "guard-graph", OwnerCheckoutID: owner.CheckoutID, RepoPrefix: "guard-repo",
 		FamilyID: family.FamilyID, IsPrimaryBase: true, State: "ready",
 	}
@@ -70,11 +70,11 @@ func newGraphBaseCatalogFixture(t testing.TB, scenario string) graphBaseCatalogF
 		fixture.dedicated.ActiveGenerationID = 999999
 		return fixture
 	}
-	row := store_sqlite.ViewGeneration{
+	row := store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: dedicated.GraphID, CheckoutID: owner.CheckoutID,
 		GenerationKind: "dedicated", TreeOID: strings.Repeat("b", 40),
 		ConfigHash: "guard-config", ExtractorVersions: "guard-extractors", ResolverVersion: "guard-resolver",
-		State: store_sqlite.ViewGenerationBuilding,
+		State: store_turso.ViewGenerationBuilding,
 	}
 	switch scenario {
 	case "positive_wrong_owner_kind":
@@ -103,22 +103,22 @@ func newGraphBaseCatalogFixture(t testing.TB, scenario string) graphBaseCatalogF
 	if id <= 0 {
 		t.Fatalf("catalog assigned invalid generation id %d", id)
 	}
-	wantState := store_sqlite.ViewGenerationReady
+	wantState := store_turso.ViewGenerationReady
 	switch scenario {
 	case "positive_building":
-		wantState = store_sqlite.ViewGenerationBuilding
+		wantState = store_turso.ViewGenerationBuilding
 	case "positive_failed":
-		wantState = store_sqlite.ViewGenerationFailed
-		must(catalog.SetViewGenerationState(ctx, id, wantState, store_sqlite.ViewGenerationBuilding))
+		wantState = store_turso.ViewGenerationFailed
+		must(catalog.SetViewGenerationState(ctx, id, wantState, store_turso.ViewGenerationBuilding))
 	default:
 		must(catalog.PublishViewGeneration(ctx, id, 123))
 		switch scenario {
 		case "positive_after_real_ready_to_superseded_transition":
-			wantState = store_sqlite.ViewGenerationSuperseded
-			must(catalog.SetViewGenerationState(ctx, id, wantState, store_sqlite.ViewGenerationReady))
+			wantState = store_turso.ViewGenerationSuperseded
+			must(catalog.SetViewGenerationState(ctx, id, wantState, store_turso.ViewGenerationReady))
 		case "positive_retiring":
-			wantState = store_sqlite.ViewGenerationRetiring
-			must(catalog.SetViewGenerationState(ctx, id, wantState, store_sqlite.ViewGenerationReady))
+			wantState = store_turso.ViewGenerationRetiring
+			must(catalog.SetViewGenerationState(ctx, id, wantState, store_turso.ViewGenerationReady))
 		}
 	}
 	stored, found, err := catalog.GetViewGeneration(ctx, id)

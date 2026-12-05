@@ -8,7 +8,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A worktree route may name a dirty generation (D2) that stands on the
@@ -33,16 +33,16 @@ const (
 
 func writeSearchChainGeneration(
 	t *testing.T,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	graphID string,
 	base int64,
 	nodes []*graph.Node,
 	symbols map[string]string,
 	content map[string][2]string,
-	masks []store_sqlite.FileMask,
+	masks []store_turso.FileMask,
 ) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          graphID,
 		LayerID:          chainLayerID,
@@ -94,10 +94,10 @@ func routeSearchChain(t *testing.T, v *viewStack) (d1, d2 int64) {
 			chainGoneDoc:     {"repo/gone.go", "zephyr scheduler notes in a file the top deletes"},
 			chainSurvivorDoc: {"repo/survive.go", "zephyr scheduler notes the top leaves alone"},
 		},
-		[]store_sqlite.FileMask{
-			{RepoPrefix: "repo", FilePath: "repo/chain.go", Mode: store_sqlite.OwnershipReplace},
-			{RepoPrefix: "repo", FilePath: "repo/gone.go", Mode: store_sqlite.OwnershipReplace},
-			{RepoPrefix: "repo", FilePath: "repo/survive.go", Mode: store_sqlite.OwnershipReplace},
+		[]store_turso.FileMask{
+			{RepoPrefix: "repo", FilePath: "repo/chain.go", Mode: store_turso.OwnershipReplace},
+			{RepoPrefix: "repo", FilePath: "repo/gone.go", Mode: store_turso.OwnershipReplace},
+			{RepoPrefix: "repo", FilePath: "repo/survive.go", Mode: store_turso.OwnershipReplace},
 		})
 	d2 = writeSearchChainGeneration(t, v.store, v.graphID, d1,
 		[]*graph.Node{
@@ -106,11 +106,11 @@ func routeSearchChain(t *testing.T, v *viewStack) (d1, d2 int64) {
 		},
 		map[string]string{chainNewID: "chainnew zephyr scheduler"},
 		map[string][2]string{chainNewDoc: {"repo/chain.go", "zephyr scheduler notes the chain top rewrote"}},
-		[]store_sqlite.FileMask{
-			{RepoPrefix: "repo", FilePath: "repo/chain.go", Mode: store_sqlite.OwnershipReplace},
-			{RepoPrefix: "repo", FilePath: "repo/gone.go", Mode: store_sqlite.OwnershipDelete},
+		[]store_turso.FileMask{
+			{RepoPrefix: "repo", FilePath: "repo/chain.go", Mode: store_turso.OwnershipReplace},
+			{RepoPrefix: "repo", FilePath: "repo/gone.go", Mode: store_turso.OwnershipDelete},
 		})
-	routeViewCheckout(t, v.store, v.graphID, v.commit, d2, store_sqlite.RouteActive)
+	routeViewCheckout(t, v.store, v.graphID, v.commit, d2, store_turso.RouteActive)
 	return d1, d2
 }
 

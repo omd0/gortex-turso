@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
 
@@ -28,7 +28,7 @@ func Run() {
 				if backend == "memory" {
 					return graph.New()
 				}
-				s, err := store_sqlite.Open(t.TempDir() + "/graph.sqlite")
+				s, err := store_turso.Open(t.TempDir() + "/graph.sqlite")
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, s.Close()) })
 				return s

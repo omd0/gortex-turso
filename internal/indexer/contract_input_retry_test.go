@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractInputRetryRebuildsAncestryAndRetiresRefusal(t *testing.T) {
@@ -30,7 +30,7 @@ func TestContractInputRetryRebuildsAncestryAndRetiresRefusal(t *testing.T) {
 			}
 			sourceID := builderRepoPrefix + "/value.go::Value"
 			marker := &graph.Edge{From: sourceID, To: sourceID, Kind: graph.EdgeAccessesField, FilePath: builderRepoPrefix + "/value.go", Line: 2}
-			var correction *store_sqlite.DerivedCorrection
+			var correction *store_turso.DerivedCorrection
 			var firstReader graph.Reader
 			attempts := 0
 			built, err := c.buildDirtyLayerAttempts(context.Background(), f.graphID, initial.CommitGenerationID,
@@ -42,7 +42,7 @@ func TestContractInputRetryRebuildsAncestryAndRetiresRefusal(t *testing.T) {
 						require.NotContains(t, firstReader.GetOutEdges(sourceID), marker)
 						correct := func() {
 							var err error
-							correction, err = f.store.BeginDerivedCorrection(context.Background(), store_sqlite.DerivedCorrectionRequest{GenerationID: initial.CommitGenerationID, Pass: "capability", FromVersion: 1, ToVersion: 2, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+							correction, err = f.store.BeginDerivedCorrection(context.Background(), store_turso.DerivedCorrectionRequest{GenerationID: initial.CommitGenerationID, Pass: "capability", FromVersion: 1, ToVersion: 2, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 							require.NoError(t, err)
 							require.NoError(t, correction.ReplaceSourceEdges(context.Background(), []string{sourceID}, []*graph.Edge{marker}, nil))
 						}

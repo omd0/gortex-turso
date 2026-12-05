@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reach"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -39,7 +39,7 @@ func repoTopologyFixture(t *testing.T, extra ...string) (*MultiIndexer, graph.St
 		entries = append(entries, config.RepoEntry{Path: root, Name: name, Workspace: "shared"})
 	}
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	mi := NewMultiIndexer(s, newTestRegistry(), search.NewNull(), newTestConfigManager(t), zap.NewNop())

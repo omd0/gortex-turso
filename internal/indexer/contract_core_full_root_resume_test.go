@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A stop during the initial full parse leaves an accepted input header but no
@@ -38,7 +38,7 @@ func TestClaimedDedicatedBaseReparsesInterruptedContractNamespace(t *testing.T) 
 	row, found, err := builder.Store.Catalog().GetViewGeneration(ctx, claim.GenerationID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationBuilding, row.State)
+	require.Equal(t, store_turso.ViewGenerationBuilding, row.State)
 	resumable, _ := claimedBaseResumable(target, request.RepoPrefix, row)
 	require.False(t, resumable, "this is a partial parse, not the complete-payload resume path")
 	debt, err := target.ContractWorkContext(ctx)
@@ -121,7 +121,7 @@ func TestContractCoreFullRootResumeRefusesChangedPhysicalInput(t *testing.T) {
 	changed := old
 	changed.InputFingerprint = "newer-writer"
 	require.NoError(t, target.SetContractInputStateWithWorkContext(ctx, &old, changed, nil))
-	require.ErrorIs(t, backend.beginFullCoreNamespace(ctx), store_sqlite.ErrCatalogStaleGuard)
+	require.ErrorIs(t, backend.beginFullCoreNamespace(ctx), store_turso.ErrCatalogStaleGuard)
 	actual, found, err := target.ContractInputStateContext(ctx, old.RepoPrefix, old.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)

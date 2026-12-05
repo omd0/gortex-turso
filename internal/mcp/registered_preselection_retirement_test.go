@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -33,7 +33,7 @@ func observeRegisteredCheckedRead(s *Server, name string, observe checkedProject
 }
 
 type preselectionRetirementStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed    atomic.Bool
 	reads    atomic.Int32
 	observed *projectionEntry
@@ -69,7 +69,7 @@ func TestRegisteredPreselectionRetirementKeepsCurrentFileRows(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "main.go")
 			require.NoError(t, os.WriteFile(path, []byte("package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"), 0600))
-			sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "registered.sqlite"))
+			sql, err := store_turso.Open(filepath.Join(t.TempDir(), "registered.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sql.Close()) })
 			backend := &preselectionRetirementStore{Store: sql}

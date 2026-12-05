@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -51,7 +51,7 @@ func TestTrackedNpmCallReturnsToProviderPastSameNamedConsumerFunction(t *testing
 			t.Run(backend+"/"+layout, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -149,11 +149,11 @@ func TestTrackedNpmCallReturnsToProviderPastSameNamedConsumerFunction(t *testing
 	}
 }
 
-// receiptObservingSQLiteStore embeds *store_sqlite.Store so every SQLite
+// receiptObservingSQLiteStore embeds *store_turso.Store so every SQLite
 // capability (including graph.RefFactsRebuilder) remains promoted while
 // tests observe every closed MutationReceipt.
 type receiptObservingSQLiteStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	onReceipt func(graph.MutationReceipt)
 }
 
@@ -220,7 +220,7 @@ func TestResolveIncrementalRepoMutation_ForeignNpmConsumerIsolationAndPostCrossR
 
 	for _, mode := range []string{"sqlite_rebuilder", "non_rebuilder_writer"} {
 		t.Run(mode, func(t *testing.T) {
-			db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 

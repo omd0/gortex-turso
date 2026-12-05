@@ -12,7 +12,7 @@ import (
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -32,7 +32,7 @@ func TestSourceNameSearchPendingUsesCurrentDeclarations(t *testing.T) {
 	stack := newViewStack(t)
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "keep.go"), []byte("package repo\nfunc RenamedKeeper() {}\n"), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(stack.worktreeRoot, "new.go"), []byte("package repo\nfunc KeeperAdded() {}\n"), 0644))
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{answer: func(int, string, string) (*indexer.CheckoutRefreshTicket, error) {
 		t.Fatal("declaration lookup waited for unrelated relationship publication")
 		return nil, nil
@@ -103,7 +103,7 @@ func TestSourceNameSearchRetainsGraphDispatchForGraphRequirements(t *testing.T) 
 		return view
 	}
 	require.Nil(t, resolve(map[string]any{"query": "Keeper"}, capabilityRequest{}), "stable global lookup retains the warm indexed route")
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	require.NotNil(t, resolve(map[string]any{"query": "Keeper"}, capabilityRequest{}))
 	require.Nil(t, resolve(map[string]any{"query": "how request validation works", "query_class": "concept"}, capabilityRequest{}))
 	require.Nil(t, resolve(map[string]any{"query": "Keeper", "assist": "deep"}, capabilityRequest{}))

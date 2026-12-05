@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // newEvalStore opens a throwaway SQLite graph store in a temp directory
@@ -23,7 +23,7 @@ func newEvalStore(name string) (graph.Store, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	st, err := store_sqlite.Open(filepath.Join(tmpDir, name+".sqlite"))
+	st, err := store_turso.Open(filepath.Join(tmpDir, name+".sqlite"))
 	if err != nil {
 		_ = os.RemoveAll(tmpDir)
 		return nil, nil, err

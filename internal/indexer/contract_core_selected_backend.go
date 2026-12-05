@@ -4,18 +4,18 @@ import (
 	"context"
 	"fmt"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 // This is the actual selected predecessor descriptor used by core builders.
 // It never substitutes an actor's latest head or folds mutable0 into the
 // cumulative positive identity.
-func newSelectedContractCoreStorageBackend(ctx context.Context, target *store_sqlite.Store, base graph.Reader, repo, checkout string) (*contractCoreStorageBackend, error) {
+func newSelectedContractCoreStorageBackend(ctx context.Context, target *store_turso.Store, base graph.Reader, repo, checkout string) (*contractCoreStorageBackend, error) {
 	return selectedContractCoreStorageBackend(ctx, target, base, repo, checkout, false)
 }
 
-func selectedContractCoreStorageBackend(ctx context.Context, target *store_sqlite.Store, base graph.Reader, repo, checkout string, fullRoot bool) (*contractCoreStorageBackend, error) {
+func selectedContractCoreStorageBackend(ctx context.Context, target *store_turso.Store, base graph.Reader, repo, checkout string, fullRoot bool) (*contractCoreStorageBackend, error) {
 	if target == nil || target.ViewGeneration() <= 0 {
 		return nil, fmt.Errorf("contract core: positive target required")
 	}
@@ -25,10 +25,10 @@ func selectedContractCoreStorageBackend(ctx context.Context, target *store_sqlit
 		if err != nil {
 			return nil, err
 		}
-		if base != nil || !found || row.State != store_sqlite.ViewGenerationBuilding ||
+		if base != nil || !found || row.State != store_turso.ViewGenerationBuilding ||
 			row.OwnerKind != "dedicated_graph" || row.GenerationKind != "dedicated" ||
 			row.CheckoutID != checkout || row.BaseGenerationID != 0 || row.LayerID != "" || row.LowerViewFingerprint != "" {
-			return nil, store_sqlite.ErrCatalogStaleGuard
+			return nil, store_turso.ErrCatalogStaleGuard
 		}
 		// Only this owned physical root can contain an interrupted census. Do
 		// not substitute a selected ancestor or another actor's latest header.
@@ -38,7 +38,7 @@ func selectedContractCoreStorageBackend(ctx context.Context, target *store_sqlit
 		}
 		if found {
 			if !state.Accepted || state.InputVersion != contractCoreInputVersion {
-				return nil, store_sqlite.ErrCatalogStaleGuard
+				return nil, store_turso.ErrCatalogStaleGuard
 			}
 			resumed = &state
 		}
@@ -53,7 +53,7 @@ func selectedContractCoreStorageBackend(ctx context.Context, target *store_sqlit
 		if len(sources) == 0 && selected.corpus != nil {
 			sources = append(sources, graphview.GenerationSource{Handle: selected.corpus, Generation: selected.corpus.ViewGeneration()})
 		}
-	case *store_sqlite.Store:
+	case *store_turso.Store:
 		sources = append(sources, graphview.GenerationSource{Handle: selected, Generation: selected.ViewGeneration()})
 	case nil:
 		// A full cold root has no predecessor. All accepted sources are parsed by
@@ -195,7 +195,7 @@ func selectedContractCoreStorageBackend(ctx context.Context, target *store_sqlit
 	backend.stateInstalled = true
 	return backend, nil
 }
-func (b *SparseGenerationBuilder) installSelectedContractCoreInputs(ctx context.Context, idx *Indexer, handle *store_sqlite.Store, req BuildRequest) error {
+func (b *SparseGenerationBuilder) installSelectedContractCoreInputs(ctx context.Context, idx *Indexer, handle *store_turso.Store, req BuildRequest) error {
 	hooks := b.contractCoreRuntime
 	if hooks == nil {
 		return nil
@@ -223,7 +223,7 @@ func (b *SparseGenerationBuilder) installSelectedContractCoreInputs(ctx context.
 
 // prepareEmptyContractCoreInputs records deletion masks without running the
 // full indexing pass (which would erase payload retained by copy/resume paths).
-func (b *SparseGenerationBuilder) prepareEmptyContractCoreInputs(ctx context.Context, handle *store_sqlite.Store, req BuildRequest, plan buildPlan) (*contractCoreInputJournal, error) {
+func (b *SparseGenerationBuilder) prepareEmptyContractCoreInputs(ctx context.Context, handle *store_turso.Store, req BuildRequest, plan buildPlan) (*contractCoreInputJournal, error) {
 	backend, err := newSelectedContractCoreStorageBackend(ctx, handle, req.Base, req.RepoPrefix, req.Identity.CheckoutID)
 	if err != nil {
 		return nil, err

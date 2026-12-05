@@ -237,7 +237,7 @@ jobs:
         run: |
           # Keep the regex end anchor literal through Bash and Make.
           make test "PKGS=-count=1 -run '^TestEditLoopCommandRetainsActualRowsAndSeededBreaches\$\$' ./bench/check-budgets"
-          make test "PKGS=-count=1 -tags=gortex_edit_gate_seed -run '^(TestEditGateACKSeedRunsInsideActualAdmittedWrite|TestEditGateClosedSeedUsesRealAdmissionAndPauseCounter)\$\$' ./internal/mcp ./internal/graph/store_sqlite"
+          make test "PKGS=-count=1 -tags=gortex_edit_gate_seed -run '^(TestEditGateACKSeedRunsInsideActualAdmittedWrite|TestEditGateClosedSeedUsesRealAdmissionAndPauseCounter)\$\$' ./internal/mcp ./internal/graph/store_turso"
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9

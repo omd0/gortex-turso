@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/resolver"
@@ -23,7 +23,7 @@ import (
 // structural AddBatch. The ordinary post-write file-version validation, retry,
 // deferred resolver and watcher receipt consumer all remain production code.
 type versionRetryRelationStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed   atomic.Bool
 	once    sync.Once
 	entered chan struct{}
@@ -47,7 +47,7 @@ func TestVersionRetryDoesNotTreatUnresolvedNewCallAsPriorAttempt(t *testing.T) {
 	first := base + "func Earlier() { Target() }\n"
 	last := first + "func Later() { Target() }\n"
 	require.NoError(t, os.WriteFile(path, []byte(base), 0600))
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "version-retry.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "version-retry.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	store := &versionRetryRelationStore{Store: db, entered: make(chan struct{}), release: make(chan struct{})}

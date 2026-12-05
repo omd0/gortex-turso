@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestFindUsagesScoped_ExcludeTestsCoversUnstampedKinds pins the
@@ -113,7 +113,7 @@ func TestFindUsagesScoped_ExcludeTestsCoversAnnotationOwnerChildren(t *testing.T
 // beyond the cap. The filter must never consume the eligible-result
 // limit with rows it then drops.
 func TestGetCallers_ExcludeTestsSurvivesRawPageOfTests(t *testing.T) {
-	g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "callers.sqlite"))
+	g, err := store_turso.Open(filepath.Join(t.TempDir(), "callers.sqlite"))
 	require.NoError(t, err)
 	defer g.Close()
 

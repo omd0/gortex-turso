@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -64,7 +64,7 @@ type cohortWorkspaceFixture struct {
 	mainPrefix string
 	familyID   string
 	graphID    string
-	automatic  store_sqlite.Checkout
+	automatic  store_turso.Checkout
 }
 
 const cohortTestWorkspace = "cohort-workspace"
@@ -864,8 +864,8 @@ func TestAReleaseWhoseSubjectCannotBeReadInvalidatesEveryCohort(t *testing.T) {
 	defer restore()
 	f.lc.cohortGraphSubject = func(
 		context.Context, string,
-	) (store_sqlite.DedicatedGraph, bool, error) {
-		return store_sqlite.DedicatedGraph{}, false, errors.New("catalog: database is locked")
+	) (store_turso.DedicatedGraph, bool, error) {
+		return store_turso.DedicatedGraph{}, false, errors.New("catalog: database is locked")
 	}
 
 	preview, err := f.lc.PreviewUntrack(ctx, siblingPath)

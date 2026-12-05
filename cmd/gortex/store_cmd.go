@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 )
 
@@ -47,7 +47,7 @@ func init() {
 
 func runStoreCleanupBackup(cmd *cobra.Command, _ []string) error {
 	storePath := resolveStoreBackendPath(storeBackendPath)
-	removed, err := store_sqlite.RemoveUpgradeBackups(storePath)
+	removed, err := store_turso.RemoveUpgradeBackups(storePath)
 	out := cmd.OutOrStdout()
 	for _, backup := range removed {
 		fmt.Fprintf(out, "removed %s (schema v%d, %s)\n", backup.Path, backup.Version, formatBytes(uint64(backup.Size)))

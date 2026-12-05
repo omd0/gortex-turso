@@ -3,7 +3,6 @@
 package main
 
 import (
-	"database/sql"
 	"os"
 	"path/filepath"
 	"sync"
@@ -13,8 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testenv"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // Use the actual daemon state builder and its real lock/config/Open chain.
@@ -28,10 +28,10 @@ func TestDaemonUpgradeCheckpointHoldsActualOpen(t *testing.T) {
 	t.Cleanup(func() { cfgFile, daemonBackendPath, daemonBackend = oldConfig, oldPath, oldBackend })
 	cfgFile, daemonBackendPath, daemonBackend = filepath.Join(root, "repo.yaml"), filepath.Join(root, "store.sqlite"), "sqlite"
 	require.NoError(t, os.WriteFile(cfgFile, []byte("semantic:\n  enabled: false\n"), 0o600))
-	store, err := store_sqlite.Open(daemonBackendPath)
+	store, err := store_turso.Open(daemonBackendPath)
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
-	db, err := sql.Open("sqlite", daemonBackendPath)
+	db, err := tursotest.Open(daemonBackendPath)
 	require.NoError(t, err)
 	_, err = db.Exec("PRAGMA user_version=40")
 	require.NoError(t, err)

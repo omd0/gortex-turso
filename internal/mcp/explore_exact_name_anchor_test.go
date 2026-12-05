@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search/rerank"
 )
@@ -221,7 +221,7 @@ func forEachExactNameAnchorStore(t *testing.T, test func(*testing.T, graph.Store
 		test(t, graph.New())
 	})
 	t.Run("sqlite", func(t *testing.T) {
-		store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		if err != nil {
 			t.Fatalf("open SQLite store: %v", err)
 		}

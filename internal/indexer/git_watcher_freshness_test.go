@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestGitWatcher_ReconcileUpdatesFreshness is the regression for the
@@ -46,7 +46,7 @@ func TestGitWatcher_ReconcileUpdatesFreshness(t *testing.T) {
 
 	// A durable backend is required: the in-memory graph is not a
 	// RepoIndexStateWriter, so freshness is never persisted there.
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	reader, ok := graph.Store(store).(graph.RepoIndexStateReader)

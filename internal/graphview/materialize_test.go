@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The control plane every routed test addresses.
@@ -22,7 +22,7 @@ const (
 // seedStackControlPlane installs the family, checkout and dedicated
 // graph a route hangs off. The route itself is left to each test, since
 // what a route points at is what most of them are about.
-func seedStackControlPlane(t testing.TB, store *store_sqlite.Store, activeGenerations ...int64) {
+func seedStackControlPlane(t testing.TB, store *store_turso.Store, activeGenerations ...int64) {
 	t.Helper()
 	if len(activeGenerations) > 1 {
 		t.Fatalf("seedStackControlPlane: got %d active generations, want at most one", len(activeGenerations))
@@ -33,7 +33,7 @@ func seedStackControlPlane(t testing.TB, store *store_sqlite.Store, activeGenera
 	}
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          testFamilyID,
 		CommonDirIdentity: "identity/" + testFamilyID,
 		DisplayRemote:     "git@example.invalid:" + testFamilyID + ".git",
@@ -43,16 +43,16 @@ func seedStackControlPlane(t testing.TB, store *store_sqlite.Store, activeGenera
 	}); err != nil {
 		t.Fatalf("UpsertRepositoryFamily: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    testCheckoutID,
 		Incarnation:   "inc-1",
 		FamilyID:      testFamilyID,
 		RootPath:      "/tmp/" + testCheckoutID,
 		GitDir:        "/tmp/" + testCheckoutID + "/.git",
 		AdminName:     testCheckoutID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadRef:       "refs/heads/main",
 		HeadCommit:    "c0ffee",
 		HeadTree:      "7ee7",
@@ -60,7 +60,7 @@ func seedStackControlPlane(t testing.TB, store *store_sqlite.Store, activeGenera
 	}); err != nil {
 		t.Fatalf("UpsertCheckout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:            testGraphID,
 		OwnerCheckoutID:    testCheckoutID,
 		RepoPrefix:         stackRepo,
@@ -75,9 +75,9 @@ func seedStackControlPlane(t testing.TB, store *store_sqlite.Store, activeGenera
 // routeStack points the checkout's route at a pair of generation slots.
 // A slot of 0 is an unset pointer, which is how a checkout with no
 // working-tree generation is routed.
-func routeStack(t testing.TB, store *store_sqlite.Store, commit, dirty int64, state store_sqlite.RouteState) {
+func routeStack(t testing.TB, store *store_turso.Store, commit, dirty int64, state store_turso.RouteState) {
 	t.Helper()
-	if err := store.Catalog().UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{
+	if err := store.Catalog().UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{
 		CheckoutID:         testCheckoutID,
 		GraphID:            testGraphID,
 		CommitGenerationID: commit,
@@ -88,29 +88,29 @@ func routeStack(t testing.TB, store *store_sqlite.Store, commit, dirty int64, st
 	}
 }
 
-func newTestMaterializer(store *store_sqlite.Store) *Materializer {
+func newTestMaterializer(store *store_turso.Store) *Materializer {
 	return &Materializer{Store: store, Catalog: store.Catalog(), Leases: NewLeaseManager()}
 }
 
 // seedRoutedStack builds the whole fixture a routed view needs: the
 // corpus, both generations, the control plane, and the active route.
-func seedRoutedStack(t *testing.T, store *store_sqlite.Store) (commit, dirty int64) {
+func seedRoutedStack(t *testing.T, store *store_turso.Store) (commit, dirty int64) {
 	t.Helper()
 	seedStackCorpus(t, store)
 	commit = writeStackCommitGeneration(t, store)
 	dirty = writeStackDirtyGeneration(t, store, commit)
 	seedStackControlPlane(t, store)
-	routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+	routeStack(t, store, commit, dirty, store_turso.RouteActive)
 	return commit, dirty
 }
 
 // writeStackBaseGeneration publishes a flat dedicated corpus. Every path is
 // claimed so generation-local search masks the stale shared corpus exactly as
 // graph reads do when the generation is used as a nonzero physical base.
-func writeStackBaseGeneration(t *testing.T, store *store_sqlite.Store) int64 {
+func writeStackBaseGeneration(t *testing.T, store *store_turso.Store) int64 {
 	t.Helper()
 	ctx := context.Background()
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        testGraphID,
 		LayerID:        "layer-dedicated-base",
@@ -123,11 +123,11 @@ func writeStackBaseGeneration(t *testing.T, store *store_sqlite.Store) int64 {
 		t.Fatalf("BeginPayloadGeneration(base): %v", err)
 	}
 	seedStackCorpus(t, handle)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: stackRepo, FilePath: stackKeepFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackDepFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: stackRepo, FilePath: stackKeepFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackDepFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: stackRepo, FilePath: stackGoneFile, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(base): %v", err)
 	}
@@ -137,7 +137,7 @@ func writeStackBaseGeneration(t *testing.T, store *store_sqlite.Store) int64 {
 	return generationID
 }
 
-func seedNonzeroBaseRoutedStack(t *testing.T, store *store_sqlite.Store) (base, commit, dirty int64) {
+func seedNonzeroBaseRoutedStack(t *testing.T, store *store_turso.Store) (base, commit, dirty int64) {
 	t.Helper()
 	seedStackCorpus(t, store)
 	// Poison an unchanged path in generation zero. A materializer that still
@@ -150,7 +150,7 @@ func seedNonzeroBaseRoutedStack(t *testing.T, store *store_sqlite.Store) (base, 
 	commit = writeStackCommitGeneration(t, store, base)
 	dirty = writeStackDirtyGeneration(t, store, commit)
 	seedStackControlPlane(t, store, base)
-	routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+	routeStack(t, store, commit, dirty, store_turso.RouteActive)
 	return base, commit, dirty
 }
 
@@ -262,13 +262,13 @@ func TestPinCheckoutRouteRejectsASnapshotThatMovedBeforeLease(t *testing.T) {
 	}
 	newCommit := writeStackCommitGeneration(t, store)
 	newDirty := writeStackDirtyGeneration(t, store, newCommit)
-	if err := store.Catalog().FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{
+	if err := store.Catalog().FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{
 		CheckoutID:         testCheckoutID,
 		ExpectedRouteEpoch: oldRoute.RouteEpoch,
 		GraphID:            testGraphID,
 		CommitGenerationID: newCommit,
 		DirtyGenerationID:  newDirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("FlipCheckoutRoute: %v", err)
 	}
@@ -389,14 +389,14 @@ func TestMaterializeRefViewRefusesWhatItCannotName(t *testing.T) {
 // test of what the layer masks.
 func writeProducerGeneration(
 	t *testing.T,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	kind, layerID string,
 	baseGeneration, createdAt int64,
-	rows ...store_sqlite.ProducerCompleteness,
+	rows ...store_turso.ProducerCompleteness,
 ) int64 {
 	t.Helper()
 	ctx := context.Background()
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          layerID,
@@ -434,26 +434,26 @@ func writeProducerGeneration(
 func TestMaterializeCheckoutCompletenessTakesTheWorstState(t *testing.T) {
 	cases := []struct {
 		name   string
-		commit store_sqlite.ProducerState
-		dirty  store_sqlite.ProducerState
+		commit store_turso.ProducerState
+		dirty  store_turso.ProducerState
 		want   CapabilityState
 	}{
 		{
 			name:   "the lower generation narrows",
-			commit: store_sqlite.ProducerStateIncomplete,
-			dirty:  store_sqlite.ProducerStateComplete,
+			commit: store_turso.ProducerStateIncomplete,
+			dirty:  store_turso.ProducerStateComplete,
 			want:   StateIncomplete,
 		},
 		{
 			name:   "the upper generation narrows",
-			commit: store_sqlite.ProducerStateComplete,
-			dirty:  store_sqlite.ProducerStateIncomplete,
+			commit: store_turso.ProducerStateComplete,
+			dirty:  store_turso.ProducerStateIncomplete,
 			want:   StateIncomplete,
 		},
 		{
 			name:   "a terminal denial outranks a partial one",
-			commit: store_sqlite.ProducerStateDisabledByConfig,
-			dirty:  store_sqlite.ProducerStateIncomplete,
+			commit: store_turso.ProducerStateDisabledByConfig,
+			dirty:  store_turso.ProducerStateIncomplete,
 			want:   StateDisabledByConfig,
 		},
 	}
@@ -462,18 +462,18 @@ func TestMaterializeCheckoutCompletenessTakesTheWorstState(t *testing.T) {
 			store := openStackStore(t, "worst-state")
 			seedStackControlPlane(t, store)
 			commit := writeProducerGeneration(t, store, "commit", stackCommitLayerID, 0, 1000,
-				store_sqlite.ProducerCompleteness{
+				store_turso.ProducerCompleteness{
 					Producer: string(CapIncomingEdges),
 					State:    tc.commit,
 					Reason:   "the commit closure stopped at the file budget",
 				})
 			dirty := writeProducerGeneration(t, store, "dirty", stackDirtyLayerID, commit, 3000,
-				store_sqlite.ProducerCompleteness{
+				store_turso.ProducerCompleteness{
 					Producer: string(CapIncomingEdges),
 					State:    tc.dirty,
 					Reason:   "the working-tree build covered everything it touched",
 				})
-			routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+			routeStack(t, store, commit, dirty, store_turso.RouteActive)
 
 			view, err := newTestMaterializer(store).MaterializeCheckout(context.Background(), testCheckoutID)
 			if err != nil {
@@ -551,52 +551,52 @@ func TestMaterializeCheckoutRefusesPartialStacks(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
 		name  string
-		setup func(t *testing.T, store *store_sqlite.Store, commit, dirty int64)
+		setup func(t *testing.T, store *store_turso.Store, commit, dirty int64)
 		code  string
 	}{
 		{
 			name:  "checkout is not routed",
-			setup: func(t *testing.T, store *store_sqlite.Store, _, _ int64) { deleteRoute(t, store) },
+			setup: func(t *testing.T, store *store_turso.Store, _, _ int64) { deleteRoute(t, store) },
 			code:  CodeCheckoutInaccessible,
 		},
 		{
 			name: "route has retired",
-			setup: func(t *testing.T, store *store_sqlite.Store, commit, dirty int64) {
-				routeStack(t, store, commit, dirty, store_sqlite.RouteRetired)
+			setup: func(t *testing.T, store *store_turso.Store, commit, dirty int64) {
+				routeStack(t, store, commit, dirty, store_turso.RouteRetired)
 			},
 			code: CodeCheckoutInaccessible,
 		},
 		{
 			name: "no commit generation",
-			setup: func(t *testing.T, store *store_sqlite.Store, _, dirty int64) {
-				routeStack(t, store, 0, dirty, store_sqlite.RouteActive)
+			setup: func(t *testing.T, store *store_turso.Store, _, dirty int64) {
+				routeStack(t, store, 0, dirty, store_turso.RouteActive)
 			},
 			code: CodeViewBuilding,
 		},
 		{
 			name: "working-tree generation is still building",
-			setup: func(t *testing.T, store *store_sqlite.Store, _, dirty int64) {
-				setGenerationState(t, store, dirty, store_sqlite.ViewGenerationBuilding, store_sqlite.ViewGenerationReady)
+			setup: func(t *testing.T, store *store_turso.Store, _, dirty int64) {
+				setGenerationState(t, store, dirty, store_turso.ViewGenerationBuilding, store_turso.ViewGenerationReady)
 			},
 			code: CodeViewBuilding,
 		},
 		{
 			name: "working-tree generation is retiring",
-			setup: func(t *testing.T, store *store_sqlite.Store, _, dirty int64) {
-				setGenerationState(t, store, dirty, store_sqlite.ViewGenerationRetiring, store_sqlite.ViewGenerationReady)
+			setup: func(t *testing.T, store *store_turso.Store, _, dirty int64) {
+				setGenerationState(t, store, dirty, store_turso.ViewGenerationRetiring, store_turso.ViewGenerationReady)
 			},
 			code: CodeCheckoutInaccessible,
 		},
 		{
 			name: "commit generation is retiring",
-			setup: func(t *testing.T, store *store_sqlite.Store, commit, _ int64) {
-				setGenerationState(t, store, commit, store_sqlite.ViewGenerationRetiring, store_sqlite.ViewGenerationReady)
+			setup: func(t *testing.T, store *store_turso.Store, commit, _ int64) {
+				setGenerationState(t, store, commit, store_turso.ViewGenerationRetiring, store_turso.ViewGenerationReady)
 			},
 			code: CodeCheckoutInaccessible,
 		},
 		{
 			name:  "graph has no catalog row",
-			setup: func(t *testing.T, store *store_sqlite.Store, _, _ int64) { deleteDedicatedGraph(t, store) },
+			setup: func(t *testing.T, store *store_turso.Store, _, _ int64) { deleteDedicatedGraph(t, store) },
 			code:  CodeCheckoutInaccessible,
 		},
 	}
@@ -682,8 +682,8 @@ func TestMaterializeCheckoutLeaseBlocksRetirement(t *testing.T) {
 	// guard passes: what must refuse the retire from here on is the lease
 	// alone, not the route still pointing at it.
 	unrouteDirty(t, store)
-	if err := store.RetirePayloadGeneration(ctx, dirty, materializer.Leases.InUse); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while the view is open = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := store.RetirePayloadGeneration(ctx, dirty, materializer.Leases.InUse); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while the view is open = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 
 	// The drain cannot finish while the view holds the lease, so a bounded
@@ -736,8 +736,8 @@ func TestMaterializeCheckoutLeasePinsNonzeroBase(t *testing.T) {
 	if err := store.RetirePayloadGeneration(ctx, commit, nil); err != nil {
 		t.Fatalf("retire commit fixture: %v", err)
 	}
-	if err := store.RetirePayloadGeneration(ctx, base, materializer.Leases.InUse); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire leased base = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := store.RetirePayloadGeneration(ctx, base, materializer.Leases.InUse); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire leased base = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 
 	view.Close()
@@ -748,10 +748,10 @@ func TestMaterializeCheckoutLeasePinsNonzeroBase(t *testing.T) {
 
 // writeBenchmarkGeneration publishes an empty generation: the benchmark
 // measures catalog ancestry, pinning, and composition rather than fixture IO.
-func writeBenchmarkGeneration(t testing.TB, store *store_sqlite.Store, kind, layerID string, base int64) int64 {
+func writeBenchmarkGeneration(t testing.TB, store *store_turso.Store, kind, layerID string, base int64) int64 {
 	t.Helper()
 	ctx := context.Background()
-	generationID, _, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, _, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          layerID,
@@ -787,7 +787,7 @@ func BenchmarkMaterializeCheckoutBaseGeneration(b *testing.B) {
 			commit := writeBenchmarkGeneration(b, store, "commit", "bench-commit", base)
 			dirty := writeBenchmarkGeneration(b, store, "dirty", "bench-dirty", commit)
 			seedStackControlPlane(b, store, base)
-			routeStack(b, store, commit, dirty, store_sqlite.RouteActive)
+			routeStack(b, store, commit, dirty, store_turso.RouteActive)
 			materializer := newTestMaterializer(store)
 
 			b.ReportAllocs()
@@ -804,7 +804,7 @@ func BenchmarkMaterializeCheckoutBaseGeneration(b *testing.B) {
 }
 
 // deleteRoute withdraws the checkout's route row.
-func deleteRoute(t *testing.T, store *store_sqlite.Store) {
+func deleteRoute(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	if err := store.Catalog().DeleteCheckoutRoute(context.Background(), testCheckoutID); err != nil {
 		t.Fatalf("DeleteCheckoutRoute: %v", err)
@@ -813,7 +813,7 @@ func deleteRoute(t *testing.T, store *store_sqlite.Store) {
 
 // unrouteDirty clears the working-tree slot through the route's own
 // compare-and-set, which is how a reconciler retires a generation.
-func unrouteDirty(t *testing.T, store *store_sqlite.Store) {
+func unrouteDirty(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
@@ -821,12 +821,12 @@ func unrouteDirty(t *testing.T, store *store_sqlite.Store) {
 	if err != nil || !found {
 		t.Fatalf("GetCheckoutRoute: %v (found=%v)", err, found)
 	}
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         testCheckoutID,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       0,
 		ExpectedRouteEpoch: route.RouteEpoch,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("FlipCheckoutRouteSlot: %v", err)
 	}
@@ -834,14 +834,14 @@ func unrouteDirty(t *testing.T, store *store_sqlite.Store) {
 
 // deleteDedicatedGraph removes the graph row the view identity is named
 // from, leaving the route pointing at a graph nothing describes.
-func deleteDedicatedGraph(t *testing.T, store *store_sqlite.Store) {
+func deleteDedicatedGraph(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	if err := store.Catalog().DeleteDedicatedGraph(context.Background(), testGraphID); err != nil {
 		t.Fatalf("DeleteDedicatedGraph: %v", err)
 	}
 }
 
-func setGenerationState(t *testing.T, store *store_sqlite.Store, generationID int64, next, expected store_sqlite.ViewGenerationState) {
+func setGenerationState(t *testing.T, store *store_turso.Store, generationID int64, next, expected store_turso.ViewGenerationState) {
 	t.Helper()
 	if err := store.Catalog().SetViewGenerationState(context.Background(), generationID, next, expected); err != nil {
 		t.Fatalf("SetViewGenerationState(%d, %s): %v", generationID, next, err)
@@ -980,8 +980,8 @@ func TestMaterializeBaseCorpusLeaseIsWaitable(t *testing.T) {
 // --- text search is read off the top layer -------------------------------
 
 // textRow is one CapSearchText declaration a generation writes.
-func textRow(state store_sqlite.ProducerState, reason string) store_sqlite.ProducerCompleteness {
-	return store_sqlite.ProducerCompleteness{
+func textRow(state store_turso.ProducerState, reason string) store_turso.ProducerCompleteness {
+	return store_turso.ProducerCompleteness{
 		Producer: string(CapSearchText), State: state, Reason: reason,
 	}
 }
@@ -1005,22 +1005,22 @@ func textRow(state store_sqlite.ProducerState, reason string) store_sqlite.Produ
 func TestCheckoutCompletenessReadsTextSearchOffTheTopLayer(t *testing.T) {
 	cases := []struct {
 		name   string
-		commit []store_sqlite.ProducerCompleteness
-		dirty  []store_sqlite.ProducerCompleteness
+		commit []store_turso.ProducerCompleteness
+		dirty  []store_turso.ProducerCompleteness
 		routed bool // route the working-tree slot as well as the commit slot
 		want   CapabilityState
 	}{
 		{
 			name:   "a routed working copy claims it and keeps it",
 			commit: nil,
-			dirty:  []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateComplete, "")},
+			dirty:  []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateComplete, "")},
 			routed: true,
 			want:   StateComplete,
 		},
 		{
 			name:   "a withdrawal below the working copy does not reach the top",
-			commit: []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateUnavailable, "a committed tree has no working copy")},
-			dirty:  []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateComplete, "")},
+			commit: []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateUnavailable, "a committed tree has no working copy")},
+			dirty:  []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateComplete, "")},
 			routed: true,
 			want:   StateComplete,
 		},
@@ -1033,7 +1033,7 @@ func TestCheckoutCompletenessReadsTextSearchOffTheTopLayer(t *testing.T) {
 		},
 		{
 			name:   "a claim below a silent top does not reach the top",
-			commit: []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateComplete, "")},
+			commit: []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateComplete, "")},
 			dirty:  nil,
 			routed: true,
 			want:   StateUnavailable,
@@ -1047,14 +1047,14 @@ func TestCheckoutCompletenessReadsTextSearchOffTheTopLayer(t *testing.T) {
 		},
 		{
 			name:   "a committed top that withdraws is honoured",
-			commit: []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateUnavailable, "a committed tree has no working copy")},
+			commit: []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateUnavailable, "a committed tree has no working copy")},
 			dirty:  nil,
 			routed: false,
 			want:   StateUnavailable,
 		},
 		{
 			name:   "a committed top that claims is honoured too",
-			commit: []store_sqlite.ProducerCompleteness{textRow(store_sqlite.ProducerStateComplete, "")},
+			commit: []store_turso.ProducerCompleteness{textRow(store_turso.ProducerStateComplete, "")},
 			dirty:  nil,
 			routed: false,
 			want:   StateComplete,
@@ -1070,7 +1070,7 @@ func TestCheckoutCompletenessReadsTextSearchOffTheTopLayer(t *testing.T) {
 			if tc.routed {
 				routedDirty = dirty
 			}
-			routeStack(t, store, commit, routedDirty, store_sqlite.RouteActive)
+			routeStack(t, store, commit, routedDirty, store_turso.RouteActive)
 
 			view, err := newTestMaterializer(store).MaterializeCheckout(context.Background(), testCheckoutID)
 			if err != nil {
@@ -1106,19 +1106,19 @@ func TestTopLayerRuleAppliesToTextSearchAlone(t *testing.T) {
 	store := openStackStore(t, "one-capability-only")
 	seedStackControlPlane(t, store)
 	commit := writeProducerGeneration(t, store, "commit", stackCommitLayerID, 0, 1000,
-		store_sqlite.ProducerCompleteness{
+		store_turso.ProducerCompleteness{
 			Producer: string(CapIncomingEdges),
-			State:    store_sqlite.ProducerStateIncomplete,
+			State:    store_turso.ProducerStateIncomplete,
 			Reason:   "the commit closure stopped at the file budget",
 		},
-		textRow(store_sqlite.ProducerStateUnavailable, "a committed tree has no working copy"))
+		textRow(store_turso.ProducerStateUnavailable, "a committed tree has no working copy"))
 	dirty := writeProducerGeneration(t, store, "dirty", stackDirtyLayerID, commit, 3000,
-		store_sqlite.ProducerCompleteness{
+		store_turso.ProducerCompleteness{
 			Producer: string(CapIncomingEdges),
-			State:    store_sqlite.ProducerStateComplete,
+			State:    store_turso.ProducerStateComplete,
 		},
-		textRow(store_sqlite.ProducerStateComplete, ""))
-	routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+		textRow(store_turso.ProducerStateComplete, ""))
+	routeStack(t, store, commit, dirty, store_turso.RouteActive)
 
 	view, err := newTestMaterializer(store).MaterializeCheckout(context.Background(), testCheckoutID)
 	if err != nil {
@@ -1141,10 +1141,10 @@ func TestTopLayerRuleAppliesToTextSearchAlone(t *testing.T) {
 func TestRefViewCompletenessNeverClaimsTextSearch(t *testing.T) {
 	cases := []struct {
 		name string
-		rows []store_sqlite.ProducerCompleteness
+		rows []store_turso.ProducerCompleteness
 	}{
-		{"the generation withdrew it", []store_sqlite.ProducerCompleteness{
-			textRow(store_sqlite.ProducerStateUnavailable, "a committed tree has no working copy to run a text search over"),
+		{"the generation withdrew it", []store_turso.ProducerCompleteness{
+			textRow(store_turso.ProducerStateUnavailable, "a committed tree has no working copy to run a text search over"),
 		}},
 		{"the generation said nothing", nil},
 	}
@@ -1216,7 +1216,7 @@ func TestCompletenessOfAnEmptyStackDeniesTextSearch(t *testing.T) {
 // content that only the BOTTOM generation carries: that is what separates a
 // composition that walked the whole chain from one that silently stopped part
 // way, which is the failure mode the bound must never degrade into.
-func writeDedicatedChain(t testing.TB, store *store_sqlite.Store, count int) []int64 {
+func writeDedicatedChain(t testing.TB, store *store_turso.Store, count int) []int64 {
 	t.Helper()
 	chain := make([]int64, 0, count)
 	parent := int64(0)
@@ -1227,7 +1227,7 @@ func writeDedicatedChain(t testing.TB, store *store_sqlite.Store, count int) []i
 				dedicatedRootFileNode(file),
 				dedicatedRootSymbol(file, fmt.Sprintf("Chain%d", index), index+1),
 			},
-			[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_sqlite.OwnershipReplace}})
+			[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_turso.OwnershipReplace}})
 		chain = append(chain, parent)
 	}
 	return chain
@@ -1345,7 +1345,7 @@ func TestCheckoutOverAMaximalDedicatedChainComposes(t *testing.T) {
 	commit := writeStackCommitGeneration(t, store, chain[len(chain)-1])
 	dirty := writeStackDirtyGeneration(t, store, commit)
 	seedStackControlPlane(t, store, chain[0])
-	routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+	routeStack(t, store, commit, dirty, store_turso.RouteActive)
 
 	view, err := newTestMaterializer(store).MaterializeCheckout(context.Background(), testCheckoutID)
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -51,7 +51,7 @@ func TestJanitorCanceledCallerRetainsAdmittedWorkerUntilRealStackClose(t *testin
 	require.NoError(t, err)
 	nodes := state.graph.GetFileNodes("tracked/main.go")
 	require.NotEmpty(t, nodes)
-	store := state.graph.(*store_sqlite.Store)
+	store := state.graph.(*store_turso.Store)
 	var expectedID string
 	for _, node := range nodes {
 		if node.Name == "A" {
@@ -101,7 +101,7 @@ func TestJanitorCanceledCallerRetainsAdmittedWorkerUntilRealStackClose(t *testin
 	case <-time.After(5 * time.Second):
 		t.Fatal("actual stack did not finish after releasing its owned lane")
 	}
-	reopened, err := store_sqlite.Open(state.backendPath)
+	reopened, err := store_turso.Open(state.backendPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, reopened.Close()) })
 	require.NotNil(t, reopened.GetNode(expectedID), "committed fixture was lost across actual worker/store completion")

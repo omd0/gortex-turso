@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -106,7 +106,7 @@ func daemonContractPublicationAndRepair(t *testing.T, observeRepair func(time.Du
 	defer closeState() // Join both owners before the work context's deferred cancellation, including on Fatal.
 	_, err = state.lifecycle.Register(ctx, config.RepoEntry{Name: "tracked", Path: root}, indexer.TrackSourceCLI)
 	require.NoError(t, err)
-	store := state.graph.(*store_sqlite.Store)
+	store := state.graph.(*store_turso.Store)
 	counter := func(key string) int64 { return viewmetrics.Default().Snapshot().Counters[key] }
 	call := 0
 	strictUntil := func(route string, limit time.Duration) {

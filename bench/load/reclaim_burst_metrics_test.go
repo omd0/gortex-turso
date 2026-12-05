@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func burstReceipt(t *testing.T, stats store_sqlite.WALReclaimStats) json.RawMessage {
+func burstReceipt(t *testing.T, stats store_turso.WALReclaimStats) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(map[string]any{"pid": 1, "storage": map[string]any{"wal_reclaim": daemon.WALReclaimStatusFrom(stats)}})
 	require.NoError(t, err)
@@ -18,7 +18,7 @@ func burstReceipt(t *testing.T, stats store_sqlite.WALReclaimStats) json.RawMess
 }
 
 func TestReclaimBurstMetricsActualProducer(t *testing.T) {
-	before := store_sqlite.WALReclaimStats{EditBurstGateClosures: 2, DeferredEditBurst: 3, DeferredInteractiveRead: 4, BulkExceptionHolds: 1, HardCapExceptionHolds: 2}
+	before := store_turso.WALReclaimStats{EditBurstGateClosures: 2, DeferredEditBurst: 3, DeferredInteractiveRead: 4, BulkExceptionHolds: 1, HardCapExceptionHolds: 2}
 	before.EditBurstWriterHold.Counts[6] = 1
 	before.EditBurstWriterHold.Max = 80 * time.Millisecond
 	after := before
@@ -41,8 +41,8 @@ func TestReclaimBurstMetricsActualProducer(t *testing.T) {
 }
 
 func TestReclaimBurstMetricsAvailability(t *testing.T) {
-	empty := burstReceipt(t, store_sqlite.WALReclaimStats{}) // explicit producer null, not an absent capability
-	measured := store_sqlite.WALReclaimStats{}
+	empty := burstReceipt(t, store_turso.WALReclaimStats{}) // explicit producer null, not an absent capability
+	measured := store_turso.WALReclaimStats{}
 	measured.EditBurstWriterHold.Counts[5] = 1
 	measured.EditBurstWriterHold.Max = 49 * time.Millisecond
 	observed := burstReceipt(t, measured)
@@ -85,14 +85,14 @@ func TestReclaimBurstMetricsRejectMalformedPopulation(t *testing.T) {
 			h := reclaimBuckets(49, map[int]int{5: 1})
 			h["count"] = 1
 			change(h)
-			m := reclaimMetrics([]json.RawMessage{burstReceipt(t, store_sqlite.WALReclaimStats{}), reclaimReceipt(t, map[string]any{"edit_burst_writer_hold": h})})
+			m := reclaimMetrics([]json.RawMessage{burstReceipt(t, store_turso.WALReclaimStats{}), reclaimReceipt(t, map[string]any{"edit_burst_writer_hold": h})})
 			requireUnavailable(t, m, "reclaim_edit_burst_writer_hold_p95_ms", "invalid")
 		})
 	}
 }
 
 func TestReclaimBurstMetricsRejectChangedIdentity(t *testing.T) {
-	before := burstReceipt(t, store_sqlite.WALReclaimStats{})
+	before := burstReceipt(t, store_turso.WALReclaimStats{})
 	var changed map[string]any
 	require.NoError(t, json.Unmarshal(before, &changed))
 	changed["pid"] = 2
@@ -144,7 +144,7 @@ func TestReclaimBurstMetricsRequiresObservedMaximum(t *testing.T) {
 			if tc.present {
 				h["max_ms"] = tc.max
 			}
-			m := reclaimMetrics([]json.RawMessage{burstReceipt(t, store_sqlite.WALReclaimStats{}), reclaimReceipt(t, map[string]any{"edit_burst_writer_hold": h})})
+			m := reclaimMetrics([]json.RawMessage{burstReceipt(t, store_turso.WALReclaimStats{}), reclaimReceipt(t, map[string]any{"edit_burst_writer_hold": h})})
 			if tc.observed {
 				requireMetric(t, m, "reclaim_edit_burst_writer_holds", 1, "holds")
 				requireMetric(t, m, "reclaim_edit_burst_writer_hold_p95_ms", 0, "ms")

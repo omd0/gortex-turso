@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -151,7 +151,7 @@ func TestStateAwareInstructionsChecksAdmissionErrors(t *testing.T) {
 }
 
 func TestStateAwareInstructionsGraceAndTransitionDoNotRecommendTrack(t *testing.T) {
-	for _, state := range []store_sqlite.CheckoutState{store_sqlite.CheckoutStateAvailabilityGrace, store_sqlite.CheckoutStateReconciling} {
+	for _, state := range []store_turso.CheckoutState{store_turso.CheckoutStateAvailabilityGrace, store_turso.CheckoutStateReconciling} {
 		t.Run(string(state), func(t *testing.T) {
 			v := newViewStack(t)
 			gitInitWorktreeRepo(t, v.repoRoot)

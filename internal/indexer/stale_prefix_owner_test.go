@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -132,7 +132,7 @@ func TestDedicatedBindingKeepsConfiguredOrLiveOwner(t *testing.T) {
 			if scenario == "configured-renamed" {
 				require.NoError(t, err)
 			} else {
-				require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+				require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 			}
 			after, found, err := f.catalog.GetDedicatedGraph(t.Context(), before.GraphID)
 			require.NoError(t, err)
@@ -217,7 +217,7 @@ func TestDedicatedBindingRenameKeepsPublishedOwner(t *testing.T) {
 	require.NoError(t, f.cm.Global().Save())
 	f.restart()
 	_, err = f.lc.recordCheckout(t.Context(), "src-old", old, TrackSourceConfig, true)
-	require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+	require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 	assert.Equal(t, before, f.familyOf("src"))
 	_, found, err := f.catalog.GetDedicatedGraph(t.Context(), GraphIDFor("src-old"))
 	require.NoError(t, err)

@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // ErrContractPublishedCohortAbsent permits restart recovery only when no owned
@@ -121,7 +121,7 @@ func contractPublishedCohortComplete(cohort *ContractPublishedCohort) bool {
 // under the same boundary key. Its validated input/ack proof does not supply
 // historical source stamps. Preserve an already-retained predecessor instead
 // of relabeling the winner with newer preparation stamps.
-func contractPublishedResults(proof *ContractPublishedCohort, submitted []store_sqlite.ContractAttachmentPublishTarget, results []store_sqlite.ContractAttachmentPublication) *ContractPublishedCohort {
+func contractPublishedResults(proof *ContractPublishedCohort, submitted []store_turso.ContractAttachmentPublishTarget, results []store_turso.ContractAttachmentPublication) *ContractPublishedCohort {
 	if proof == nil || len(submitted) != len(results) || len(submitted) != len(proof.ExpectedTargets) {
 		return nil
 	}
@@ -204,10 +204,10 @@ func (c *ContractAnalysisCoordinator) AcquireLastPublishedCohort(ctx context.Con
 		if err != nil {
 			return fail(err)
 		}
-		if !found || state.State == store_sqlite.ViewGenerationRetiring {
+		if !found || state.State == store_turso.ViewGenerationRetiring {
 			return fail(graph.ErrContractPredecessorRetired)
 		}
-		if state.State != store_sqlite.ViewGenerationReady && state.State != store_sqlite.ViewGenerationSuperseded {
+		if state.State != store_turso.ViewGenerationReady && state.State != store_turso.ViewGenerationSuperseded {
 			return fail(graph.ErrContractProjectionStale)
 		}
 	}
@@ -228,7 +228,7 @@ func (c *ContractAnalysisCoordinator) AcquireLastPublishedCohort(ctx context.Con
 		}
 		complete := false
 		for _, state := range states {
-			complete = complete || state.Producer == "graph.contracts" && state.State == store_sqlite.ProducerStateComplete
+			complete = complete || state.Producer == "graph.contracts" && state.State == store_turso.ProducerStateComplete
 		}
 		if !complete {
 			return fail(graph.ErrContractProjectionIncomplete)

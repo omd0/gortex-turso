@@ -9,15 +9,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // benchmarkOutlineImportStore builds one frozen single-repository store:
 // `imports` import edges cycle over `targets` distinct target nodes, and
 // `calls` unrelated call edges share the same endpoints.
-func benchmarkOutlineImportStore(b *testing.B, calls, imports, targets int) *store_sqlite.Store {
+func benchmarkOutlineImportStore(b *testing.B, calls, imports, targets int) *store_turso.Store {
 	b.Helper()
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "outline-imports.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "outline-imports.sqlite"))
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = store.Close() })
 

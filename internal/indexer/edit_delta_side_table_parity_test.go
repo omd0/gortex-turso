@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -42,11 +42,11 @@ import (
 // sideSource is one corpus of a composed view's stack, bottom first: the
 // indexed corpus (no layer) and one generation per entry above it.
 type sideSource struct {
-	handle *store_sqlite.Store
+	handle *store_turso.Store
 	layer  graph.OverlayLayerReader
 }
 
-func sideSourcesOfChain(t *testing.T, store *store_sqlite.Store, chain []int64) []sideSource {
+func sideSourcesOfChain(t *testing.T, store *store_turso.Store, chain []int64) []sideSource {
 	t.Helper()
 	out := []sideSource{{handle: store.AtGeneration(0)}}
 	for _, id := range chain {
@@ -60,7 +60,7 @@ func sideSourcesOfChain(t *testing.T, store *store_sqlite.Store, chain []int64) 
 	return out
 }
 
-func sideSourcesOfView(store *store_sqlite.Store, view *graphview.RepoView) []sideSource {
+func sideSourcesOfView(store *store_turso.Store, view *graphview.RepoView) []sideSource {
 	out := []sideSource{{handle: store.AtGeneration(0)}}
 	for _, source := range view.GenerationSources() {
 		if source.Handle != nil {
@@ -218,7 +218,7 @@ func sideDiff(got, want []string) (onlyGot, onlyWant []string) {
 // primary per-save store, per table. A table row the view and the primary
 // share against the clean index is an engine residual; a reference fact only
 // the union holds is the union's superset by design; anything else fails.
-func sideTableCheck(t *testing.T, label, repoDir string, view graph.Reader, sources []sideSource, primary *store_sqlite.Store) {
+func sideTableCheck(t *testing.T, label, repoDir string, view graph.Reader, sources []sideSource, primary *store_turso.Store) {
 	t.Helper()
 	clean := builderOpenStore(t, "side-clean-"+strings.NewReplacer("/", "-", " ", "-").Replace(label))
 	builderIndex(t, clean, repoDir)
@@ -228,7 +228,7 @@ func sideTableCheck(t *testing.T, label, repoDir string, view graph.Reader, sour
 // sideTableCheckAgainst is sideTableCheck with the clean index given, so one
 // clean index of a state serves this comparison and the kind comparison
 // (kindAndSideTableCheck).
-func sideTableCheckAgainst(t *testing.T, label string, view graph.Reader, sources []sideSource, clean, primary *store_sqlite.Store) {
+func sideTableCheckAgainst(t *testing.T, label string, view graph.Reader, sources []sideSource, clean, primary *store_turso.Store) {
 	t.Helper()
 	nodes := sideCommonNodes(view, clean)
 	got := collectSideTables(nodes, sources)

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -119,7 +119,7 @@ func TestDirtyChildTornBuildPublishesNothing(t *testing.T) {
 			continue
 		}
 		torn++
-		if row.State == store_sqlite.ViewGenerationReady {
+		if row.State == store_turso.ViewGenerationReady {
 			t.Errorf("torn child %d over %d was published", row.GenerationID, first.DirtyGenerationID)
 		}
 	}
@@ -160,7 +160,7 @@ func TestDirtyChildConcurrentEditSupersedes(t *testing.T) {
 	}
 	for _, g := range f.generations() {
 		if g.BaseGenerationID == first.DirtyGenerationID && g.GenerationID != out.DirtyGenerationID &&
-			g.State == store_sqlite.ViewGenerationReady {
+			g.State == store_turso.ViewGenerationReady {
 			t.Errorf("the superseded attempt %d is Ready", g.GenerationID)
 		}
 	}

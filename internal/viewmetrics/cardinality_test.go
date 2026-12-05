@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -116,14 +116,14 @@ func TestCheckoutStateVocabularyTracksTheCatalog(t *testing.T) {
 			declared[value] = true
 		}
 	}
-	for _, state := range []store_sqlite.CheckoutState{
-		store_sqlite.CheckoutStateReady,
-		store_sqlite.CheckoutStateAvailabilityGrace,
-		store_sqlite.CheckoutStateUnavailable,
-		store_sqlite.CheckoutStateReconciling,
-		store_sqlite.CheckoutStateDemoting,
-		store_sqlite.CheckoutStateForgetting,
-		store_sqlite.CheckoutStatePrimaryClosureRetiring,
+	for _, state := range []store_turso.CheckoutState{
+		store_turso.CheckoutStateReady,
+		store_turso.CheckoutStateAvailabilityGrace,
+		store_turso.CheckoutStateUnavailable,
+		store_turso.CheckoutStateReconciling,
+		store_turso.CheckoutStateDemoting,
+		store_turso.CheckoutStateForgetting,
+		store_turso.CheckoutStatePrimaryClosureRetiring,
 	} {
 		if !declared[string(state)] {
 			t.Errorf("checkout state %q is not in the transition vocabulary", state)

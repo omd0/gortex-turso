@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func TestByteHandoffReadyIdleKeepsOrdinaryAuthority(t *testing.T) {
 	f, c, l := newCheckoutMutationFixture(t)
 	before := f.route()
-	require.Equal(t, store_sqlite.RouteActive, before.State)
+	require.Equal(t, store_turso.RouteActive, before.State)
 	require.Positive(t, before.CommitGenerationID)
 	require.Positive(t, before.DirtyGenerationID)
 	c.byteAnchorMu.Lock()
@@ -90,7 +90,7 @@ func TestByteHandoffRetainsPendingAttemptAndDemand(t *testing.T) {
 			switch kind {
 			case "pending":
 				require.NoError(t, c.clearDirtySlot(t.Context(), &route))
-				require.Equal(t, store_sqlite.RoutePending, route.State)
+				require.Equal(t, store_turso.RoutePending, route.State)
 			case "existing demand":
 				require.NoError(t, c.captureByteAnchor(t.Context(), route))
 				release, _ = c.reserveByteMutation()
@@ -188,7 +188,7 @@ func TestAtomicReadyMutationSerializesLaterCycle(t *testing.T) {
 	builderWriteFile(t, f.worktree, "helper.go", "package fixture\nfunc AtomicOrdinaryHelper() {}\n")
 	ticket, err := m.EnqueueRefresh(t.Context(), filepath.Join(f.worktree, "helper.go"))
 	require.NoError(t, err)
-	require.Equal(t, store_sqlite.RoutePending, f.route().State)
+	require.Equal(t, store_turso.RoutePending, f.route().State)
 	// A new ticket may legitimately preempt the background preflight; even
 	// then it cannot publish while this mutation owns the cycle lock.
 	m.Close()

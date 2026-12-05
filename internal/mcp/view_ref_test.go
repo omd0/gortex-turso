@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -41,7 +41,7 @@ const (
 
 type refStack struct {
 	srv       *Server
-	store     *store_sqlite.Store
+	store     *store_turso.Store
 	leases    *graphview.LeaseManager
 	lifecycle *indexer.CheckoutLifecycle
 	repo      string
@@ -147,7 +147,7 @@ func newUnadmittedRefStack(t *testing.T) *refStack {
 	refGit(t, repo, "update-ref", "refs/remotes/origin/feature", featureCommit)
 	refGit(t, repo, "switch", "--force", "main")
 
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -201,11 +201,11 @@ func newUnadmittedRefStack(t *testing.T) *refStack {
 	}
 }
 
-func seedRefCatalog(t *testing.T, store *store_sqlite.Store, graphID, repo, headTree string) {
+func seedRefCatalog(t *testing.T, store *store_turso.Store, graphID, repo, headTree string) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          refTestFamily,
 		CommonDirIdentity: filepath.Join(repo, ".git"),
 		State:             reconcile.FamilyStateReady,
@@ -214,23 +214,23 @@ func seedRefCatalog(t *testing.T, store *store_sqlite.Store, graphID, repo, head
 	}); err != nil {
 		t.Fatalf("UpsertRepositoryFamily: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    refTestCheckout,
 		Incarnation:   "inc-ref",
 		FamilyID:      refTestFamily,
 		RootPath:      repo,
 		GitDir:        filepath.Join(repo, ".git"),
 		AdminName:     "@main",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadRef:       "refs/heads/main",
 		HeadTree:      headTree,
 		LastSeen:      101,
 	}); err != nil {
 		t.Fatalf("UpsertCheckout: %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: refTestCheckout,
 		RepoPrefix:      refTestPrefix,
@@ -557,13 +557,13 @@ func TestRefViewSaturatedWriterAnswersViewBuilding(t *testing.T) {
 }
 
 // refProducerStates reads one generation's producer declarations by name.
-func refProducerStates(t *testing.T, stack *refStack, generationID int64) map[string]store_sqlite.ProducerState {
+func refProducerStates(t *testing.T, stack *refStack, generationID int64) map[string]store_turso.ProducerState {
 	t.Helper()
 	rows, err := stack.store.AtGeneration(generationID).ProducerStates()
 	if err != nil {
 		t.Fatalf("read producer states: %v", err)
 	}
-	out := make(map[string]store_sqlite.ProducerState, len(rows))
+	out := make(map[string]store_turso.ProducerState, len(rows))
 	for _, row := range rows {
 		out[row.Producer] = row.State
 	}
@@ -600,7 +600,7 @@ func TestRefViewPrunedObjectWithdrawsTheSourceCapability(t *testing.T) {
 	// build declared is what makes that a claim about the withdrawal rather
 	// than about which states a ref view happens to be born in.
 	after := refProducerStates(t, stack, generationID)
-	if after[string(graphview.CapSourceSnapshot)] != store_sqlite.ProducerStateUnavailable {
+	if after[string(graphview.CapSourceSnapshot)] != store_turso.ProducerStateUnavailable {
 		t.Fatalf("the source snapshot capability was not withdrawn: %+v", after)
 	}
 	for producer, state := range after {
@@ -687,14 +687,14 @@ func TestRefViewEditingContextCompressesTheCommittedFile(t *testing.T) {
 // refViewGeneration reads the one ref-view generation the fixture published.
 func (r *refStack) refViewGeneration(t *testing.T) int64 {
 	t.Helper()
-	rows, err := r.store.Catalog().ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{
+	rows, err := r.store.Catalog().ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{
 		GraphID: r.graphID,
 	})
 	if err != nil {
 		t.Fatalf("list generations: %v", err)
 	}
 	for _, row := range rows {
-		if row.OwnerKind == "ref_view" && row.State == store_sqlite.ViewGenerationReady {
+		if row.OwnerKind == "ref_view" && row.State == store_turso.ViewGenerationReady {
 			return row.GenerationID
 		}
 	}
@@ -728,7 +728,7 @@ func TestRefViewBuildingServesTheOlderGenerationAsAFallback(t *testing.T) {
 	rider := graphview.NewViewRider(selector)
 	view, err := stack.srv.refViewBuilding(ctx, dedicated, indexer.RefViewResult{
 		RefViewID:  views[0].RefViewID,
-		State:      store_sqlite.RefViewBuilding,
+		State:      store_turso.RefViewBuilding,
 		BuildToken: "build-token-1",
 	}, rider)
 	if err != nil {

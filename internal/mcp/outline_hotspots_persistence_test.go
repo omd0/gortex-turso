@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestOutlineHotspotWarmupReusesCompleteRankingAcrossRestart(t *testing.T) {
@@ -37,7 +37,7 @@ func TestOutlineHotspotWarmupReusesCompleteRankingAcrossRestart(t *testing.T) {
 		t.Helper()
 		require.NoError(t, store.Close())
 		store = nil
-		reopened, err := store_sqlite.Open(path)
+		reopened, err := store_turso.Open(path)
 		require.NoError(t, err)
 		store = reopened
 	}

@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The retirement edit-yield counters reach the status payload and render on
 // the storage block beside the edit-cycle yield counters.
 func TestStatusRendersTheRetirementEditYieldCounters(t *testing.T) {
-	reclaim := walReclaimStatus(store_sqlite.WALReclaimStats{
+	reclaim := walReclaimStatus(store_turso.WALReclaimStats{
 		ThresholdBytes: 256 << 20, RetirementEditYields: 9, RetirementEditYieldTimeouts: 3,
 	})
 	if reclaim.RetirementEditYields != 9 || reclaim.RetirementEditYieldTimeouts != 3 {

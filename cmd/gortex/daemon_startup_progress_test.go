@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -39,13 +39,13 @@ func TestDaemonStartupReporterMigrationFailureIsSanitized(t *testing.T) {
 	t.Setenv("GORTEX_DAEMON_STATEFILE", filepath.Join(t.TempDir(), "daemon.state.json"))
 	r := newDaemonStartupReporter(zap.NewNop())
 	defer r.Stop()
-	r.ObserveMigration(store_sqlite.MigrationProgress{Version: 17, Name: "generation_indexes", Phase: store_sqlite.MigrationStarted})
+	r.ObserveMigration(store_turso.MigrationProgress{Version: 17, Name: "generation_indexes", Phase: store_turso.MigrationStarted})
 	st, ok := daemon.ReadRuntimeState()
 	if !ok || st.StartupPhase != daemon.StartupMigrating || st.MigrationVersion != 17 {
 		t.Fatalf("migration state: %+v, ok=%v", st, ok)
 	}
 	secret := "postgres://user:secret@example/private"
-	r.ObserveMigration(store_sqlite.MigrationProgress{Version: 17, Name: "generation_indexes", Phase: store_sqlite.MigrationFailed, Error: errors.New(secret)})
+	r.ObserveMigration(store_turso.MigrationProgress{Version: 17, Name: "generation_indexes", Phase: store_turso.MigrationFailed, Error: errors.New(secret)})
 	st, ok = daemon.ReadRuntimeState()
 	if !ok || st.StartupPhase != daemon.StartupFailed {
 		t.Fatalf("failed state: %+v, ok=%v", st, ok)
@@ -60,7 +60,7 @@ func TestDaemonStartupReporterReportsInsufficientUpgradeSpace(t *testing.T) {
 	r := newDaemonStartupReporter(zap.NewNop())
 	defer r.Stop()
 	store := filepath.Join(t.TempDir(), "store.sqlite")
-	refusal := &store_sqlite.InsufficientUpgradeSpaceError{Path: store, From: 21, To: 43, Need: 7_340_032_000, Available: 1_048_576}
+	refusal := &store_turso.InsufficientUpgradeSpaceError{Path: store, From: 21, To: 43, Need: 7_340_032_000, Available: 1_048_576}
 	wrapped := fmt.Errorf("build daemon state: %w", fmt.Errorf("open postgres://user:secret@example/private: %w", refusal))
 	r.Fail(wrapped)
 

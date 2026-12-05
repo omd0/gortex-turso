@@ -3,7 +3,7 @@ package indexer
 import (
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A checkout routing another checkout's commit layer built from the same
@@ -13,8 +13,8 @@ import (
 func TestAdmissionAcceptsAnAdoptedCommitLayer(t *testing.T) {
 	c := &CheckoutCoordinator{checkoutID: "wt", configHash: "cfg", extractors: "x1", resolverVersion: "r1"}
 	base := primaryBase{graphID: "g", generationID: 7, treeOID: "basetree"}
-	row := func(identity GenerationIdentity) store_sqlite.ViewGeneration {
-		return store_sqlite.ViewGeneration{
+	row := func(identity GenerationIdentity) store_turso.ViewGeneration {
+		return store_turso.ViewGeneration{
 			OwnerKind: identity.OwnerKind, GraphID: identity.GraphID, LayerID: identity.LayerID,
 			CheckoutID: identity.CheckoutID, GenerationKind: identity.GenerationKind,
 			BaseGenerationID: identity.BaseGenerationID, LowerViewFingerprint: identity.LowerViewFingerprint,

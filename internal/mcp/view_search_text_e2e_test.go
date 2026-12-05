@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -32,7 +32,7 @@ const wtSearchSession = "wt-search-session"
 
 type worktreeSearchStack struct {
 	srv        *Server
-	store      *store_sqlite.Store
+	store      *store_turso.Store
 	lifecycle  *indexer.CheckoutLifecycle
 	primary    string
 	worktree   string
@@ -108,7 +108,7 @@ func buildWorktreeSearchStack(t *testing.T, gortexYAML string) *worktreeSearchSt
 		worktree = resolved
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -161,7 +161,7 @@ func buildWorktreeSearchStack(t *testing.T, gortexYAML string) *worktreeSearchSt
 	// the coordinator that composes its view is started on demand, when the
 	// worktree is first selected (see awaitRoutedCheckout below).
 	if _, err := lifecycle.Register(context.Background(),
-		config.RepoEntry{Path: primary, Name: refTestPrefix}, store_sqlite.IntentSourceCLITrack); err != nil {
+		config.RepoEntry{Path: primary, Name: refTestPrefix}, store_turso.IntentSourceCLITrack); err != nil {
 		t.Fatalf("register the primary checkout: %v", err)
 	}
 
@@ -322,7 +322,7 @@ func TestSourceReadActivatesDormantWorktree(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read the worktree route: %v", err)
 		}
-		if found && route.State == store_sqlite.RouteActive && route.DirtyGenerationID != 0 {
+		if found && route.State == store_turso.RouteActive && route.DirtyGenerationID != 0 {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -377,8 +377,8 @@ func TestSourceReadDoesNotActivateOutOfScopeOrRetiredCheckout(t *testing.T) {
 		if err != nil || len(graphs) == 0 {
 			t.Fatalf("list the family graphs: %d %v", len(graphs), err)
 		}
-		if err := stack.store.Catalog().UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
-			CheckoutID: stack.checkoutID, GraphID: graphs[0].GraphID, State: store_sqlite.RouteRetired,
+		if err := stack.store.Catalog().UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
+			CheckoutID: stack.checkoutID, GraphID: graphs[0].GraphID, State: store_turso.RouteRetired,
 		}); err != nil {
 			t.Fatalf("retire the route: %v", err)
 		}

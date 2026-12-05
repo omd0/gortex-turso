@@ -8,25 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func positiveProjectionGeneration(t *testing.T, s *store_sqlite.Store, kind string, base int64) int64 {
+func positiveProjectionGeneration(t *testing.T, s *store_turso.Store, kind string, base int64) int64 {
 	t.Helper()
-	id, err := s.Catalog().CreateViewGeneration(t.Context(), store_sqlite.ViewGeneration{OwnerKind: "proof_fixture", GenerationKind: kind, BaseGenerationID: base, State: store_sqlite.ViewGenerationBuilding})
+	id, err := s.Catalog().CreateViewGeneration(t.Context(), store_turso.ViewGeneration{OwnerKind: "proof_fixture", GenerationKind: kind, BaseGenerationID: base, State: store_turso.ViewGenerationBuilding})
 	require.NoError(t, err)
 	return id
 }
-func positiveProjectionCapture(t *testing.T, reader graph.Reader, handles ...*store_sqlite.Store) *contractPositiveNameProjection {
+func positiveProjectionCapture(t *testing.T, reader graph.Reader, handles ...*store_turso.Store) *contractPositiveNameProjection {
 	t.Helper()
 	for _, h := range handles {
 		row, found, err := h.Catalog().GetViewGeneration(t.Context(), h.ViewGeneration())
 		require.NoError(t, err)
-		if found && row.State == store_sqlite.ViewGenerationBuilding {
+		if found && row.State == store_turso.ViewGenerationBuilding {
 			require.NoError(t, h.Catalog().PublishViewGeneration(t.Context(), h.ViewGeneration(), 1))
 		}
 	}
-	p, err := capturePositiveNames(t.Context(), map[string]graph.Reader{"r": reader}, map[string][]*store_sqlite.Store{"r": handles}, 1<<20)
+	p, err := capturePositiveNames(t.Context(), map[string]graph.Reader{"r": reader}, map[string][]*store_turso.Store{"r": handles}, 1<<20)
 	require.NoError(t, err)
 	return p
 }
@@ -41,11 +41,11 @@ func TestContractPositiveNameProjectionChecksFoldPrefixAndNegativeMasks(t *testi
 	folded := positiveProjectionGeneration(t, s, DirtyLayerGenerationKind, rootID)
 	nodeF := &graph.Node{ID: "r/f.go::Route", Name: "Route", Kind: graph.KindFunction, FilePath: "r/f.go", RepoPrefix: "r"}
 	nodeG := &graph.Node{ID: "r/g.go::Boundary", Name: "Boundary", Kind: graph.KindConstant, FilePath: "r/g.go", RepoPrefix: "r"}
-	maskF := store_sqlite.FileMask{RepoPrefix: "r", FilePath: "r/f.go", Mode: store_sqlite.OwnershipReplace}
-	maskG := store_sqlite.FileMask{RepoPrefix: "r", FilePath: "r/g.go", Mode: store_sqlite.OwnershipReplace}
-	_, la := sparseShapeLayer(t, s, a, []*graph.Node{nodeF}, []store_sqlite.FileMask{maskF})
-	_, lb := sparseShapeLayer(t, s, b, []*graph.Node{nodeG}, []store_sqlite.FileMask{maskG})
-	_, lf := sparseShapeLayer(t, s, folded, []*graph.Node{nodeF, nodeG}, []store_sqlite.FileMask{maskF, maskG})
+	maskF := store_turso.FileMask{RepoPrefix: "r", FilePath: "r/f.go", Mode: store_turso.OwnershipReplace}
+	maskG := store_turso.FileMask{RepoPrefix: "r", FilePath: "r/g.go", Mode: store_turso.OwnershipReplace}
+	_, la := sparseShapeLayer(t, s, a, []*graph.Node{nodeF}, []store_turso.FileMask{maskF})
+	_, lb := sparseShapeLayer(t, s, b, []*graph.Node{nodeG}, []store_turso.FileMask{maskG})
+	_, lf := sparseShapeLayer(t, s, folded, []*graph.Node{nodeF, nodeG}, []store_turso.FileMask{maskF, maskG})
 	oldReader := graph.NewOverlaidViewWithLayer(graph.NewOverlaidViewWithLayer(base, la), lb)
 	newReader := graph.NewOverlaidViewWithLayer(base, lf)
 	old := positiveProjectionCapture(t, oldReader, base, s.AtGeneration(a), s.AtGeneration(b))
@@ -150,18 +150,18 @@ func TestContractPositiveNameValuesRefuseNewProducerAndNegativeReveal(t *testing
 	// original prefix and all prior positive owner receipts remain unchanged.
 	added := positiveProjectionGeneration(t, s, DirtyLayerGenerationKind, rootID)
 	newNode := &graph.Node{ID: "r/g.go::Missing", Name: "Missing", Kind: graph.KindConstant, FilePath: "r/g.go", RepoPrefix: "r"}
-	_, layer := sparseShapeLayer(t, s, added, []*graph.Node{newNode}, []store_sqlite.FileMask{{RepoPrefix: "r", FilePath: "r/g.go", Mode: store_sqlite.OwnershipReplace}})
+	_, layer := sparseShapeLayer(t, s, added, []*graph.Node{newNode}, []store_turso.FileMask{{RepoPrefix: "r", FilePath: "r/g.go", Mode: store_turso.OwnershipReplace}})
 	c.req.delta.currentNames = positiveProjectionCapture(t, graph.NewOverlaidViewWithLayer(h, layer), h, s.AtGeneration(added))
 	_, ok = c.positiveCandidateValue("Missing", "r")
 	require.False(t, ok)
 	// An unrelated new mask is permitted only by complete inherited rows for
 	// this exact name. A mask removing A must invalidate its positive answer.
 	removed := positiveProjectionGeneration(t, s, DirtyLayerGenerationKind, rootID)
-	_, deleted := sparseShapeLayer(t, s, removed, nil, []store_sqlite.FileMask{{RepoPrefix: "r", FilePath: "r/f.go", Mode: store_sqlite.OwnershipDelete}})
+	_, deleted := sparseShapeLayer(t, s, removed, nil, []store_turso.FileMask{{RepoPrefix: "r", FilePath: "r/f.go", Mode: store_turso.OwnershipDelete}})
 	c.req.delta.currentNames = positiveProjectionCapture(t, graph.NewOverlaidViewWithLayer(h, deleted), h, s.AtGeneration(removed))
 	_, ok = c.positiveCandidateValue("A", "r")
 	require.False(t, ok)
-	bounded, err := capturePositiveNames(t.Context(), map[string]graph.Reader{"r": h}, map[string][]*store_sqlite.Store{"r": {h}}, 4095)
+	bounded, err := capturePositiveNames(t.Context(), map[string]graph.Reader{"r": h}, map[string][]*store_turso.Store{"r": {h}}, 4095)
 	require.NoError(t, err)
 	require.Nil(t, bounded)
 }

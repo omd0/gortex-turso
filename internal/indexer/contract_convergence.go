@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
@@ -164,7 +164,7 @@ func contractJobOutcomeOf(err error) string {
 		return viewmetrics.ContractJobSupersededInputsMoving
 	case errors.Is(err, errContractJobReadUnsettled):
 		return viewmetrics.ContractJobSupersededReadUnsettled
-	case errors.Is(err, store_sqlite.ErrCatalogStaleGuard), errors.Is(err, graph.ErrContractProjectionStale):
+	case errors.Is(err, store_turso.ErrCatalogStaleGuard), errors.Is(err, graph.ErrContractProjectionStale):
 		return viewmetrics.ContractJobSupersededPublishRefused
 	}
 	return viewmetrics.ContractJobFailed
@@ -827,7 +827,7 @@ type contractConvergenceHooks struct {
 	evidenceFiles int
 	// roundWait replaces contractRoundWait.
 	roundWait      time.Duration
-	openedEvidence func(*store_sqlite.Store)
+	openedEvidence func(*store_turso.Store)
 	beforeExtract  func(path string)
 	afterExtract   func(path string)
 	proven         func(unit *contractUnit)
@@ -948,7 +948,7 @@ type contractConvergence struct {
 	// The final enrichment round's evidence and registry.
 	registry   *contracts.Registry
 	evidence   *contractFollowupEvidence
-	scratch    *store_sqlite.Store
+	scratch    *store_turso.Store
 	scratchDir string
 }
 
@@ -1408,14 +1408,14 @@ func (c *contractConvergence) windowClosed(ctx context.Context, windows map[stri
 
 // openEvidence opens a fresh private scratch store for one round. Nothing a
 // round imported outlives it.
-func (c *contractConvergence) openEvidence() (*contractFollowupEvidence, *store_sqlite.Store, string, error) {
+func (c *contractConvergence) openEvidence() (*contractFollowupEvidence, *store_turso.Store, string, error) {
 	start := time.Now()
 	defer func() { c.report.ScratchDuration += time.Since(start) }()
 	dir, err := os.MkdirTemp(c.req.ScratchParent, "gortex-contract-evidence-")
 	if err != nil {
 		return nil, nil, "", err
 	}
-	scratch, err := store_sqlite.Open(filepath.Join(dir, "evidence.sqlite"))
+	scratch, err := store_turso.Open(filepath.Join(dir, "evidence.sqlite"))
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, nil, "", err
@@ -1438,7 +1438,7 @@ func (c *contractConvergence) openEvidence() (*contractFollowupEvidence, *store_
 	return evidence, scratch, dir, nil
 }
 
-func closeContractEvidence(scratch *store_sqlite.Store, dir string) {
+func closeContractEvidence(scratch *store_turso.Store, dir string) {
 	if scratch != nil {
 		_ = scratch.Close()
 	}
@@ -2117,7 +2117,7 @@ func (c *contractConvergence) revalidate(paths []string) (proven []*contractUnit
 	}
 	defer endpointBatch.close()
 	var evidence *contractFollowupEvidence
-	var scratch *store_sqlite.Store
+	var scratch *store_turso.Store
 	var dir string
 	defer func() { closeContractEvidence(scratch, dir) }()
 	ensureEvidence := func() error {
@@ -3339,7 +3339,7 @@ func (c *contractConvergence) run() error {
 func (c *contractConvergence) noteWindowGaps() {
 	end := time.Now()
 	paths := slices.Sorted(maps.Keys(c.blocked))
-	var closes []store_sqlite.ContractCoreWindowClose
+	var closes []store_turso.ContractCoreWindowClose
 	missing := paths
 	if c.snap.WindowLastCloses != nil {
 		closes, missing = c.snap.WindowLastCloses(paths, end)

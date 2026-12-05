@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -92,7 +92,7 @@ func TestAcceptanceHistoryReplayRealRepository(t *testing.T) {
 	if out, err := exec.Command("cp", "-c", base, storePath).CombinedOutput(); err != nil {
 		t.Fatalf("clone the base store: %v\n%s", err, out)
 	}
-	store, err := store_sqlite.Open(storePath)
+	store, err := store_turso.Open(storePath)
 	if err != nil {
 		t.Fatalf("open the replay store: %v", err)
 	}

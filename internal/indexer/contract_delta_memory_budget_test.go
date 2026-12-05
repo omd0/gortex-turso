@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"go.uber.org/zap"
 )
@@ -99,12 +99,12 @@ func TestContractDeltaColdLowBudgetDoesNotCaptureOptionalNames(t *testing.T) {
 	require.Len(t, targets, 1)
 	snapshot.Work = targets[0].Work
 	witnessCalls, nameCalls := 0, 0
-	snapshot.CaptureProjectionWitness = func(context.Context) (*store_sqlite.PayloadInputWitness, error) { witnessCalls++; return nil, nil }
+	snapshot.CaptureProjectionWitness = func(context.Context) (*store_turso.PayloadInputWitness, error) { witnessCalls++; return nil, nil }
 	snapshot.positiveNameCapture = func(context.Context, int64) (*contractPositiveNameProjection, error) { nameCalls++; return nil, nil }
 	session, err := newContractDeltaSession(nil, snapshot, options.Config)
 	require.NoError(t, err)
 	session.cacheBudget = contractDeltaMemoryBudget(1, 0)
-	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "low-budget-job", LayerID: "cold", GenerationKind: "contract_analysis", CreatedAt: 1})
+	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "low-budget-job", LayerID: "cold", GenerationKind: "contract_analysis", CreatedAt: 1})
 	require.NoError(t, err)
 	report, err := RunContractFollowup(ctx, ContractFollowupRequest{RebuildReason: ContractFollowupUnknownInterval, Snapshot: snapshot, Payload: payload, Catalog: targets[0].Catalog, Registry: options.Registry, Config: options.Config, RepoConfigs: snapshot.RepoConfigs, Leases: options.Materializer.Leases, Logger: zap.NewNop(), Yield: options.Yield, PublishedEpoch: f.epoch.Load, WaitPublished: f.waitPublished, delta: session})
 	require.NoError(t, err)

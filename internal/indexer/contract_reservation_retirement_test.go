@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"go.uber.org/zap"
 )
@@ -30,7 +30,7 @@ func TestContractFailedNonemptyReservationHandsOffDurableCleanup(t *testing.T) {
 	moved := false
 	yield := func(ctx context.Context) error {
 		if reserved == 0 {
-			rows, err := f.store.Catalog().ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{States: []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationBuilding}, Limit: 100})
+			rows, err := f.store.Catalog().ListViewGenerations(ctx, store_turso.ViewGenerationFilter{States: []store_turso.ViewGenerationState{store_turso.ViewGenerationBuilding}, Limit: 100})
 			if err != nil {
 				return err
 			}
@@ -67,7 +67,7 @@ func TestContractFailedNonemptyReservationHandsOffDurableCleanup(t *testing.T) {
 			t.Fatal("execute already owns its captured snapshot")
 			return ContractFollowupSnapshot{}, nil, nil
 		},
-		RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, id int64, inUse func(int64) bool) error {
+		RetireReservation: func(ctx context.Context, catalog *store_turso.Store, id int64, inUse func(int64) bool) error {
 			handed++
 			require.Equal(t, reserved, id)
 			require.False(t, inUse(id), "the failed batch released its payload lease before cleanup")
@@ -83,7 +83,7 @@ func TestContractFailedNonemptyReservationHandsOffDurableCleanup(t *testing.T) {
 	row, found, err := f.store.Catalog().GetViewGeneration(ctx, reserved)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationRetiring, row.State)
+	require.Equal(t, store_turso.ViewGenerationRetiring, row.State)
 	projection, err := f.store.AtGeneration(reserved).LayerContractFileProjectionContext(ctx, "repo-a", []string{"repo-a/server.go"})
 	require.NoError(t, err)
 	require.NotEmpty(t, projection.FileNodes["repo-a/server.go"], "handoff leaves physical rows for the existing worker")
@@ -122,18 +122,18 @@ func TestContractReservationHandoffRefusesForeignStoreAndLiveLease(t *testing.T)
 	id := req.Payload.ViewGeneration()
 	foreign := other.request(t, "repo-a", "foreign-reservation")
 	require.Equal(t, id, foreign.Payload.ViewGeneration(), "the wrong store can contain the same numeric generation")
-	require.ErrorIs(t, lifecycle.DeferContractReservationRetirement(t.Context(), other.store, id, nil), store_sqlite.ErrCatalogInvalidValue)
+	require.ErrorIs(t, lifecycle.DeferContractReservationRetirement(t.Context(), other.store, id, nil), store_turso.ErrCatalogInvalidValue)
 	require.Empty(t, lifecycle.owed)
 	foreignRow, foreignFound, foreignErr := other.store.Catalog().GetViewGeneration(t.Context(), id)
 	require.NoError(t, foreignErr)
 	require.True(t, foreignFound)
-	require.Equal(t, store_sqlite.ViewGenerationBuilding, foreignRow.State)
+	require.Equal(t, store_turso.ViewGenerationBuilding, foreignRow.State)
 	lease := lifecycle.leases.Acquire(id)
-	require.ErrorIs(t, lifecycle.DeferContractReservationRetirement(t.Context(), f.store, id, nil), store_sqlite.ErrPayloadGenerationInUse)
+	require.ErrorIs(t, lifecycle.DeferContractReservationRetirement(t.Context(), f.store, id, nil), store_turso.ErrPayloadGenerationInUse)
 	row, found, err := f.store.Catalog().GetViewGeneration(t.Context(), id)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationBuilding, row.State)
+	require.Equal(t, store_turso.ViewGenerationBuilding, row.State)
 	require.Empty(t, lifecycle.owed)
 	lease.Release()
 	require.NoError(t, lifecycle.DeferContractReservationRetirement(t.Context(), f.store, id, nil))

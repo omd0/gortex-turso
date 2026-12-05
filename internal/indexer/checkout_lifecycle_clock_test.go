@@ -8,7 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A lifecycle built without its clock (a struct literal) reads time.Now at
@@ -50,7 +50,7 @@ func TestIdleReleaseClockOnALifecycleWithoutOne(t *testing.T) {
 	t.Run("recordCoordinatorStartFailure", func(t *testing.T) {
 		l := &CheckoutLifecycle{}
 		before := time.Now().Unix()
-		l.recordCoordinatorStartFailure(store_sqlite.Checkout{CheckoutID: "c"}, errors.New("refused"))
+		l.recordCoordinatorStartFailure(store_turso.Checkout{CheckoutID: "c"}, errors.New("refused"))
 		if at := l.coordinatorStartFailures["c"].At; at < before {
 			t.Fatalf("failure recorded at %d, want time.Now (at or after %d)", at, before)
 		}
@@ -91,7 +91,7 @@ func TestIdleReleaseClockOnALifecycleWithoutOne(t *testing.T) {
 		builderGit(t, repoDir, "commit", "-q", "-m", "base")
 		l := newGenerationRetirementLifecycle(store, time.Now())
 		l.now = nil
-		if _, err := l.recordCheckout(context.Background(), builderRepoPrefix, repoDir, store_sqlite.IntentSourceManualConfig, false); err != nil {
+		if _, err := l.recordCheckout(context.Background(), builderRepoPrefix, repoDir, store_turso.IntentSourceManualConfig, false); err != nil {
 			t.Fatal(err)
 		}
 	})

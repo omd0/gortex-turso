@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -15,7 +15,7 @@ import (
 // Unlike the cooperative startup copier, this primitive never yields. A quiet
 // copy must still refuse an interrupted destination that has only sidecars.
 type quietContractCopyProbe struct {
-	store *store_sqlite.Store
+	store *store_turso.Store
 	calls int
 }
 

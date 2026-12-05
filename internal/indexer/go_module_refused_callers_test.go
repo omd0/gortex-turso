@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -31,7 +31,7 @@ func TestGoModuleRefusedCallersSkipSourceRecovery(t *testing.T) {
 			writeFile(t, filepath.Join(consumer, "main.go"), "package app\nimport library \"example.org/library\"\nfunc Caller() int { return library.Hello() + library.Hello() }\n")
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db

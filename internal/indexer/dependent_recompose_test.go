@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -93,7 +93,7 @@ func advancePrimaryBaseWith(t *testing.T, f *coordinatorFixture, file, symbol st
 // (graphview.GenerationLayer.FilePaths / ContextPaths). closurePaths is the
 // other half, for a caller asking what the pass reached rather than what it
 // speaks for.
-func claimedPaths(t *testing.T, store *store_sqlite.Store, generationID int64) []string {
+func claimedPaths(t *testing.T, store *store_turso.Store, generationID int64) []string {
 	t.Helper()
 	return generationLayerPaths(t, store, generationID, false)
 }
@@ -103,12 +103,12 @@ func claimedPaths(t *testing.T, store *store_sqlite.Store, generationID int64) [
 // did not leave this file out" has to be asked about — whether a file the
 // closure pulled in ends up claimed or context is the ownership split's
 // decision, and the closure's own question is whether the pass saw it at all.
-func closurePaths(t *testing.T, store *store_sqlite.Store, generationID int64) []string {
+func closurePaths(t *testing.T, store *store_turso.Store, generationID int64) []string {
 	t.Helper()
 	return generationLayerPaths(t, store, generationID, true)
 }
 
-func generationLayerPaths(t *testing.T, store *store_sqlite.Store, generationID int64, withContext bool) []string {
+func generationLayerPaths(t *testing.T, store *store_turso.Store, generationID int64, withContext bool) []string {
 	t.Helper()
 	layer, err := graphview.NewGenerationLayer(store.AtGeneration(generationID))
 	if err != nil {
@@ -290,7 +290,7 @@ func TestADependentOnGenerationZeroRecomposesOntoTheFirstPublishedBase(t *testin
 	route := f.route()
 	if route.CommitGenerationID != recomposed.CommitGenerationID ||
 		route.DirtyGenerationID != recomposed.DirtyGenerationID ||
-		route.State != store_sqlite.RouteActive {
+		route.State != store_turso.RouteActive {
 		t.Fatalf("the route does not name the recomposed pair: %+v vs %+v", route, recomposed)
 	}
 	// No new base under an old delta: the layer the route names must be the
@@ -318,7 +318,7 @@ func TestBaseAdvanceRecomposesTheStackWithoutDroppingTheRoute(t *testing.T) {
 	var (
 		mu       sync.Mutex
 		armed    bool
-		observed store_sqlite.CheckoutRoute
+		observed store_turso.CheckoutRoute
 		seen     bool
 	)
 	f := newCoordinatorFixture(t)
@@ -376,7 +376,7 @@ func TestBaseAdvanceRecomposesTheStackWithoutDroppingTheRoute(t *testing.T) {
 		after.DirtyGenerationID == before.DirtyGenerationID {
 		t.Fatalf("the recomposition left a layer of the old pair routed: %+v", after)
 	}
-	if after.State != store_sqlite.RouteActive {
+	if after.State != store_turso.RouteActive {
 		t.Fatalf("the recomposed route is %q, want active", after.State)
 	}
 

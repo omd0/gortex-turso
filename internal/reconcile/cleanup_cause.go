@@ -3,22 +3,22 @@ package reconcile
 import (
 	"context"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const (
-	CauseUntrack               = store_sqlite.CleanupCauseUntrack
-	CauseForget                = store_sqlite.CleanupCauseForget
-	CauseReloadRemoved         = store_sqlite.CleanupCauseReloadRemoved
-	CauseDemotion              = store_sqlite.CleanupCauseDemotion
-	CauseReconcileRemoval      = store_sqlite.CleanupCauseReconcileRemoval
-	CauseReconcileAvailability = store_sqlite.CleanupCauseReconcileAvailability
+	CauseUntrack               = store_turso.CleanupCauseUntrack
+	CauseForget                = store_turso.CleanupCauseForget
+	CauseReloadRemoved         = store_turso.CleanupCauseReloadRemoved
+	CauseDemotion              = store_turso.CleanupCauseDemotion
+	CauseReconcileRemoval      = store_turso.CleanupCauseReconcileRemoval
+	CauseReconcileAvailability = store_turso.CleanupCauseReconcileAvailability
 )
 
 // ConfigRemovalAllowed names the only authorized reasons to persist untracking.
 // Unknown causes, including legacy missing causes, always keep configuration.
 func ConfigRemovalAllowed(cause string) bool {
-	return store_sqlite.CleanupCauseAllowsConfigRemoval(cause)
+	return store_turso.CleanupCauseAllowsConfigRemoval(cause)
 }
 
 func (r *Reconciler) inferCleanupCause(ctx context.Context, target sagaTarget) (string, error) {
