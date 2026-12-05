@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestMaterializeCheckoutReusesGenerationMasksAcrossViews pins the per-request
@@ -128,7 +128,7 @@ func TestMaterializeCheckoutDropsMasksOfAnUnservableGeneration(t *testing.T) {
 		t.Fatalf("MaterializeCheckout: %v", err)
 	}
 	view.Close()
-	setGenerationState(t, store, dirty, store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationReady)
+	setGenerationState(t, store, dirty, store_turso.ViewGenerationFailed, store_turso.ViewGenerationReady)
 
 	if _, err := materializer.MaterializeCheckout(ctx, testCheckoutID); err == nil {
 		t.Fatal("a view over a failed generation was served from cached masks")
@@ -165,7 +165,7 @@ func TestGenerationLayerCacheSharesOneLoadAndRetriesFailures(t *testing.T) {
 
 	var loads atomic.Int32
 	release := make(chan struct{})
-	load := func(ctx context.Context, handle *store_sqlite.Store) (*GenerationLayer, error) {
+	load := func(ctx context.Context, handle *store_turso.Store) (*GenerationLayer, error) {
 		loads.Add(1)
 		<-release
 		return NewGenerationLayerContext(ctx, handle)
@@ -198,7 +198,7 @@ func TestGenerationLayerCacheSharesOneLoadAndRetriesFailures(t *testing.T) {
 	failing := layerCacheKey{generation: commit, createdAt: 1}
 	boom := errors.New("boom")
 	if _, err := cache.open(context.Background(), failing, store.AtGeneration(commit),
-		func(context.Context, *store_sqlite.Store) (*GenerationLayer, error) { return nil, boom }); !errors.Is(err, boom) {
+		func(context.Context, *store_turso.Store) (*GenerationLayer, error) { return nil, boom }); !errors.Is(err, boom) {
 		t.Fatalf("failing load error = %v", err)
 	}
 	if _, err := cache.open(context.Background(), failing, store.AtGeneration(commit), NewGenerationLayerContext); err != nil {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractFollowupCapturedSingleNameKeepsSelectedNamespaces(t *testing.T) {
@@ -18,7 +18,7 @@ func TestContractFollowupCapturedSingleNameKeepsSelectedNamespaces(t *testing.T)
 		{ID: "Trellis/outside.go::Match", Name: "Match", Kind: graph.KindFunction, RepoPrefix: "Trellis", FilePath: "Trellis/outside.go"},
 	}
 	require.NoError(t, store.AddBatchChecked(base, nil))
-	_, selected, err := store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "a-selected", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
+	_, selected, err := store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "a-selected", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
 	require.NoError(t, err)
 	require.NoError(t, selected.AddBatchChecked([]*graph.Node{{ID: "a/selected.go::Match", Name: "Match", Kind: graph.KindFunction, RepoPrefix: "a", FilePath: "a/selected.go"}}, nil))
 	core := &contractCapturedCore{Reader: store, readers: map[string]graph.Reader{"a": selected, "b": store}}

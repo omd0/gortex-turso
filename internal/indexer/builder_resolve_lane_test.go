@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // One checkout's build against another's.
@@ -83,10 +83,10 @@ func (f *resolveLaneFixture) dirtyLayerRequest() DirtyLayerRequest {
 // each of its whole-graph passes. Its identity shares nothing with any build
 // these cases run, so no build can adopt it and finish it out from under the
 // test.
-func holdCommitLane(t *testing.T, store *store_sqlite.Store) {
+func holdCommitLane(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	generationID, handle, err := store.BeginPayloadGeneration(
-		context.Background(), store_sqlite.PayloadGenerationRequest{
+		context.Background(), store_turso.PayloadGenerationRequest{
 			OwnerKind:      "dedicated_graph",
 			GraphID:        "graph-checkout-a",
 			LayerID:        "layer-checkout-a-commit",
@@ -103,7 +103,7 @@ func holdCommitLane(t *testing.T, store *store_sqlite.Store) {
 	t.Cleanup(func() {
 		lane.Unlock()
 		_ = store.Catalog().SetViewGenerationState(context.Background(), generationID,
-			store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationBuilding)
+			store_turso.ViewGenerationFailed, store_turso.ViewGenerationBuilding)
 	})
 }
 

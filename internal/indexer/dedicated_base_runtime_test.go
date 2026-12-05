@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -18,15 +18,15 @@ func dedicatedRuntimeFixture(t testing.TB) (*dedicatedBaseRuntime, *dedicatedBas
 	t.Helper()
 	builder, request, _ := privateDedicatedBuilderFixture(t)
 	runtime := &dedicatedBaseRuntime{store: builder.Store}
-	publisher, err := runtime.install(context.Background(), store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	publisher, err := runtime.install(context.Background(), store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: request.Identity.GraphID, Token: "runtime-authority-one",
-		Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
+		Owner: store_turso.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	observation := dedicatedBaseObservation{
-		Identity: store_sqlite.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
+		Identity: store_turso.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
 			ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion},
 		RootPath: request.RootPath, WorkspaceID: request.WorkspaceID, ProjectID: request.ProjectID,
 		ProvenanceCommitOID: request.Identity.ProvenanceCommitOID, CreatedAt: 1, Builder: *builder,
@@ -139,7 +139,7 @@ func TestDedicatedBaseRuntimeAdvanceRequiredPreservesDesire(t *testing.T) {
 func TestDedicatedBaseRuntimeSupersededPublisherDoesNotObserve(t *testing.T) {
 	runtime, old, observation, _ := dedicatedRuntimeFixture(t)
 	ctx := context.Background()
-	replacement, err := runtime.install(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	replacement, err := runtime.install(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: old.authority.GraphID, Owner: old.authority.Owner, ExpectedEpoch: old.authority.Epoch,
 		ExpectedToken: old.authority.Token, Token: "replacement-runtime-authority",
 	})
@@ -148,7 +148,7 @@ func TestDedicatedBaseRuntimeSupersededPublisherDoesNotObserve(t *testing.T) {
 	}
 	called := false
 	_, err = old.ensureInitial(ctx, func(context.Context) (dedicatedBaseObservation, error) { called = true; return observation, nil })
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) || called || replacement.authority.Epoch <= old.authority.Epoch {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) || called || replacement.authority.Epoch <= old.authority.Epoch {
 		t.Fatalf("superseded observer called=%v err=%v", called, err)
 	}
 }
@@ -179,11 +179,11 @@ func TestDedicatedBaseRuntimeExternalAdoptionDuringObservation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	catalog := runtime.store.Catalog()
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: publisher.authority, Identity: observation.Identity})
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: publisher.authority, Identity: observation.Identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "external-attempt", CreatedAt: 1})
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "external-attempt", CreatedAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,12 +193,12 @@ func TestDedicatedBaseRuntimeExternalAdoptionDuringObservation(t *testing.T) {
 	_, err = publisher.ensureInitial(ctx, func(ctx context.Context) (dedicatedBaseObservation, error) {
 		// The caller sampled active0. A public external adoption then wins before
 		// this callback returns; no private SQL corruption or fake setter is used.
-		if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+		if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 			return dedicatedBaseObservation{}, err
 		}
 		return observation, nil
 	})
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("external active drift: %v", err)
 	}
 	p, _, err := catalog.DedicatedBasePublication(ctx, publisher.authority.GraphID)
@@ -259,7 +259,7 @@ func TestDedicatedBaseRuntimeCancelAfterReadyBeforeAdoption(t *testing.T) {
 		}
 		generationID = p.Claim.GenerationID
 		row, found, err := runtime.store.Catalog().GetViewGeneration(ctx, generationID)
-		return err == nil && found && row.State == store_sqlite.ViewGenerationReady
+		return err == nil && found && row.State == store_turso.ViewGenerationReady
 	})
 	cancelBuild()
 	got := <-done
@@ -523,7 +523,7 @@ func TestDedicatedBaseRuntimeOrdersObservationBeforeRecord(t *testing.T) {
 	}
 	close(finishOld)
 	older := <-oldDone
-	if !errors.Is(older.err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(older.err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("old build adopted after newer observation: %+v %v", older.result, older.err)
 	}
 	close(finishNew)

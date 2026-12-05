@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -37,7 +37,7 @@ func TestReconcileRefusedByWarmupWALConvergesOnRetry(t *testing.T) {
 	require.NoError(t, gc.Save())
 	cm, err := config.NewConfigManager(cfgPath)
 	require.NoError(t, err)
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -58,10 +58,10 @@ func TestReconcileRefusedByWarmupWALConvergesOnRetry(t *testing.T) {
 	real := awaitWarmupWAL
 	t.Cleanup(func() { awaitWarmupWAL = real })
 	boundaryCalls := 0
-	awaitWarmupWAL = func(store *store_sqlite.Store, ctx context.Context) error {
+	awaitWarmupWAL = func(store *store_turso.Store, ctx context.Context) error {
 		boundaryCalls++
 		if boundaryCalls == 2 {
-			return fmt.Errorf("%w: %w", store_sqlite.ErrWarmupWALPressure, context.DeadlineExceeded)
+			return fmt.Errorf("%w: %w", store_turso.ErrWarmupWALPressure, context.DeadlineExceeded)
 		}
 		return real(store, ctx)
 	}
@@ -73,7 +73,7 @@ func TestReconcileRefusedByWarmupWALConvergesOnRetry(t *testing.T) {
 	t.Cleanup(func() { _ = warm.Close(context.Background()) })
 	require.NoError(t, warm.RunRepositoryTopologyBatch(context.Background(), func(batchCtx context.Context) error {
 		_, err := warm.ReconcileRepoCtx(batchCtx, entry, priorMtimes)
-		require.ErrorIs(t, err, store_sqlite.ErrWarmupWALPressure)
+		require.ErrorIs(t, err, store_turso.ErrWarmupWALPressure)
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.Equal(t, 2, boundaryCalls, "a refused reconcile must not wait at the boundary again for a retry pass")
 		assert.Nil(t, warm.GetIndexer("repo"), "a refused reconcile must not register the repository")

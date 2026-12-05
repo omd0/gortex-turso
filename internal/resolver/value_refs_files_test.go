@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestValueRefsFileRestatementPreservesScopeAndCurrentRows(t *testing.T) {
@@ -65,11 +65,11 @@ func TestValueRefSuccessfulBindingClearsTerminalMetadata(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
-			var disk *store_sqlite.Store
+			var disk *store_turso.Store
 			path := filepath.Join(t.TempDir(), "value-refs.sqlite")
 			if backend == "sqlite" {
 				var err error
-				disk, err = store_sqlite.Open(path)
+				disk, err = store_turso.Open(path)
 				require.NoError(t, err)
 				g = disk
 				t.Cleanup(func() {
@@ -131,7 +131,7 @@ func TestValueRefSuccessfulBindingClearsTerminalMetadata(t *testing.T) {
 				require.NoError(t, disk.Close())
 				disk = nil
 				var err error
-				disk, err = store_sqlite.Open(path)
+				disk, err = store_turso.Open(path)
 				require.NoError(t, err)
 				g = disk
 				check()

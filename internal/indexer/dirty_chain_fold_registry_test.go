@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // renderContracts is a registry's records, one JSON line each, sorted.
@@ -106,7 +106,7 @@ func TestFirstEditOverAFoldTakesTheHandedOverRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	to, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	to, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: top.OwnerKind, GraphID: top.GraphID, LayerID: top.LayerID, CheckoutID: top.CheckoutID,
 		GenerationKind: top.GenerationKind, TreeOID: top.TreeOID, LowerViewFingerprint: top.LowerViewFingerprint,
 		ConfigHash: top.ConfigHash, ExtractorVersions: top.ExtractorVersions, ResolverVersion: top.ResolverVersion,
@@ -127,13 +127,13 @@ func TestFirstEditOverAFoldTakesTheHandedOverRegistry(t *testing.T) {
 	if why != "" {
 		t.Fatalf("the lower chain's manifest: %s", why)
 	}
-	entries := make([]store_sqlite.InputManifestEntry, 0, len(manifest.entries))
+	entries := make([]store_turso.InputManifestEntry, 0, len(manifest.entries))
 	for _, e := range manifest.entries {
 		entries = append(entries, e)
 	}
-	slices.SortFunc(entries, func(a, b store_sqlite.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
-	if err := handle.WriteInputManifest(ctx, store_sqlite.InputManifestMeta{
-		ManifestVersion: store_sqlite.InputManifestVersion, IsFull: true, EntryCount: len(entries), PolicyDigest: manifest.policy,
+	slices.SortFunc(entries, func(a, b store_turso.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
+	if err := handle.WriteInputManifest(ctx, store_turso.InputManifestMeta{
+		ManifestVersion: store_turso.InputManifestVersion, IsFull: true, EntryCount: len(entries), PolicyDigest: manifest.policy,
 	}, entries); err != nil {
 		t.Fatal(err)
 	}

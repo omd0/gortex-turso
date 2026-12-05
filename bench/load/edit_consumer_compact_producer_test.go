@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -44,7 +44,7 @@ func TestEditConsumerCompactActualProducers(t *testing.T) {
 	git("init", "-q")
 	git("add", ".")
 	git("commit", "-q", "-m", "baseline")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

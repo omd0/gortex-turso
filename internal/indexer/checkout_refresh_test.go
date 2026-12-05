@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func queueCheckoutSourceEdit(t *testing.T, f *coordinatorFixture, l *CheckoutLifecycle, text string) *CheckoutRefreshTicket {
@@ -89,7 +89,7 @@ func TestCheckoutRefreshEnqueueOutlivesRequestAndPublishesExactGeneration(t *tes
 	if _, err := m.Refresh(t.Context()); !errors.Is(err, ErrCheckoutMutationStale) {
 		t.Fatalf("queued lease also admitted synchronous publication: %v", err)
 	}
-	if f.route().State != store_sqlite.RoutePending {
+	if f.route().State != store_turso.RoutePending {
 		t.Fatal("queued edit became exact before build")
 	}
 	m.Close()
@@ -428,7 +428,7 @@ func TestCheckoutRefreshOperationalStoragePanicFailsTicketOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storageErr := &store_sqlite.StorageError{}
+	storageErr := &store_turso.StorageError{}
 	func() {
 		defer c.guardCheckoutRefreshCycle(t.Context(), c.checkoutRefreshHighWater())
 		panic(storageErr)

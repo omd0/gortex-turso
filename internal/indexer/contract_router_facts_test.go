@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -156,7 +156,7 @@ func TestContractDeltaRouterSameNameMountsStayInTheirRepository(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, targets, 2, "the actual capture must admit both repositories")
 		for i := range targets {
-			_, targets[i].Payload, err = f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "router-isolation", LayerID: fmt.Sprintf("%d-%s", f.layers, targets[i].Key.RepoPrefix), GenerationKind: "contract_analysis", CreatedAt: int64(f.layers)})
+			_, targets[i].Payload, err = f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "router-isolation", LayerID: fmt.Sprintf("%d-%s", f.layers, targets[i].Key.RepoPrefix), GenerationKind: "contract_analysis", CreatedAt: int64(f.layers)})
 			require.NoError(t, err)
 		}
 		session, err := newContractDeltaSession(cache, snapshot, f.options.Config)

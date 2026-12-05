@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The history-replay parity oracle.
@@ -66,8 +66,8 @@ type replayStepRecord struct {
 	Parent          int64                      `json:"parent"`
 	Depth           int                        `json:"depth"`
 	Fallback        string                     `json:"fallback,omitempty"`
-	WAL             store_sqlite.WALWriteDelta `json:"wal"`
-	CompactionWAL   store_sqlite.WALWriteDelta `json:"compaction_wal"`
+	WAL             store_turso.WALWriteDelta `json:"wal"`
+	CompactionWAL   store_turso.WALWriteDelta `json:"compaction_wal"`
 	CleanIndexMS    float64                    `json:"clean_index_ms"`
 	CompareMS       float64                    `json:"compare_ms"`
 	Nodes           int                        `json:"nodes"`
@@ -479,12 +479,12 @@ func (h *replayHarness) run(t *testing.T, steps []replayStep) []replayStepRecord
 			out = next
 		}
 		cycle := time.Since(started)
-		wal := store_sqlite.WALWrittenBetween(mark, h.f.store.WALWriteMark())
-		var compactionWAL store_sqlite.WALWriteDelta
+		wal := store_turso.WALWrittenBetween(mark, h.f.store.WALWriteMark())
+		var compactionWAL store_turso.WALWriteDelta
 		if out.CompactionScheduled {
 			mark := h.f.store.WALWriteMark()
 			h.c.compactDirtyChain(ctx, out)
-			compactionWAL = store_sqlite.WALWrittenBetween(mark, h.f.store.WALWriteMark())
+			compactionWAL = store_turso.WALWrittenBetween(mark, h.f.store.WALWriteMark())
 		}
 		h.c.SweepRetirements(ctx)
 
@@ -529,7 +529,7 @@ func (h *replayHarness) run(t *testing.T, steps []replayStep) []replayStepRecord
 
 // replayNodePlacement reads, per node ID, which generations store a row for it
 // and which tombstone it ("rows=[0 11] tombstones=[12]").
-func replayNodePlacement(t *testing.T, store *store_sqlite.Store, ids []string) map[string]string {
+func replayNodePlacement(t *testing.T, store *store_turso.Store, ids []string) map[string]string {
 	t.Helper()
 	if len(ids) == 0 {
 		return nil

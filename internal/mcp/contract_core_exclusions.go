@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // contractCoreOwnedKinds are the endpoint kinds whose adjacency belongs to the
@@ -54,7 +54,7 @@ type contractCoreExclusionEntry struct {
 type contractCoreExclusionCache struct {
 	limit int
 	// read is the bounded identity read; tests observe it.
-	read    func(*store_sqlite.Store, context.Context, []graph.NodeKind, int) ([]string, bool, error)
+	read    func(*store_turso.Store, context.Context, []graph.NodeKind, int) ([]string, bool, error)
 	mu      sync.Mutex
 	clock   uint64
 	entries map[contractCoreExclusionKey]*contractCoreExclusionEntry
@@ -72,8 +72,8 @@ func newContractCoreExclusionCache(limit int) *contractCoreExclusionCache {
 // its mutation revision. Any other reader (an overlay, a scoped or stacked
 // view) keeps per-batch lookups, which apply its own masks; so does a handle
 // without a core.
-func contractCoreExclusionSource(reader graph.Reader) (*store_sqlite.Store, contractCoreExclusionKey, uint64, bool) {
-	store, ok := reader.(*store_sqlite.Store)
+func contractCoreExclusionSource(reader graph.Reader) (*store_turso.Store, contractCoreExclusionKey, uint64, bool) {
+	store, ok := reader.(*store_turso.Store)
 	if !ok || store == nil {
 		return nil, contractCoreExclusionKey{}, 0, false
 	}
@@ -109,7 +109,7 @@ func (c *contractCoreExclusionCache) owned(ctx context.Context, reader graph.Rea
 	if !read {
 		return ids, false, nil
 	}
-	readSet := (*store_sqlite.Store).NodeIDsByKindsBoundedContext
+	readSet := (*store_turso.Store).NodeIDsByKindsBoundedContext
 	if c.read != nil {
 		readSet = c.read
 	}

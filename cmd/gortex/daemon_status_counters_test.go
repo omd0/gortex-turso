@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -289,7 +289,7 @@ func TestAStorageFailureReachesTheStatusPayload(t *testing.T) {
 	const stuck int64 = 4242
 	require.NotNil(t, f.store.AtGeneration(stuck),
 		"the fixture store refused a handle on the generation under test")
-	require.True(t, f.store.RecordStorageFailure(stuck, &store_sqlite.StorageError{}),
+	require.True(t, f.store.RecordStorageFailure(stuck, &store_turso.StorageError{}),
 		"a *StorageError was not recorded as a storage failure")
 
 	after, err := f.controller.Status(ctx)

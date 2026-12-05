@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Use the real read-side refusal after a primary input moves. Only the
@@ -30,9 +30,9 @@ func TestContractSchedulerPublicationCaptureMovementAllowsNewCapture(t *testing.
 			next.InputFingerprint = "new"
 			require.NoError(t, p.f.store.BeginContractInputMutationContext(ctx, &state, next, nil))
 			_, moved := p.f.store.CaptureContractPublicationSource(ctx, state, witnesses)
-			require.ErrorIs(t, moved, store_sqlite.ErrCatalogStaleGuard)
+			require.ErrorIs(t, moved, store_turso.ErrCatalogStaleGuard)
 			require.ErrorIs(t, moved, graph.ErrContractProjectionStale)
-			refusal := error(store_sqlite.ErrCatalogStaleGuard)
+			refusal := error(store_turso.ErrCatalogStaleGuard)
 			if stale {
 				refusal = moved
 			}

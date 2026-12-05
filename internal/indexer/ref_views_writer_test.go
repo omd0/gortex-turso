@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Writer contention is the one thing a ref-view selection must not inherit.
@@ -119,7 +119,7 @@ func TestRefViewCoalescingAnswerNeedsNoWriter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first selection: %v", err)
 	}
-	if first.State != store_sqlite.RefViewBuilding || first.BuildToken == "" {
+	if first.State != store_turso.RefViewBuilding || first.BuildToken == "" {
 		t.Fatalf("first selection = %+v, want a building answer naming its build", first)
 	}
 	// Parked past its own writes, holding its claim: exactly what a build in
@@ -133,7 +133,7 @@ func TestRefViewCoalescingAnswerNeedsNoWriter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second selection under a saturated writer: %v", err)
 	}
-	if second.State != store_sqlite.RefViewBuilding || second.Built {
+	if second.State != store_turso.RefViewBuilding || second.Built {
 		t.Fatalf("second selection = %+v, want a building answer it did not build", second)
 	}
 	if second.BuildToken != first.BuildToken {
@@ -143,7 +143,7 @@ func TestRefViewCoalescingAnswerNeedsNoWriter(t *testing.T) {
 
 	releaseWriter()
 	close(release)
-	f.awaitBuildState(viewID, store_sqlite.ViewGenerationReady)
+	f.awaitBuildState(viewID, store_turso.ViewGenerationReady)
 	if n := builds.Load(); n != 1 {
 		t.Fatalf("%d build passes ran, want the one the first selection started", n)
 	}
@@ -172,7 +172,7 @@ func TestRefViewFreshClaimAnswersWhileTheWriterIsSaturated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first selection: %v", err)
 	}
-	if first.State != store_sqlite.RefViewReady || !first.Built {
+	if first.State != store_turso.RefViewReady || !first.Built {
 		t.Fatalf("first selection = %+v, want a ready view it built itself", first)
 	}
 
@@ -197,7 +197,7 @@ func TestRefViewFreshClaimAnswersWhileTheWriterIsSaturated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection after the writer freed up: %v", err)
 	}
-	if next.State != store_sqlite.RefViewReady || !next.Built {
+	if next.State != store_turso.RefViewReady || !next.Built {
 		t.Fatalf("selection = %+v, want a ready view it built itself", next)
 	}
 }
@@ -218,14 +218,14 @@ func TestRefViewUncontendedSelectionStillClaimsAndBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection: %v", err)
 	}
-	if result.State != store_sqlite.RefViewReady || !result.Built || result.GenerationID == 0 {
+	if result.State != store_turso.RefViewReady || !result.Built || result.GenerationID == 0 {
 		t.Fatalf("selection = %+v, want a ready view it built itself", result)
 	}
 	if result.Resolved.TreeOID != treeB {
 		t.Fatalf("selection resolved %+v, want tree %s", result.Resolved, treeB)
 	}
 	rows := f.builds(viewID)
-	if len(rows) != 1 || rows[0].State != store_sqlite.ViewGenerationReady {
+	if len(rows) != 1 || rows[0].State != store_turso.ViewGenerationReady {
 		t.Fatalf("build rows = %+v, want the one attempt this selection finished", rows)
 	}
 	if rows[0].GenerationID != result.GenerationID {

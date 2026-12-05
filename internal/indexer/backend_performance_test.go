@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -97,7 +97,7 @@ func openBenchStore(t *testing.T, name string) (graph.Store, func()) {
 	case "", "memory", "mem":
 		return graph.New(), func() {}
 	case "sqlite", "sqlite3":
-		s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "bench.sqlite"))
+		s, err := store_turso.Open(filepath.Join(t.TempDir(), "bench.sqlite"))
 		if err != nil {
 			t.Fatalf("open sqlite: %v", err)
 		}

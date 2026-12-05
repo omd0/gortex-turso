@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -121,7 +121,7 @@ func TestGoModuleRetrySkipsUnrelatedWorkspaceChanges(t *testing.T) {
 			}
 			cm := newTestConfigManager(t)
 			cm.Global().Repos = []config.RepoEntry{{Name: "b", Path: dir}}
-			db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			g := &goModuleRetryScanStore{goModulePublishScanCountingStore: goModulePublishScanCountingStore{Store: db}}
@@ -251,7 +251,7 @@ func TestGoModuleInCheckoutReplaceRemoved(t *testing.T) {
 			// A cold index of the same state must choose the same provider.
 			var coldGraph graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				coldGraph = db

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -18,7 +18,7 @@ type receiptImportStore interface {
 
 func openReceiptImportStores(t *testing.T) map[string]receiptImportStore {
 	t.Helper()
-	sqlite, err := store_sqlite.Open(filepath.Join(t.TempDir(), "receipt-import.sqlite"))
+	sqlite, err := store_turso.Open(filepath.Join(t.TempDir(), "receipt-import.sqlite"))
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}

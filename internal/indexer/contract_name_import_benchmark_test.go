@@ -8,14 +8,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Both arms use warm on-disk SQLite stores but remove the prior scratch rows
 // outside the timer. Each measured first lookup imports256 matching rows into
 // fresh evidence; no claim about the historical cohort's match distribution.
 func BenchmarkContractNameImportPages(b *testing.B) {
-	source, err := store_sqlite.Open(filepath.Join(b.TempDir(), "source.sqlite"))
+	source, err := store_turso.Open(filepath.Join(b.TempDir(), "source.sqlite"))
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = source.Close() })
 	var nodes []*graph.Node
@@ -27,7 +27,7 @@ func BenchmarkContractNameImportPages(b *testing.B) {
 	require.NoError(b, source.AddBatchChecked(nodes, nil))
 	for _, mode := range []string{"single_node_reference", "pages"} {
 		b.Run(mode, func(b *testing.B) {
-			scratch, err := store_sqlite.Open(filepath.Join(b.TempDir(), "scratch.sqlite"))
+			scratch, err := store_turso.Open(filepath.Join(b.TempDir(), "scratch.sqlite"))
 			require.NoError(b, err)
 			b.Cleanup(func() { _ = scratch.Close() })
 			readers := map[string]graph.Reader{}

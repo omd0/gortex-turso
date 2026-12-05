@@ -11,12 +11,12 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
 type diffMembershipStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	t      *testing.T
 	calls  int
 	cancel context.CancelFunc
@@ -55,7 +55,7 @@ func (s *diffMembershipStore) AnalysisMembershipsContext(ctx context.Context, ge
 func TestDiffConsumersMatchFullViewsWithoutHydration(t *testing.T) {
 	dir, a, b, c := siblingDiffGitRepo(t)
 	t.Chdir(dir)
-	store, err := store_sqlite.Open(t.TempDir() + "/analysis.sqlite")
+	store, err := store_turso.Open(t.TempDir() + "/analysis.sqlite")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{

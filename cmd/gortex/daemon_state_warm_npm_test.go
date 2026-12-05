@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -48,7 +48,7 @@ func TestWarmupDeltaFrontierTrackedNpmOfflineEdit(t *testing.T) {
 			cm, err := config.NewConfigManager(cfgPath)
 			require.NoError(t, err)
 			db := filepath.Join(t.TempDir(), "graph.sqlite")
-			sqlite, err := store_sqlite.Open(db)
+			sqlite, err := store_turso.Open(db)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = sqlite.Close() })
 			var g graph.Store = sqlite
@@ -95,7 +95,7 @@ func TestWarmupDeltaFrontierTrackedNpmOfflineEdit(t *testing.T) {
 			require.NoError(t, os.WriteFile(p, []byte("export function f(v = 0): number { return 43 + v; }\n"), 0o644))
 			future := time.Now().Add(5 * time.Second)
 			require.NoError(t, os.Chtimes(p, future, future))
-			sqlite, err = store_sqlite.Open(db)
+			sqlite, err = store_turso.Open(db)
 			require.NoError(t, err)
 			g = sqlite
 			warm := newIndexer()

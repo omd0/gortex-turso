@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractRepoProjectionSelectedLayerKeepsInheritedOwnerEndpoints(t *testing.T) {
@@ -51,7 +51,7 @@ func TestContractRepoProjectionCheckedLoaderRejectsStaleMaterializedLayer(t *tes
 	publishTestGeneration(t, s, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
-	correction, err := s.BeginDerivedCorrection(context.Background(), store_sqlite.DerivedCorrectionRequest{
+	correction, err := s.BeginDerivedCorrection(context.Background(), store_turso.DerivedCorrectionRequest{
 		GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField},
 	})
 	require.NoError(t, err)

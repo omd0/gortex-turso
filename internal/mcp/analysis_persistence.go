@@ -378,7 +378,7 @@ func (s *Server) populateAnalysisContext(ctx context.Context, takeLock, backgrou
 			// installed through a handle pinned to THAT generation: the
 			// bundle cache holds one authoritative map per generation and
 			// validates a generation's entries against its own map only
-			// (store_sqlite/bundle_cache.go), so installing through
+			// (store_turso/bundle_cache.go), so installing through
 			// backendStore() — the indexer's base handle — would stamp the
 			// base corpus with another snapshot's fingerprints and leave the
 			// analysed generation permanently uncacheable. When the two agree

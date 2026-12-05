@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestEditingContextSelectedGenerationFullParityAndStale(t *testing.T) {
@@ -22,7 +22,7 @@ func TestEditingContextSelectedGenerationFullParityAndStale(t *testing.T) {
 	_, handle := beginTestGeneration(t, store, "editing-context")
 	current := &graph.Node{ID: base[1].ID, Kind: graph.KindFunction, FilePath: file, RepoPrefix: "repo", Meta: map[string]any{"signature": "new"}}
 	require.NoError(t, handle.AddBatchChecked([]*graph.Node{base[0], current}, []*graph.Edge{{From: current.ID, To: base[2].ID, Kind: graph.EdgeCalls, FilePath: file, Meta: map[string]any{"full": "selected callee"}}}))
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: file, Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: file, Mode: store_turso.OwnershipReplace}}))
 	publishTestGeneration(t, store, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
@@ -42,7 +42,7 @@ func TestEditingContextSelectedGenerationFullParityAndStale(t *testing.T) {
 	require.Equal(t, base[2].Meta, got.CalledBy[0].Meta)
 	require.Len(t, got.Calls, 1)
 	require.Equal(t, base[2].Meta, got.Calls[0].Meta)
-	correction, err := store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(t.Context(), []string{current.ID}, []*graph.Edge{{From: current.ID, To: base[2].ID, Kind: graph.EdgeAccessesField, FilePath: file}}, nil))
 	err = graph.WithFileEditingContextReader(t.Context(), view, func(context.Context, graph.FileEditingContextRows) error {
@@ -70,11 +70,11 @@ func TestEditingContextStagedContradictionsDoNotOverrideOwnership(t *testing.T) 
 	poisonNeighbor.Meta = map[string]any{"signature": "context poison"}
 	require.NoError(t, handle.AddBatchChecked([]*graph.Node{&current, &poisonSibling, &poisonNeighbor}, nil))
 	require.NoError(t, handle.SetNodeIdentityReplacements([]string{function.ID}))
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: other, Mode: store_sqlite.OwnershipContext}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: other, Mode: store_turso.OwnershipContext}}))
 	// Production publication must reject this deliberately staged contradiction.
 	// Match the existing layer-context defence fixtures: leave it unpublished
 	// while checking that the layer itself never serves carried context poison.
-	require.ErrorIs(t, store.PublishPayloadGeneration(t.Context(), handle.ViewGeneration(), 2000), store_sqlite.ErrGenerationMaskIntegrity)
+	require.ErrorIs(t, store.PublishPayloadGeneration(t.Context(), handle.ViewGeneration(), 2000), store_turso.ErrGenerationMaskIntegrity)
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
 	view := graph.NewOverlaidViewWithLayer(store, layer)

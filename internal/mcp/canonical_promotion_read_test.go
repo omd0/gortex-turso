@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -23,7 +23,7 @@ import (
 // production 150ms read/performance contract, tested independently.
 const canonicalLifecycleFixtureBudget = time.Second
 
-func canonicalPromotionReadFixture(t *testing.T) (*Server, *store_sqlite.Store, string) {
+func canonicalPromotionReadFixture(t *testing.T) (*Server, *store_turso.Store, string) {
 	t.Helper()
 	// Daemon startup warms token counting before it serves source requests.
 	// Keep that one-time encoder initialization outside the read allowance.
@@ -34,7 +34,7 @@ func canonicalPromotionReadFixture(t *testing.T) (*Server, *store_sqlite.Store, 
 	// This is a real SQLite publication/reader interleaving, not a persistence
 	// benchmark. Keep temporary-filesystem I/O outside the lifecycle oracle;
 	// the actual IndexFile, SQL rows, retirement and deadline checks stay intact.
-	store, err := store_sqlite.Open(":memory:")
+	store, err := store_turso.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newProjectionTestIndexer(t, store)

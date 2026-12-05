@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
@@ -216,9 +216,9 @@ func TestMultiIndexer_TrackedNpmPackageLifecycle(t *testing.T) {
 					require.NoError(t, err)
 					db := filepath.Join(t.TempDir(), "graph.sqlite")
 					var g graph.Store = graph.New()
-					var sqlite *store_sqlite.Store
+					var sqlite *store_turso.Store
 					if backend == "sqlite" {
-						sqlite, err = store_sqlite.Open(db)
+						sqlite, err = store_turso.Open(db)
 						require.NoError(t, err)
 						g = sqlite
 						t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
@@ -278,7 +278,7 @@ func TestMultiIndexer_TrackedNpmPackageLifecycle(t *testing.T) {
 						}
 						require.NoError(t, mi.Close(context.Background()))
 						require.NoError(t, sqlite.Close())
-						sqlite, err = store_sqlite.Open(db)
+						sqlite, err = store_turso.Open(db)
 						require.NoError(t, err)
 						g = sqlite
 						warm = newIndexer()
@@ -290,7 +290,7 @@ func TestMultiIndexer_TrackedNpmPackageLifecycle(t *testing.T) {
 						check("warm restart")
 						require.NoError(t, warm.Close(context.Background()))
 						require.NoError(t, sqlite.Close())
-						sqlite, err = store_sqlite.Open(db)
+						sqlite, err = store_turso.Open(db)
 						require.NoError(t, err)
 						g = sqlite
 						warm = newIndexer()

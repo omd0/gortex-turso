@@ -4,10 +4,11 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/zzet/gortex/internal/graph"
-	_ "modernc.org/sqlite"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 type lspSpoolRecord struct {
@@ -27,24 +28,23 @@ type deferredLSPSpool struct {
 }
 
 func newDeferredLSPSpool() (*deferredLSPSpool, error) {
-	file, err := os.CreateTemp("", "gortex-resolve-lsp-*.sqlite")
+	if err := tursonative.Initialize(); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp("", "gortex-resolve-lsp-")
 	if err != nil {
 		return nil, err
 	}
-	path := file.Name()
-	if err := file.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, err
-	}
-	db, err := sql.Open("sqlite", path)
+	path := filepath.Join(dir, "work.turso")
+	db, err := sql.Open("turso", path)
 	if err != nil {
-		_ = os.Remove(path)
+		_ = os.RemoveAll(dir)
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(`PRAGMA journal_mode=WAL;
-PRAGMA synchronous=NORMAL;
-CREATE TABLE work (
+	for _, stmt := range []string{
+		`PRAGMA synchronous=OFF`,
+		`CREATE TABLE work (
   file_path TEXT NOT NULL,
   line INTEGER NOT NULL,
   from_id TEXT NOT NULL,
@@ -59,10 +59,13 @@ CREATE TABLE work (
   cross_repo INTEGER NOT NULL,
   meta BLOB,
   PRIMARY KEY(file_path, line, from_id, kind, target)
-) WITHOUT ROWID;`); err != nil {
-		_ = db.Close()
-		_ = os.Remove(path)
-		return nil, err
+)`,
+	} {
+		if _, err = db.Exec(stmt); err != nil {
+			_ = db.Close()
+			_ = os.RemoveAll(dir)
+			return nil, err
+		}
 	}
 	return &deferredLSPSpool{db: db, path: path}, nil
 }
@@ -74,9 +77,7 @@ func (s *deferredLSPSpool) close() {
 	if s.db != nil {
 		_ = s.db.Close()
 	}
-	_ = os.Remove(s.path)
-	_ = os.Remove(s.path + "-wal")
-	_ = os.Remove(s.path + "-shm")
+	_ = os.RemoveAll(filepath.Dir(s.path))
 }
 
 func (s *deferredLSPSpool) append(edges []deferredLSPEdge) error {
@@ -270,7 +271,7 @@ func (it *deferredLSPSpoolIter) bounds() (string, []any) {
 
 // keysPage reads one key-only page in spool order within (after, before) —
 // nil bounds are open. The expensive-path drain uses it instead of the full
-// iterator: no payload columns cross SQLite, no record decode, just the PK
+// iterator: no payload columns cross the database driver, just the PK
 // tuple straight off the primary index.
 func (s *deferredLSPSpool) keysPage(after, before *deferredLSPWorkKey, limit int) ([]deferredLSPWorkKey, bool, error) {
 	if limit <= 0 {

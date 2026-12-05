@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathguard"
 )
 
@@ -14,8 +14,8 @@ import (
 // mutation lease and owner. Unknown backends, snapshots, derived generations or
 // any observed identity/revision movement leave completion conservative.
 type pointDuplicateState struct {
-	store              *store_sqlite.Store
-	input              store_sqlite.PayloadInputRevision
+	store              *store_turso.Store
+	input              store_turso.PayloadInputRevision
 	mutation, analysis uint64
 	owner              OutputMutationTarget
 	info               os.FileInfo
@@ -26,7 +26,7 @@ func (idx *Indexer) capturePointDuplicateState(ctx context.Context, path string)
 	if ctx == nil || ctx.Err() != nil || idx == nil || idx.contentSrc.Load() != nil {
 		return nil
 	}
-	store, ok := idx.graph.(*store_sqlite.Store)
+	store, ok := idx.graph.(*store_turso.Store)
 	if !ok || store == nil || store.ViewGeneration() != 0 {
 		return nil
 	}

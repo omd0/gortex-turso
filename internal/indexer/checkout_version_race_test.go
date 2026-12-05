@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 )
 
@@ -230,7 +230,7 @@ func runSaveDuringChainedDeltaParse(t *testing.T, tears bool) {
 		if message == "" {
 			continue
 		}
-		if strings.Contains(message, store_sqlite.ErrCatalogStaleGuard.Error()) {
+		if strings.Contains(message, store_turso.ErrCatalogStaleGuard.Error()) {
 			t.Errorf("a build hit the contract carry guard: %s", message)
 		}
 		if got, _ := fields["parent"].(int64); got != parent {
@@ -245,7 +245,7 @@ func runSaveDuringChainedDeltaParse(t *testing.T, tears bool) {
 		// The torn attempt's generation left building for failed and is
 		// owed a retirement, whichever arm tore it.
 		generation, _ := fields["generation"].(int64)
-		if row, found := f.generation(generation); !found || row.State != store_sqlite.ViewGenerationFailed {
+		if row, found := f.generation(generation); !found || row.State != store_turso.ViewGenerationFailed {
 			t.Errorf("torn generation %d is %q, want failed", generation, row.State)
 		}
 		c.mu.Lock()

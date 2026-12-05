@@ -22,7 +22,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -98,7 +98,7 @@ func testRelationFreshnessCLINativeCreate(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "caller.go"),
 		[]byte("package main\nfunc Control() {}\nfunc Caller() { Control(); Target() }\nfunc Unrelated() { Control() }\n"), 0600))
 
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "native-create.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "native-create.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	extractor := &relationFreshnessCLIExtractor{
@@ -195,7 +195,7 @@ func testRelationFreshnessCLINativeCreate(t *testing.T) {
 }
 
 type relationFreshnessCLIStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	path    string
 	armed   atomic.Bool
 	entered chan struct{}
@@ -229,7 +229,7 @@ func testRelationFreshnessCLINativeDelete(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Target() {}\nfunc Control() { Target() }\n"), 0600))
 	require.NoError(t, os.WriteFile(path, []byte("package main\nfunc Gone() { Target() }\n"), 0600))
 
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "native-delete.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "native-delete.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	store := &relationFreshnessCLIStore{Store: db, path: file, entered: make(chan struct{}), release: make(chan struct{})}

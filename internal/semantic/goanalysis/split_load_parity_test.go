@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The export-data load (default) and the full-closure source load
@@ -32,7 +32,7 @@ func Greet() {
 func Message() string { return "hi" }
 `)
 
-		store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, store.Close()) })
 

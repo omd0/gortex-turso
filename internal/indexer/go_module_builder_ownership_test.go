@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -76,7 +76,7 @@ func TestGoModuleSaveAndRestartKeepOwnership(t *testing.T) {
 	writeFile(t, filepath.Join(provider, "go.mod"), "module example.org/library\n")
 	writeFile(t, filepath.Join(provider, "lib.go"), "package library\nfunc Other() {}\n")
 	filename := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(filename)
+	store, err := store_turso.Open(filename)
 	require.NoError(t, err)
 	manager := newTestConfigManager(t)
 	mi := NewMultiIndexer(store, newTestRegistry(), search.NewNull(), manager, zap.NewNop())
@@ -95,7 +95,7 @@ func TestGoModuleSaveAndRestartKeepOwnership(t *testing.T) {
 	prior := map[string]map[string]int64{"a": mi.FileMtimes("a"), "b": mi.FileMtimes("b")}
 	require.NoError(t, mi.Close(context.Background()))
 	require.NoError(t, store.Close())
-	store, err = store_sqlite.Open(filename)
+	store, err = store_turso.Open(filename)
 	require.NoError(t, err)
 	mi = NewMultiIndexer(store, newTestRegistry(), search.NewNull(), manager, zap.NewNop())
 	for _, entry := range repos {

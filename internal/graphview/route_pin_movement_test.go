@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A noncancelable context keeps earlier SQL calls free of row-cancel watchers.
@@ -51,9 +51,9 @@ func TestPinCheckoutRoutePreservesBothExactMovementOutcomes(t *testing.T) {
 			newCommit := writeStackCommitGeneration(t, store)
 			newDirty := writeStackDirtyGeneration(t, store, newCommit)
 			flip := func() {
-				require.NoError(t, store.Catalog().FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{
+				require.NoError(t, store.Catalog().FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{
 					CheckoutID: testCheckoutID, ExpectedRouteEpoch: old.RouteEpoch,
-					GraphID: testGraphID, CommitGenerationID: newCommit, DirtyGenerationID: newDirty, State: store_sqlite.RouteActive,
+					GraphID: testGraphID, CommitGenerationID: newCommit, DirtyGenerationID: newDirty, State: store_turso.RouteActive,
 				}))
 			}
 			type result struct {
@@ -135,7 +135,7 @@ func TestPinCheckoutRouteDoesNotMisclassifyOtherRefusals(t *testing.T) {
 			wantCode := CodeCheckoutInaccessible
 			switch kind {
 			case "invalid route":
-				route.State = store_sqlite.RoutePending
+				route.State = store_turso.RoutePending
 				wantCode = CodeViewBuilding
 			case "nil context":
 				ctx = nil
@@ -151,12 +151,12 @@ func TestPinCheckoutRouteDoesNotMisclassifyOtherRefusals(t *testing.T) {
 			case "missing route":
 				require.NoError(t, store.Catalog().DeleteCheckoutRoute(ctx, testCheckoutID))
 			case "retired route":
-				require.NoError(t, store.Catalog().FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{CheckoutID: testCheckoutID, ExpectedRouteEpoch: route.RouteEpoch, GraphID: testGraphID, CommitGenerationID: commit, DirtyGenerationID: dirty, State: store_sqlite.RouteRetired}))
+				require.NoError(t, store.Catalog().FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{CheckoutID: testCheckoutID, ExpectedRouteEpoch: route.RouteEpoch, GraphID: testGraphID, CommitGenerationID: commit, DirtyGenerationID: dirty, State: store_turso.RouteRetired}))
 			case "building ancestry":
-				require.NoError(t, store.Catalog().SetViewGenerationState(ctx, dirty, store_sqlite.ViewGenerationBuilding, store_sqlite.ViewGenerationReady))
+				require.NoError(t, store.Catalog().SetViewGenerationState(ctx, dirty, store_turso.ViewGenerationBuilding, store_turso.ViewGenerationReady))
 				wantCode = CodeViewBuilding
 			case "retiring ancestry":
-				setGenerationState(t, store, dirty, store_sqlite.ViewGenerationRetiring, store_sqlite.ViewGenerationReady)
+				setGenerationState(t, store, dirty, store_turso.ViewGenerationRetiring, store_turso.ViewGenerationReady)
 			case "catalog failure":
 				require.NoError(t, store.Close())
 				_, _, cause = store.Catalog().GetCheckoutRoute(ctx, testCheckoutID)

@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/semantic"
 	"github.com/zzet/gortex/internal/semantic/lsp"
@@ -175,8 +175,8 @@ func TestResourceReadHoldsItsViewForTheReadOnly(t *testing.T) {
 		}); err != nil {
 		t.Fatalf("resource read: %v", err)
 	}
-	if !errors.Is(duringErr, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire during the resource read = %v, want %v", duringErr, store_sqlite.ErrPayloadGenerationInUse)
+	if !errors.Is(duringErr, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire during the resource read = %v, want %v", duringErr, store_turso.ErrPayloadGenerationInUse)
 	}
 	if stack.leases.InUse(stack.dirty) {
 		t.Fatal("the resource read ended with its lease still held")
@@ -315,7 +315,7 @@ func TestIndexHealthSaysBaseScopedUnderAView(t *testing.T) {
 // cheap liveness call (CLAUDE.md, in contrast to graph_stats), and a cached
 // payload that is still inside its TTL must be served without asking the store
 // anything — a corpus identity read here would be two whole-generation
-// COUNT(*) scans per call on the SQL backend (store_sqlite/store.go,
+// COUNT(*) scans per call on the SQL backend (store_turso/store.go,
 // stmtNodeCount / stmtEdgeCount).
 func TestIndexHealthProbeTouchesNoStore(t *testing.T) {
 	stack := newViewStack(t)

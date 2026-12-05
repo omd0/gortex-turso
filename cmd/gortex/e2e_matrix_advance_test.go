@@ -36,7 +36,7 @@ import (
 //	checkout_routes(commit_generation_id, dirty_generation_id)   — the routed pair
 //	view_generations(tree_oid, base_generation_id, kind)          — what each layer is
 //
-// generation_id is an AUTOINCREMENT column (store_sqlite/schema.go:671-672), so
+// generation_id is an AUTOINCREMENT column (store_turso/schema.go:671-672), so
 // an unchanged routed pair is a route nothing rebuilt, and a commit layer whose
 // base_generation_id did not move while new committed bases were published is
 // the pin itself. The identities are the coordinator's:
@@ -420,7 +420,7 @@ func e2eAdvanceVisible(t *testing.T, f *issue767Fixture, dependent e2eAdvanceDep
 
 // e2eAdvanceCommittedBases is the set of committed (dedicated) base generations —
 // owner_kind dedicated_graph with generation_kind "dedicated"
-// (internal/graph/store_sqlite/catalog_dedicated_base.go:365,568). Checkout
+// (internal/graph/store_turso/catalog_dedicated_base.go:365,568). Checkout
 // layers share the owner kind (checkout_coordinator.go:89), so the generation
 // kind is the discriminator, never the owner.
 func e2eAdvanceCommittedBases(generations map[int64]e2eViewsGeneration) map[int64]e2eViewsGeneration {

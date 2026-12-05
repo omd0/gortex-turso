@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The working-tree census counts generation 0 only when the view composes over
@@ -18,7 +18,7 @@ import (
 // non-dedicated generation composes over generation 0 and counts it.
 func TestCheckoutLanguageCensusCountsTheBaseOnlyUnderANonDedicatedRoot(t *testing.T) {
 	ctx := context.Background()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "census.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "census.db"))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -39,10 +39,10 @@ func TestCheckoutLanguageCensusCountsTheBaseOnlyUnderANonDedicatedRoot(t *testin
 	}
 	root := func(kind, owner, graphID string) int64 {
 		t.Helper()
-		id, err := catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+		id, err := catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 			OwnerKind: owner, GraphID: graphID, CheckoutID: "c-" + kind, GenerationKind: kind,
 			TreeOID: "t", ConfigHash: "h", ExtractorVersions: "{}", ResolverVersion: "r",
-			LayerID: "root-" + kind, LowerViewFingerprint: "root-" + kind, State: store_sqlite.ViewGenerationBuilding,
+			LayerID: "root-" + kind, LowerViewFingerprint: "root-" + kind, State: store_turso.ViewGenerationBuilding,
 		})
 		if err != nil {
 			t.Fatalf("create %s root: %v", kind, err)

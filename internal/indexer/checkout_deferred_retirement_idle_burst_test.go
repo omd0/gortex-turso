@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // idleRetirementLifecycle is the daemon's gated shape over a backlog of
@@ -118,17 +118,17 @@ func extendedBurstYieldsTo(t *testing.T, priority ViewBuildPriority) {
 	// comparison is shortened through the existing fixture seam.
 	l.retirementBurst = time.Nanosecond
 	quantaSeen := 0
-	var committed store_sqlite.PayloadRetirementProgress
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	var committed store_turso.PayloadRetirementProgress
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		quantaSeen++
 		if quantaSeen != 1 {
-			return store_sqlite.PayloadRetirementProgress{}, fmt.Errorf("retirement began another quantum while a build was queued")
+			return store_turso.PayloadRetirementProgress{}, fmt.Errorf("retirement began another quantum while a build was queued")
 		}
 		close(quantumStarted)
 		select {
 		case <-releaseQuantum:
 		case <-ctx.Done():
-			return store_sqlite.PayloadRetirementProgress{}, ctx.Err()
+			return store_turso.PayloadRetirementProgress{}, ctx.Err()
 		}
 		progress, err := l.store.RetirePayloadGenerationQuantum(ctx, id, inUse)
 		committed = progress
@@ -218,11 +218,11 @@ func TestRetirementBurstFencesEachGenerationOnce(t *testing.T) {
 	require.True(t, several, "no burst ran more than one quantum")
 }
 
-func requireCatalogGenerationPresentOrRetiring(t *testing.T, store *store_sqlite.Store, id int64) {
+func requireCatalogGenerationPresentOrRetiring(t *testing.T, store *store_turso.Store, id int64) {
 	t.Helper()
 	row, found, err := store.Catalog().GetViewGeneration(context.Background(), id)
 	require.NoError(t, err)
 	if found {
-		require.Equal(t, store_sqlite.ViewGenerationRetiring, row.State)
+		require.Equal(t, store_turso.ViewGenerationRetiring, row.State)
 	}
 }

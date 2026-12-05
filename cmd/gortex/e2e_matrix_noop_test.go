@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/testdsn"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -548,7 +549,7 @@ func e2eMatrixBookkeepingDelta(before, after e2eMatrixCatalog) map[string]int64 
 // harness prices, not a gate-2 violation this matrix can prove from outside the
 // process.
 //
-// Schema: internal/graph/store_sqlite/schema.go:855-884 (nodesTableBody —
+// Schema: internal/graph/store_turso/schema.go:855-884 (nodesTableBody —
 // (id, view_gen) primary key, view_gen 0 is the base).
 
 // e2eMatrixPayload is one external observation of a repository's base payload.
@@ -2494,7 +2495,7 @@ func TestE2EMatrixLivenessComesFromTheRightHalf(t *testing.T) {
 func TestE2EMatrixReadPayloadSelectsTheBaseRowsOfTheNamedFile(t *testing.T) {
 	dir := t.TempDir()
 	dsn := testdsn.FileURI(filepath.Join(dir, "payload.db"), "")
-	db, err := sql.Open("sqlite", dsn)
+	db, err := tursotest.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2591,7 +2592,7 @@ func TestE2EMatrixReadCatalogReadsAStoreThatNeverAllocatedAGeneration(t *testing
 	ctx := t.Context()
 	open := func(name string) *sql.DB {
 		t.Helper()
-		db, err := sql.Open("sqlite", testdsn.FileURI(filepath.Join(t.TempDir(), name), ""))
+		db, err := tursotest.Open(testdsn.FileURI(filepath.Join(t.TempDir(), name), ""))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -47,7 +47,7 @@ func testWindowsLegacyReindex(t *testing.T, language, backend string, changed bo
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "root"+ext), []byte(rootSource), 0o644))
 	var store graph.Store = graph.New()
 	if backend == "sqlite" {
-		disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+		disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, disk.Close()) })
 		store = disk
@@ -205,7 +205,7 @@ func TestLegacyIdentityRepairRebindsForeignCaller(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var store graph.Store = graph.New()
 			if backend == "sqlite" {
-				disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+				disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, disk.Close()) })
 				store = disk
@@ -259,7 +259,7 @@ func TestLegacyIdentityRepairRespectsDataflowFrontier(t *testing.T) {
 			t.Run(backend+"/"+edit, func(t *testing.T) {
 				var store graph.Store = graph.New()
 				if backend == "sqlite" {
-					disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+					disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, disk.Close()) })
 					store = disk

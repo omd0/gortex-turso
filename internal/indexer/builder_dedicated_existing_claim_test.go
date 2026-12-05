@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func dedicatedExistingClaimRequest(claim store_sqlite.DedicatedBaseBuildClaim) store_sqlite.ClaimDedicatedBaseBuildRequest {
-	return store_sqlite.ClaimDedicatedBaseBuildRequest{
+func dedicatedExistingClaimRequest(claim store_turso.DedicatedBaseBuildClaim) store_turso.ClaimDedicatedBaseBuildRequest {
+	return store_turso.ClaimDedicatedBaseBuildRequest{
 		ExistingGenerationID: claim.GenerationID, Desire: claim.Desire,
 		ExpectedActiveGenerationID: claim.ExpectedActiveGenerationID, AttemptToken: claim.AttemptToken,
 		BaseGenerationID: claim.BaseGenerationID, LayerID: claim.LayerID, LowerViewFingerprint: claim.LowerViewFingerprint,
@@ -22,16 +22,16 @@ func TestDedicatedExistingClaimFailedReplacementCannotAllocate(t *testing.T) {
 	builder, fixture, first := privateClaimedDedicatedFixture(t)
 	ctx := context.Background()
 	catalog := builder.Store.Catalog()
-	if err := catalog.FailDedicatedBaseBuild(ctx, store_sqlite.FailDedicatedBaseBuildRequest{Claim: first, Error: "first attempt failed"}); err != nil {
+	if err := catalog.FailDedicatedBaseBuild(ctx, store_turso.FailDedicatedBaseBuildRequest{Claim: first, Error: "first attempt failed"}); err != nil {
 		t.Fatal(err)
 	}
-	replacement, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	replacement, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: first.Desire, ExpectedActiveGenerationID: first.ExpectedActiveGenerationID, AttemptToken: "replacement-B",
 	})
 	if err != nil || replacement.GenerationID == first.GenerationID || replacement.Status != "allocated" {
 		t.Fatalf("replacement=%+v %v", replacement, err)
 	}
-	if err := catalog.FailDedicatedBaseBuild(ctx, store_sqlite.FailDedicatedBaseBuildRequest{Claim: replacement, Error: "replacement failed"}); err != nil {
+	if err := catalog.FailDedicatedBaseBuild(ctx, store_turso.FailDedicatedBaseBuildRequest{Claim: replacement, Error: "replacement failed"}); err != nil {
 		t.Fatal(err)
 	}
 	before, _, err := catalog.DedicatedBasePublication(ctx, first.Desire.Authority.GraphID)
@@ -43,7 +43,7 @@ func TestDedicatedExistingClaimFailedReplacementCannotAllocate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = catalog.ClaimDedicatedBaseBuild(ctx, dedicatedExistingClaimRequest(first))
-	if !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("old A validation after failed B=%v", err)
 	}
 	after, _, err := catalog.DedicatedBasePublication(ctx, first.Desire.Authority.GraphID)
@@ -54,7 +54,7 @@ func TestDedicatedExistingClaimFailedReplacementCannotAllocate(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Zero mode deliberately preserves ordinary retry/allocation behavior.
-	retry, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	retry, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: first.Desire, ExpectedActiveGenerationID: first.ExpectedActiveGenerationID, AttemptToken: "ordinary-retry-C",
 	})
 	if err != nil || retry.Status != "allocated" || retry.GenerationID == first.GenerationID || retry.GenerationID == replacement.GenerationID {
@@ -76,7 +76,7 @@ func TestDedicatedExistingClaimLiveStatesAreReadOnly(t *testing.T) {
 				}
 			}
 			if state == "adopted" {
-				if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+				if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -129,7 +129,7 @@ func TestDedicatedExistingClaimRejectsWrongIDTokenAndNegative(t *testing.T) {
 				request.Desire.Epoch++
 			}
 			_, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, request)
-			if err == nil || (field != "negative" && !errors.Is(err, store_sqlite.ErrCatalogStaleGuard)) {
+			if err == nil || (field != "negative" && !errors.Is(err, store_turso.ErrCatalogStaleGuard)) {
 				t.Fatalf("%s guard=%v", field, err)
 			}
 		})
@@ -142,14 +142,14 @@ func TestDedicatedExistingClaimRejectsWrongIDTokenAndNegative(t *testing.T) {
 func TestDedicatedExistingClaimDirectFailureIsReadOnly(t *testing.T) {
 	builder, fixture, claim := privateClaimedDedicatedFixture(t)
 	ctx := context.Background()
-	if err := builder.Store.Catalog().FailDedicatedBaseBuild(ctx, store_sqlite.FailDedicatedBaseBuildRequest{Claim: claim, Error: "failed"}); err != nil {
+	if err := builder.Store.Catalog().FailDedicatedBaseBuild(ctx, store_turso.FailDedicatedBaseBuildRequest{Claim: claim, Error: "failed"}); err != nil {
 		t.Fatal(err)
 	}
 	check, err := installDedicatedWriteAudit(ctx, builder.Store, fixture.StorePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, dedicatedExistingClaimRequest(claim)); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, dedicatedExistingClaimRequest(claim)); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("failed validation=%v", err)
 	}
 	if err := check(); err != nil {

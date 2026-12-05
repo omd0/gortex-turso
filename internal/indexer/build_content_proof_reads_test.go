@@ -19,7 +19,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // sideInputFiles is a committed checkout whose working-tree edit is read
@@ -49,14 +49,14 @@ const (
 	sideInputScriptEdit = "import pad from \"left-pad\";\n\nexport const padded = pad(\"b\", 3);\n"
 )
 
-func sideInputCheckout(t *testing.T, store *store_sqlite.Store) string {
+func sideInputCheckout(t *testing.T, store *store_turso.Store) string {
 	t.Helper()
 	return sideInputCheckoutWith(t, store, nil)
 }
 
 // sideInputCheckoutWith is sideInputCheckout with extra files committed
 // beside sideInputFiles.
-func sideInputCheckoutWith(t *testing.T, store *store_sqlite.Store, extra map[string]string) string {
+func sideInputCheckoutWith(t *testing.T, store *store_turso.Store, extra map[string]string) string {
 	t.Helper()
 	builderIsolateGit(t)
 	repoDir := builderTempDir(t, "checkout")
@@ -93,7 +93,7 @@ type sampledBuild struct {
 	logs       *observer.ObservedLogs
 }
 
-func buildAgainstSample(t *testing.T, store *store_sqlite.Store, repoDir string, sampler *gitstate.DirtySampler, before gitstate.DirtySnapshot) sampledBuild {
+func buildAgainstSample(t *testing.T, store *store_turso.Store, repoDir string, sampler *gitstate.DirtySampler, before gitstate.DirtySnapshot) sampledBuild {
 	t.Helper()
 	var (
 		mu  sync.Mutex
@@ -213,7 +213,7 @@ func TestASampledBuildPublishesNothingItReadOutsideItsReadSet(t *testing.T) {
 	// build builds a fresh checkout against its own sample; with avoid set,
 	// it first rewrites (or, with remove, deletes) every file outside that
 	// read set.
-	build := func(t *testing.T, name string, avoid *buildReadSet, remove bool) (*store_sqlite.Store, sampledBuild, []string) {
+	build := func(t *testing.T, name string, avoid *buildReadSet, remove bool) (*store_turso.Store, sampledBuild, []string) {
 		store := builderOpenStore(t, name)
 		repoDir := sideInputCheckout(t, store)
 		sampler, err := gitstate.NewDirtySampler(repoDir, "", "")
@@ -356,7 +356,7 @@ func readSetListsDir(set buildReadSet, dir string) bool {
 
 // generationPayload is a generation's own rows: its node ids and its edges as
 // from -kind-> to.
-func generationPayload(store *store_sqlite.Store, generation int64) map[string]bool {
+func generationPayload(store *store_turso.Store, generation int64) map[string]bool {
 	view := store.AtGeneration(generation)
 	out := map[string]bool{}
 	for _, node := range view.AllNodes() {

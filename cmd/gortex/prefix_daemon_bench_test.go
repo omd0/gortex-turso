@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -42,7 +42,7 @@ func BenchmarkPrefixDaemonWarmup(b *testing.B) {
 				}
 				cm.Global().Repos = entries
 				require.NoError(b, cm.Global().Save())
-				store, err := store_sqlite.Open(filepath.Join(dir, "graph.sqlite"))
+				store, err := store_turso.Open(filepath.Join(dir, "graph.sqlite"))
 				require.NoError(b, err)
 				b.Cleanup(func() { require.NoError(b, store.Close()) })
 				newState := func() *daemonState {

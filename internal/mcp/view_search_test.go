@@ -9,7 +9,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -68,12 +68,12 @@ func newSearchViewStack(t *testing.T) *viewStack {
 
 	commit := writeSearchCommitGeneration(t, v.store, v.graphID)
 	dirty := writeSearchDirtyGeneration(t, v.store, v.graphID, commit)
-	routeViewCheckout(t, v.store, v.graphID, commit, dirty, store_sqlite.RouteActive)
+	routeViewCheckout(t, v.store, v.graphID, commit, dirty, store_turso.RouteActive)
 	v.commit, v.dirty = commit, dirty
 	return v
 }
 
-func indexSearchSymbols(t *testing.T, handle *store_sqlite.Store, tokensByID map[string]string) {
+func indexSearchSymbols(t *testing.T, handle *store_turso.Store, tokensByID map[string]string) {
 	t.Helper()
 	for id, tokens := range tokensByID {
 		if err := handle.UpsertSymbolFTS(id, tokens); err != nil {
@@ -84,9 +84,9 @@ func indexSearchSymbols(t *testing.T, handle *store_sqlite.Store, tokensByID map
 
 // writeSearchCommitGeneration republishes the commit slot with an FTS corpus:
 // edit.go renamed, added.go new, hidden.go deleted.
-func writeSearchCommitGeneration(t *testing.T, store *store_sqlite.Store, graphID string) int64 {
+func writeSearchCommitGeneration(t *testing.T, store *store_turso.Store, graphID string) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        graphID,
 		LayerID:        searchCommitLayerID,
@@ -109,10 +109,10 @@ func writeSearchCommitGeneration(t *testing.T, store *store_sqlite.Store, graphI
 		searchFreshID: "fresh zephyr scheduler",
 	})
 	appendSearchContent(t, handle, "repo/added.go", "repo/added.go::doc#1", "zephyr scheduler notes for the added file")
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/edit.go", Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: "repo", FilePath: "repo/added.go", Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: "repo", FilePath: "repo/hidden.go", Mode: store_sqlite.OwnershipDelete},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/edit.go", Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: "repo", FilePath: "repo/added.go", Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: "repo", FilePath: "repo/hidden.go", Mode: store_turso.OwnershipDelete},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(commit): %v", err)
 	}
@@ -125,9 +125,9 @@ func writeSearchCommitGeneration(t *testing.T, store *store_sqlite.Store, graphI
 // writeSearchDirtyGeneration republishes the working-tree slot: keep.go
 // re-derived with Keeper moved and Dirty added, the symbol that exists in this
 // generation and nowhere else.
-func writeSearchDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID string, base int64) int64 {
+func writeSearchDirtyGeneration(t *testing.T, store *store_turso.Store, graphID string, base int64) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          graphID,
 		LayerID:          searchDirtyLayerID,
@@ -149,8 +149,8 @@ func writeSearchDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID
 		searchKeeperID: "keeper zephyr scheduler",
 		searchDirtyID:  "dirty zephyr scheduler",
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(dirty): %v", err)
 	}
@@ -160,7 +160,7 @@ func writeSearchDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID
 	return generationID
 }
 
-func appendSearchContent(t *testing.T, handle *store_sqlite.Store, filePath, nodeID, body string) {
+func appendSearchContent(t *testing.T, handle *store_turso.Store, filePath, nodeID, body string) {
 	t.Helper()
 	if err := handle.AppendContent("repo", []graph.ContentFTSItem{
 		{NodeID: nodeID, FilePath: filePath, Ordinal: 1, Body: body},
@@ -296,7 +296,7 @@ func TestRoutedSearchIgnoresAnUnroutedGeneration(t *testing.T) {
 	v := newSearchViewStack(t)
 
 	const strayID = "repo/stray.go::Stray"
-	generationID, handle, err := v.store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := v.store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        v.graphID,
 		LayerID:        "layer-search-stray",
@@ -313,8 +313,8 @@ func TestRoutedSearchIgnoresAnUnroutedGeneration(t *testing.T) {
 		searchNode(strayID, "Stray", "repo/stray.go", 3),
 	}, nil)
 	indexSearchSymbols(t, handle, map[string]string{strayID: "stray zephyr scheduler"})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/stray.go", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/stray.go", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(stray): %v", err)
 	}

@@ -4,20 +4,18 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 var readbackReferencePlanPath = flag.String("readback-reference-plan", "", "explicit frozen readback plan; omission never launches a daemon")
@@ -519,17 +517,10 @@ func checkReadbackReferenceSQLite(ctx context.Context, store, prefix string, tri
 	if err != nil || string(header) != "SQLite format 3\x00" {
 		return 0, errors.New("native backend is not a real SQLite store")
 	}
-	uri := url.URL{Scheme: "file", Path: store}
-	q := url.Values{}
-	q.Set("mode", "ro")
-	q.Add("_pragma", "query_only(1)")
-	uri.RawQuery = q.Encode()
-	db, err := sql.Open("sqlite", uri.String())
+	db, err := tursonative.OpenDB(store, "index_method")
 	if err != nil {
 		return 0, err
 	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(0)
 	defer db.Close()
 	checked := 0
 	for _, trial := range trials {

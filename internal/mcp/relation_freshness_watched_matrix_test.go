@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
@@ -37,7 +37,7 @@ const (
 )
 
 type watchedMatrixStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	hold    watchedMatrixHold
 	path    string
 	armed   atomic.Bool
@@ -92,7 +92,7 @@ func newWatchedMatrixFixture(t *testing.T, files map[string]string, file string,
 	for name, content := range files {
 		require.NoError(t, os.WriteFile(filepath.Join(root, name), []byte(content), 0o600))
 	}
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "watched-matrix.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "watched-matrix.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	store := &watchedMatrixStore{Store: sql, hold: hold, path: file, entered: make(chan struct{}), release: make(chan struct{})}

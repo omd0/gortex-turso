@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Exercise the actual status constructor and shared wire mapper. Fixed physical
@@ -21,21 +21,21 @@ func (*storageGoldenReporter) DBStats() (int64, int64) { return 1024, 2048 }
 func (*storageGoldenReporter) CloseCheckpointEstimate() (time.Duration, int64) {
 	return 15 * time.Second, 7
 }
-func (*storageGoldenReporter) WALPassiveStats() store_sqlite.WALPassiveStats {
-	return store_sqlite.WALPassiveStats{Attempts: 5, Complete: 1, Incomplete: 2, ZeroProgress: 1, DeferredBuildLane: 3, LongestBuildLaneDeferral: 1500 * time.Millisecond, RefusedLease: 1, RefusedInflight: 2, StoodAsideReclaim: 3, YieldCancelled: 1, Failed: 1, FramesBackfilledTotal: 17, FramesUnobserved: 1, LastOKAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), LastOutcome: "yield_cancelled"}
+func (*storageGoldenReporter) WALPassiveStats() store_turso.WALPassiveStats {
+	return store_turso.WALPassiveStats{Attempts: 5, Complete: 1, Incomplete: 2, ZeroProgress: 1, DeferredBuildLane: 3, LongestBuildLaneDeferral: 1500 * time.Millisecond, RefusedLease: 1, RefusedInflight: 2, StoodAsideReclaim: 3, YieldCancelled: 1, Failed: 1, FramesBackfilledTotal: 17, FramesUnobserved: 1, LastOKAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), LastOutcome: "yield_cancelled"}
 }
-func (*storageGoldenReporter) WALReclaimStats() store_sqlite.WALReclaimStats {
-	hold := store_sqlite.DurationHistogram{Total: 75 * time.Millisecond, Max: 50 * time.Millisecond}
+func (*storageGoldenReporter) WALReclaimStats() store_turso.WALReclaimStats {
+	hold := store_turso.DurationHistogram{Total: 75 * time.Millisecond, Max: 50 * time.Millisecond}
 	hold.Counts[5] = 2
-	wait := store_sqlite.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
+	wait := store_turso.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
 	wait.Counts[0] = 1
-	drain := store_sqlite.DurationHistogram{Total: 2 * time.Millisecond, Max: 2 * time.Millisecond}
+	drain := store_turso.DurationHistogram{Total: 2 * time.Millisecond, Max: 2 * time.Millisecond}
 	drain.Counts[1] = 1
-	reset := store_sqlite.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
+	reset := store_turso.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
 	reset.Counts[0] = 1
-	park := store_sqlite.DurationHistogram{Total: 1500 * time.Millisecond, Max: time.Second}
+	park := store_turso.DurationHistogram{Total: 1500 * time.Millisecond, Max: time.Second}
 	park.Counts[8], park.Counts[9] = 1, 1
-	return store_sqlite.WALReclaimStats{BoundParks: 2, BoundResets: 1, BoundMisses: 1, BoundParkWait: park, BoundBytes: 1 << 30, ThresholdBytes: 256 << 20, Attempts: 3, UrgentAttempts: 2, Resets: 1, CancelledWriterParked: 2, CancelledWriteIntent: 1, CancelledOther: 1, ObservedPeakWALBytes: 512 << 20, WALPeakObserved: true, WriterHold: hold, EditBurstWriterHold: hold, DeferredEditBurst: 2, DeferredInteractiveRead: 1, BulkExceptionHolds: 1, HardCapExceptionHolds: 2, WriterWait: wait, PauseDrain: drain, PauseTruncate: reset, PauseCount: 1, PauseTotal: 3 * time.Millisecond, PauseLast: 3 * time.Millisecond, PauseMax: 3 * time.Millisecond}
+	return store_turso.WALReclaimStats{BoundParks: 2, BoundResets: 1, BoundMisses: 1, BoundParkWait: park, BoundBytes: 1 << 30, ThresholdBytes: 256 << 20, Attempts: 3, UrgentAttempts: 2, Resets: 1, CancelledWriterParked: 2, CancelledWriteIntent: 1, CancelledOther: 1, ObservedPeakWALBytes: 512 << 20, WALPeakObserved: true, WriterHold: hold, EditBurstWriterHold: hold, DeferredEditBurst: 2, DeferredInteractiveRead: 1, BulkExceptionHolds: 1, HardCapExceptionHolds: 2, WriterWait: wait, PauseDrain: drain, PauseTruncate: reset, PauseCount: 1, PauseTotal: 3 * time.Millisecond, PauseLast: 3 * time.Millisecond, PauseMax: 3 * time.Millisecond}
 }
 
 func TestStatusStorageBlockGolden(t *testing.T) {

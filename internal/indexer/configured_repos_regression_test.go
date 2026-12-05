@@ -2,7 +2,6 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,10 +13,11 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 func TestConfiguredOwnerOfflineSymlink(t *testing.T) {
@@ -91,7 +91,7 @@ func TestConfiguredOwnerCatalogReadErrorFallsBack(t *testing.T) {
 			f.restart()
 			// Remove only the table read by this branch. The isolated fixture
 			// keeps the real catalog and produces an actual SQLite read error.
-			db, err := sql.Open("sqlite", f.dbPath)
+			db, err := tursotest.Open(f.dbPath)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			_, err = db.Exec("ALTER TABLE " + table + " RENAME TO unreadable_" + table)
@@ -255,8 +255,8 @@ func TestConfiguredLegacyWrongBindingUpgrade(t *testing.T) {
 				checkout, found, err := f.catalog.GetCheckout(t.Context(), binding.OwnerCheckoutID)
 				require.NoError(t, err)
 				require.True(t, found)
-				_, err = f.catalog.AcquireDedicatedBaseAuthority(t.Context(), store_sqlite.AcquireDedicatedBaseAuthorityRequest{
-					GraphID: binding.GraphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation}, Token: "guarded",
+				_, err = f.catalog.AcquireDedicatedBaseAuthority(t.Context(), store_turso.AcquireDedicatedBaseAuthorityRequest{
+					GraphID: binding.GraphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation}, Token: "guarded",
 				})
 				require.NoError(t, err)
 			}
@@ -314,7 +314,7 @@ func TestDedicatedGraphBindingRejectsDifferentOwner(t *testing.T) {
 	require.True(t, found)
 	require.NoError(t, f.catalog.DeleteDedicatedGraph(t.Context(), second.GraphID))
 	_, err = f.lc.bindDedicatedGraph(t.Context(), second.FamilyID, second.OwnerCheckoutID, "src")
-	assert.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+	assert.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 	after, found, err := f.catalog.GetDedicatedGraph(t.Context(), first.GraphID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -329,8 +329,8 @@ func guardConfiguredOwner(t *testing.T, f *lifecycleFixture, prefix string) {
 	owner, found, err := f.catalog.GetCheckout(t.Context(), binding.OwnerCheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	_, err = f.catalog.AcquireDedicatedBaseAuthority(t.Context(), store_sqlite.AcquireDedicatedBaseAuthorityRequest{
-		GraphID: binding.GraphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: owner.CheckoutID, Incarnation: owner.Incarnation}, Token: "configured-owner",
+	_, err = f.catalog.AcquireDedicatedBaseAuthority(t.Context(), store_turso.AcquireDedicatedBaseAuthorityRequest{
+		GraphID: binding.GraphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: owner.CheckoutID, Incarnation: owner.Incarnation}, Token: "configured-owner",
 	})
 	require.NoError(t, err)
 }

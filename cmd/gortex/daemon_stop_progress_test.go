@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 )
 
@@ -21,7 +21,7 @@ import (
 // through the stop path's seams.
 type fakeClosingDaemon struct {
 	mu       sync.Mutex
-	progress store_sqlite.CloseProgress
+	progress store_turso.CloseProgress
 	exited   atomic.Bool
 	killed   atomic.Bool
 }
@@ -45,7 +45,7 @@ func (f *fakeClosingDaemon) install(t *testing.T, pid int) {
 	daemonCapturedProcessRunning = func(platform.ProcessIdentity) (bool, error) { return !f.exited.Load() && !f.killed.Load(), nil }
 	daemonKillCapturedProcess = func(platform.ProcessIdentity) error { f.killed.Store(true); return nil }
 	daemonTerminateCapturedProcess = func(platform.ProcessIdentity) error { f.killed.Store(true); return nil }
-	daemonCloseProgress = func() (store_sqlite.CloseProgress, bool) {
+	daemonCloseProgress = func() (store_turso.CloseProgress, bool) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		return f.progress, true
@@ -56,7 +56,7 @@ func (f *fakeClosingDaemon) install(t *testing.T, pid int) {
 		daemonTerminateCapturedProcess = prevTerminate
 		daemonCloseNoProgressBound, daemonDrainProgressPeriod = prevBound, prevPeriod
 	})
-	f.progress = store_sqlite.CloseProgress{PID: pid, Phase: "draining", StartedUnixNano: time.Now().UnixNano(), PendingFrames: 5_000_000}
+	f.progress = store_turso.CloseProgress{PID: pid, Phase: "draining", StartedUnixNano: time.Now().UnixNano(), PendingFrames: 5_000_000}
 }
 
 func (f *fakeClosingDaemon) advance() {
@@ -212,11 +212,11 @@ func TestDaemonStopAndHandoffProgressUseCapturedStoreAfterRuntimeChanges(t *test
 	dir := t.TempDir()
 	captured, foreign := filepath.Join(dir, "captured.sqlite"), filepath.Join(dir, "foreign.sqlite")
 	for path, pid := range map[string]int{captured: 123, foreign: 456} {
-		data, err := json.Marshal(store_sqlite.CloseProgress{PID: pid, Phase: "draining"})
+		data, err := json.Marshal(store_turso.CloseProgress{PID: pid, Phase: "draining"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(store_sqlite.CloseProgressPath(path), data, 0o600); err != nil {
+		if err := os.WriteFile(store_turso.CloseProgressPath(path), data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

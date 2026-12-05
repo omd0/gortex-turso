@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -27,14 +27,14 @@ import (
 // fanoutFixture is one family in the catalog plus the lifecycle that serves it.
 type fanoutFixture struct {
 	t         *testing.T
-	store     *store_sqlite.Store
-	catalog   *store_sqlite.Catalog
+	store     *store_turso.Store
+	catalog   *store_turso.Catalog
 	lifecycle *CheckoutLifecycle
 	familyID  string
 	graphID   string
 	ownerID   string
-	authority store_sqlite.DedicatedBaseAuthority
-	desire    store_sqlite.DedicatedBaseDesire
+	authority store_turso.DedicatedBaseAuthority
+	desire    store_turso.DedicatedBaseDesire
 }
 
 func newFanoutFixture(t *testing.T) *fanoutFixture {
@@ -62,24 +62,24 @@ func newFanoutFixture(t *testing.T) *fanoutFixture {
 		familyID: "family-fanout", graphID: "graph-fanout", ownerID: "checkout-owner",
 	}
 	ctx := context.Background()
-	require.NoError(t, f.catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	require.NoError(t, f.catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID: f.familyID, CommonDirIdentity: filepath.Join(dir, "git"), State: "family_ready",
 	}))
-	require.NoError(t, f.catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, f.catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID: f.ownerID, Incarnation: "incarnation-owner", FamilyID: f.familyID,
 		RootPath: dir, GitDir: filepath.Join(dir, "git"), AdminName: "main",
-		State:       store_sqlite.CheckoutStateReady,
-		DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:       store_turso.CheckoutStateReady,
+		DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadRef: "refs/heads/main", HeadCommit: "commit-before", HeadTree: "tree-before",
 	}))
-	require.NoError(t, f.catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	require.NoError(t, f.catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID: f.graphID, OwnerCheckoutID: f.ownerID, RepoPrefix: "repo-fanout",
-		FamilyID: f.familyID, IsPrimaryBase: true, State: store_sqlite.DedicatedGraphReady,
+		FamilyID: f.familyID, IsPrimaryBase: true, State: store_turso.DedicatedGraphReady,
 	}))
 
-	f.authority, err = f.catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	f.authority, err = f.catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: f.graphID,
-		Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: f.ownerID, Incarnation: "incarnation-owner"},
+		Owner:   store_turso.DedicatedBaseOwner{CheckoutID: f.ownerID, Incarnation: "incarnation-owner"},
 		Token:   "authority-1",
 	})
 	require.NoError(t, err)
@@ -87,13 +87,13 @@ func newFanoutFixture(t *testing.T) *fanoutFixture {
 }
 
 // dependent writes one automatic checkout row in the family.
-func (f *fanoutFixture) dependent(checkoutID, adminName string) store_sqlite.Checkout {
+func (f *fanoutFixture) dependent(checkoutID, adminName string) store_turso.Checkout {
 	f.t.Helper()
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID: checkoutID, Incarnation: "incarnation-" + adminName, FamilyID: f.familyID,
 		RootPath: "/tmp/" + adminName, GitDir: "/tmp/" + adminName + "/.git", AdminName: adminName,
-		State:       store_sqlite.CheckoutStateReady,
-		DesiredMode: store_sqlite.CheckoutModeAutomatic, EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:       store_turso.CheckoutStateReady,
+		DesiredMode: store_turso.CheckoutModeAutomatic, EffectiveMode: store_turso.CheckoutModeAutomatic,
 		HeadRef: "refs/heads/" + adminName,
 	}
 	require.NoError(f.t, f.catalog.UpsertCheckout(context.Background(), checkout))
@@ -103,32 +103,32 @@ func (f *fanoutFixture) dependent(checkoutID, adminName string) store_sqlite.Che
 // publish runs one whole committed-base publication for a tree: desire, claim,
 // a ready payload row, adoption. It is the catalog protocol the publisher runs,
 // with the physical build replaced by the state transition it ends in.
-func (f *fanoutFixture) publish(t *testing.T, tree, commit string, clock, expectedActive int64) store_sqlite.DedicatedBaseAdoption {
+func (f *fanoutFixture) publish(t *testing.T, tree, commit string, clock, expectedActive int64) store_turso.DedicatedBaseAdoption {
 	t.Helper()
 	ctx := context.Background()
-	desire, err := f.catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := f.catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority:            f.authority,
 		ExpectedDesiredEpoch: f.desire.Epoch,
-		Identity: store_sqlite.DedicatedBaseIdentity{
+		Identity: store_turso.DedicatedBaseIdentity{
 			TreeOID: tree, ConfigHash: "config", ExtractorVersions: "extractors", ResolverVersion: "resolver",
 		},
 	})
 	require.NoError(t, err)
 	f.desire = desire
 
-	claim, err := f.catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := f.catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "attempt-" + tree, ProvenanceCommitOID: commit,
 		CreatedAt: clock, ExpectedActiveGenerationID: expectedActive,
 	})
 	require.NoError(t, err)
 	require.NoError(t, f.catalog.PublishViewGeneration(ctx, claim.GenerationID, clock))
 
-	adoption, err := f.catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim})
+	adoption, err := f.catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim})
 	require.NoError(t, err)
 	return adoption
 }
 
-func (f *fanoutFixture) owner(t *testing.T) store_sqlite.Checkout {
+func (f *fanoutFixture) owner(t *testing.T) store_turso.Checkout {
 	t.Helper()
 	row, found, err := f.catalog.GetCheckout(context.Background(), f.ownerID)
 	require.NoError(t, err)
@@ -211,8 +211,8 @@ func TestBaseAdvanceIsNotedOnEveryDependentExactlyOnce(t *testing.T) {
 	owner := newFanoutCoordinator(t, f.ownerID, f.familyID)
 	stranger := newFanoutCoordinator(t, "checkout-stranger", "family-other")
 	for _, c := range []*fanoutCoordinator{one, two, owner, stranger} {
-		require.True(t, f.lifecycle.installCoordinatorAtHead(store_sqlite.Checkout{
-			CheckoutID: c.coordinator.checkoutID, EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		require.True(t, f.lifecycle.installCoordinatorAtHead(store_turso.Checkout{
+			CheckoutID: c.coordinator.checkoutID, EffectiveMode: store_turso.CheckoutModeAutomatic,
 		}, c.coordinator))
 	}
 	one.requireQuiet(t, "a dependent before any publication")
@@ -246,8 +246,8 @@ func TestBaseReplayNotesNothing(t *testing.T) {
 	f := newFanoutFixture(t)
 	dependent := f.dependent("checkout-one", "one")
 	one := newFanoutCoordinator(t, dependent.CheckoutID, f.familyID)
-	require.True(t, f.lifecycle.installCoordinatorAtHead(store_sqlite.Checkout{
-		CheckoutID: dependent.CheckoutID, EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+	require.True(t, f.lifecycle.installCoordinatorAtHead(store_turso.Checkout{
+		CheckoutID: dependent.CheckoutID, EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}, one.coordinator))
 
 	f.publish(t, "tree-a", "commit-a", 1000, 0)
@@ -257,7 +257,7 @@ func TestBaseReplayNotesNothing(t *testing.T) {
 	publication, found, err := f.catalog.DedicatedBasePublication(ctx, f.graphID)
 	require.NoError(t, err)
 	require.True(t, found)
-	replay, err := f.catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: publication.Claim})
+	replay, err := f.catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: publication.Claim})
 	require.NoError(t, err)
 	require.True(t, replay.AlreadyAdopted)
 	one.requireQuiet(t, "the dependent, on a replayed adoption")
@@ -272,8 +272,8 @@ func TestClosedLifecycleStopsHearingAdoptions(t *testing.T) {
 	f := newFanoutFixture(t)
 	dependent := f.dependent("checkout-one", "one")
 	one := newFanoutCoordinator(t, dependent.CheckoutID, f.familyID)
-	require.True(t, f.lifecycle.installCoordinatorAtHead(store_sqlite.Checkout{
-		CheckoutID: dependent.CheckoutID, EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+	require.True(t, f.lifecycle.installCoordinatorAtHead(store_turso.Checkout{
+		CheckoutID: dependent.CheckoutID, EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}, one.coordinator))
 
 	require.NoError(t, f.lifecycle.Close())

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -83,7 +83,7 @@ func TestImplementationRecoveryGraphSQLiteParity(t *testing.T) {
 		requireExploreImplementationStoreParity(t, graph.New())
 	})
 	t.Run("sqlite", func(t *testing.T) {
-		store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "implementation.sqlite"))
+		store, err := store_turso.Open(filepath.Join(t.TempDir(), "implementation.sqlite"))
 		if err != nil {
 			t.Fatal(err)
 		}

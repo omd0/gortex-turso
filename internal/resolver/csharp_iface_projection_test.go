@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // csharpProjectionLegacyStore deliberately hides optional streaming
@@ -68,9 +68,9 @@ func BenchmarkCSharpScopedMemberProjection(b *testing.B) {
 	})
 }
 
-func newCSharpProjectionStore(tb testing.TB, name string) *store_sqlite.Store {
+func newCSharpProjectionStore(tb testing.TB, name string) *store_turso.Store {
 	tb.Helper()
-	store, err := store_sqlite.Open(filepath.Join(tb.TempDir(), name+".sqlite"))
+	store, err := store_turso.Open(filepath.Join(tb.TempDir(), name+".sqlite"))
 	if err != nil {
 		tb.Fatalf("open SQLite store: %v", err)
 	}

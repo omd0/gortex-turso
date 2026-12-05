@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -20,14 +20,14 @@ import (
 
 // Exercise the registered legacy tools themselves. delete_file is a supported
 // batch_edit operation, not a separately registered tool name.
-func mutationSearchFixture(t *testing.T) (*Server, *store_sqlite.Store, context.Context, string) {
+func mutationSearchFixture(t *testing.T) (*Server, *store_turso.Store, context.Context, string) {
 	t.Helper()
 	selectedProjectionRegistry(t)
 	t.Setenv("GORTEX_TOOLS", "full")
 	root := t.TempDir()
 	path := filepath.Join(root, "main.go")
 	require.NoError(t, os.WriteFile(path, []byte("package sample\n\nfunc MutationOriginal() {}\n\nfunc UnchangedNeighbor() {}\n"), 0o600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "mutations.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "mutations.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, testRegistry(), config.Default().Index, zap.NewNop())

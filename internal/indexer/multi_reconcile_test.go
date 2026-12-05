@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -44,7 +44,7 @@ func TestReconcileRepoCtx_EvictsOfflineDeletions(t *testing.T) {
 
 	// First "daemon run": index the repo into the durable store and capture
 	// mtimes, exactly as a daemon does before it shuts down.
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	g := graph.Store(s)
@@ -136,7 +136,7 @@ func TestReconcileRepoCtx_RunsDerivedPassesForOfflineChange(t *testing.T) {
 	cm, err := config.NewConfigManager(cfgPath)
 	require.NoError(t, err)
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	g := graph.Store(s)

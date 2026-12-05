@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type checkedGoDefinition struct {
@@ -200,7 +200,7 @@ func TestGoAnalysisDefinitionTargetsMatchAcrossMemoryAndSQLite(t *testing.T) {
 			case "memory":
 				store = graph.New()
 			case "sqlite":
-				sqliteStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "semantic.sqlite"))
+				sqliteStore, err := store_turso.Open(filepath.Join(t.TempDir(), "semantic.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, sqliteStore.Close()) })
 				store = sqliteStore

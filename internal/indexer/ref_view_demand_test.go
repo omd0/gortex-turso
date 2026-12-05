@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The ref view's half of the committed-base consumer gate.
@@ -71,7 +71,7 @@ func demandingManager(t *testing.T, f *refViewFixture) (*RefViewManager, *demand
 func publishCommittedBase(t *testing.T, f *refViewFixture) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, err := f.catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	id, err := f.catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind:         checkoutLayerOwnerKind,
 		GraphID:           f.graphID,
 		CheckoutID:        f.checkoutID,
@@ -80,7 +80,7 @@ func publishCommittedBase(t *testing.T, f *refViewFixture) int64 {
 		ConfigHash:        "demand-config",
 		ExtractorVersions: "demand-extractors",
 		ResolverVersion:   "demand-resolver",
-		State:             store_sqlite.ViewGenerationBuilding,
+		State:             store_turso.ViewGenerationBuilding,
 		CreatedAt:         time.Now().Unix(),
 	})
 	require.NoError(t, err)
@@ -114,7 +114,7 @@ func TestARefViewOnAnUnpublishedFamilyAsksForTheCommittedBaseOnce(t *testing.T) 
 
 	first, err := manager.EnsureRefView(ctx, f.request("refs/heads/feature"))
 	require.NoError(t, err)
-	require.Equal(t, store_sqlite.RefViewReady, first.State)
+	require.Equal(t, store_turso.RefViewReady, first.State)
 	require.Positive(t, first.GenerationID)
 
 	require.Equal(t, []string{builderRepoPrefix}, demands.asked(),
@@ -315,7 +315,7 @@ func TestARefViewManagerWithNoPublisherStaysInTheLegacyRegime(t *testing.T) {
 	// serves the legacy regime rather than dereferencing one.
 	result, err := manager.EnsureRefView(ctx, f.request("refs/heads/main"))
 	require.NoError(t, err)
-	require.Equal(t, store_sqlite.RefViewReady, result.State)
+	require.Equal(t, store_turso.RefViewReady, result.State)
 }
 
 // TestRefViewDemandNamesTheGraphsOwnRepository guards the argument the demand
@@ -421,7 +421,7 @@ func TestARefViewSelectorThatResolvesToNothingAsksForNoBase(t *testing.T) {
 
 	result, err := manager.EnsureRefView(ctx, f.request("refs/heads/no-such-branch"))
 	require.Error(t, err)
-	require.Equal(t, store_sqlite.RefViewFailed, result.State)
+	require.Equal(t, store_turso.RefViewFailed, result.State)
 	require.Empty(t, demands.asked(),
 		"a selection that resolved to nothing ordered a committed-base index")
 

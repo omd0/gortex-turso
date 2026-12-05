@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/semantic"
 )
@@ -40,13 +40,13 @@ func chainCoordinatorOn(t *testing.T, f *coordinatorFixture, cfg CheckoutCoordin
 
 // chainDirtyGenerations lists every working-tree generation the catalog holds
 // for the fixture's checkout, whatever its state.
-func chainDirtyGenerations(t *testing.T, f *coordinatorFixture) []store_sqlite.ViewGeneration {
+func chainDirtyGenerations(t *testing.T, f *coordinatorFixture) []store_turso.ViewGeneration {
 	t.Helper()
-	rows, err := f.catalog.ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{CheckoutID: f.checkoutID})
+	rows, err := f.catalog.ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{CheckoutID: f.checkoutID})
 	if err != nil {
 		t.Fatalf("list generations: %v", err)
 	}
-	var out []store_sqlite.ViewGeneration
+	var out []store_turso.ViewGeneration
 	for _, row := range rows {
 		if row.GenerationKind == DirtyLayerGenerationKind {
 			out = append(out, row)
@@ -57,7 +57,7 @@ func chainDirtyGenerations(t *testing.T, f *coordinatorFixture) []store_sqlite.V
 
 // chainRetainedRows sums the physical payload rows of the given generations,
 // and returns the largest single generation's count.
-func chainRetainedRows(t *testing.T, f *coordinatorFixture, rows []store_sqlite.ViewGeneration) (total, largest int64) {
+func chainRetainedRows(t *testing.T, f *coordinatorFixture, rows []store_turso.ViewGeneration) (total, largest int64) {
 	t.Helper()
 	for _, row := range rows {
 		census, err := f.store.GenerationPayloadRowCensus(context.Background(), row.GenerationID)
@@ -343,7 +343,7 @@ type chainAcceptanceRecord struct {
 	Preferred    bool                                    `json:"preferred_parent"`
 	Fallback     string                                  `json:"fallback,omitempty"`
 	Work         *GenerationWorkCounters                 `json:"work"`
-	Census       store_sqlite.GenerationPayloadRowCensus `json:"census"`
+	Census       store_turso.GenerationPayloadRowCensus `json:"census"`
 	CensusTotal  int64                                   `json:"census_total"`
 	AccumParsed  int                                     `json:"accumulated_dirty_files_parsed"`
 	Samples      uint64                                  `json:"working_copy_samples"`

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/semantic"
 	"go.uber.org/zap"
@@ -345,14 +345,14 @@ func kindParityCheckWith(t *testing.T, label, repoDir string, view graph.Reader,
 
 // kindParityCheckIndexed is kindParityCheckWith with the clean index's
 // indexer given (the go/types pass on or off, as the view's builds run it).
-func kindParityCheckIndexed(t *testing.T, label, repoDir string, view graph.Reader, covered []string, primaryOf func() graph.Reader, index func(testing.TB, *store_sqlite.Store, string)) {
+func kindParityCheckIndexed(t *testing.T, label, repoDir string, view graph.Reader, covered []string, primaryOf func() graph.Reader, index func(testing.TB, *store_turso.Store, string)) {
 	t.Helper()
 	kindParityCheckAgainst(t, label, view, kindParityClean(t, label, repoDir, index), covered, primaryOf)
 }
 
 // kindParityClean is a clean whole index of the working tree at repoDir, by
 // index, in a store named for label.
-func kindParityClean(t *testing.T, label, repoDir string, index func(testing.TB, *store_sqlite.Store, string)) *store_sqlite.Store {
+func kindParityClean(t *testing.T, label, repoDir string, index func(testing.TB, *store_turso.Store, string)) *store_turso.Store {
 	t.Helper()
 	clean := builderOpenStore(t, "kind-parity-clean-"+strings.NewReplacer("/", "-", " ", "-").Replace(label))
 	index(t, clean, repoDir)
@@ -415,7 +415,7 @@ func kindParityCheckAgainst(t *testing.T, label string, view, clean graph.Reader
 	}
 }
 
-func kindParityRepo(t *testing.T, name string) (string, *store_sqlite.Store) {
+func kindParityRepo(t *testing.T, name string) (string, *store_turso.Store) {
 	t.Helper()
 	builderIsolateGit(t)
 	store := builderOpenStore(t, name)
@@ -429,7 +429,7 @@ func kindParityRepo(t *testing.T, name string) (string, *store_sqlite.Store) {
 }
 
 // generationCovered is the paths a published generation covers.
-func generationCovered(t *testing.T, store *store_sqlite.Store, generation int64) []string {
+func generationCovered(t *testing.T, store *store_turso.Store, generation int64) []string {
 	t.Helper()
 	layer, err := graphview.NewGenerationLayer(store.AtGeneration(generation))
 	if err != nil {
@@ -486,8 +486,8 @@ func TestKindParityCleanCheckout(t *testing.T) {
 			view := dirtyChainComposed(t, store, chain)
 			label := "clean/" + c.edit.name
 			clean := kindParityClean(t, label, repoDir, builderIndex)
-			var primary *store_sqlite.Store
-			primaryOf := func() *store_sqlite.Store {
+			var primary *store_turso.Store
+			primaryOf := func() *store_turso.Store {
 				if primary == nil {
 					primary = primaryPerSaveOf(t, repoDir, c.edit.paths(), config.Default().Index)
 				}
@@ -530,7 +530,7 @@ func TestKindParityChain(t *testing.T) {
 // tree at repoDir, by kind (kindParityCheckAgainst) and by side table
 // (sideTableCheckAgainst), both triangulated against the primary per-save
 // store.
-func kindAndSideTableCheck(t *testing.T, label, repoDir string, view graph.Reader, sources []sideSource, covered []string, primary *store_sqlite.Store) {
+func kindAndSideTableCheck(t *testing.T, label, repoDir string, view graph.Reader, sources []sideSource, covered []string, primary *store_turso.Store) {
 	t.Helper()
 	clean := kindParityClean(t, label, repoDir, builderIndex)
 	kindParityCheckAgainst(t, label, view, clean, covered, func() graph.Reader { return primary })
@@ -669,7 +669,7 @@ type kindParityPrimary struct {
 	t       *testing.T
 	repoDir string
 	scratch string
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	idx     *Indexer
 }
 

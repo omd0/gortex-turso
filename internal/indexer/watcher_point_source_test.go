@@ -10,18 +10,18 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"go.uber.org/zap"
 )
 
-func pointSourceProofFixture(t *testing.T) (string, *Indexer, *store_sqlite.Store) {
+func pointSourceProofFixture(t *testing.T) (string, *Indexer, *store_turso.Store) {
 	t.Helper()
 	root := t.TempDir()
 	path := filepath.Join(root, "main.go")
 	require.NoError(t, os.WriteFile(path, []byte("package p\nfunc Stable() {}\n"), 0600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newTestIndexer(store)
@@ -55,7 +55,7 @@ func TestPointDuplicateSourceRequiresKnownUnchangedProof(t *testing.T) {
 				wantDuplicate = false
 			case "unknown_backend":
 				// Preserve real receipt/read behavior but hide the checked SQLite identity.
-				idx.graph = struct{ *store_sqlite.Store }{store}
+				idx.graph = struct{ *store_turso.Store }{store}
 			case "derived_generation":
 				idx.graph = store.AtGeneration(1)
 				wantDuplicate = false // no matching file receipt in this generation

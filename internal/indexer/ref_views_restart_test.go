@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // restartableRefViewFixture owns an explicit database path so a test can close
@@ -30,7 +30,7 @@ func newRestartableRefViewFixture(t *testing.T) *restartableRefViewFixture {
 	treeA := builderGit(t, repo, "rev-parse", "HEAD^{tree}")
 
 	dbPath := filepath.Join(builderTempDir(t, "refview-restart-store"), "graph.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open restartable store: %v", err)
 	}
@@ -66,7 +66,7 @@ func (f *restartableRefViewFixture) reopen() {
 	f.store = nil
 	f.catalog = nil
 
-	store, err := store_sqlite.Open(f.dbPath)
+	store, err := store_turso.Open(f.dbPath)
 	if err != nil {
 		f.t.Fatalf("reopen store after restart: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestRefViewRestartReusesReadyGenerationWithoutPhysicalBuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build view before restart: %v", err)
 	}
-	if !first.Built || first.State != store_sqlite.RefViewReady || first.GenerationID == 0 {
+	if !first.Built || first.State != store_turso.RefViewReady || first.GenerationID == 0 {
 		t.Fatalf("first selection = %+v, want one newly built ready generation", first)
 	}
 	if n := physicalBuilds.Load(); n != 1 {
@@ -102,7 +102,7 @@ func TestRefViewRestartReusesReadyGenerationWithoutPhysicalBuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("select view after restart: %v", err)
 	}
-	if second.Built || second.State != store_sqlite.RefViewReady || second.GenerationID != generationID {
+	if second.Built || second.State != store_turso.RefViewReady || second.GenerationID != generationID {
 		t.Fatalf("selection after restart = %+v, want ready generation %d with Built=false", second, generationID)
 	}
 	if n := physicalBuilds.Load(); n != 1 {
@@ -111,7 +111,7 @@ func TestRefViewRestartReusesReadyGenerationWithoutPhysicalBuild(t *testing.T) {
 	if builds := f.builds(first.RefViewID); len(builds) != 1 {
 		t.Fatalf("restart left %d build rows, want the original one: %+v", len(builds), builds)
 	}
-	if view := f.view(first.RefViewID); view.State != store_sqlite.RefViewReady || view.ActiveGenerationID != generationID {
+	if view := f.view(first.RefViewID); view.State != store_turso.RefViewReady || view.ActiveGenerationID != generationID {
 		t.Fatalf("persisted view after restart = %+v, want ready generation %d", view, generationID)
 	}
 }
@@ -132,7 +132,7 @@ func TestRefViewDeletedRefNeverServesItsPreviouslyReadyGeneration(t *testing.T) 
 	if err != nil {
 		t.Fatalf("build ready view: %v", err)
 	}
-	if ready.State != store_sqlite.RefViewReady || ready.GenerationID == 0 {
+	if ready.State != store_turso.RefViewReady || ready.GenerationID == 0 {
 		t.Fatalf("selection before deletion = %+v, want a ready exact generation", ready)
 	}
 
@@ -141,7 +141,7 @@ func TestRefViewDeletedRefNeverServesItsPreviouslyReadyGeneration(t *testing.T) 
 	if err == nil || !errors.Is(err, gitstate.ErrRefNotAvailableLocally) {
 		t.Fatalf("selection after deletion error = %v, want local ref unavailable", err)
 	}
-	if failed.State != store_sqlite.RefViewFailed || failed.GenerationID != 0 || failed.Built {
+	if failed.State != store_turso.RefViewFailed || failed.GenerationID != 0 || failed.Built {
 		t.Fatalf("selection after deletion = %+v, want failed with no served generation", failed)
 	}
 	if failed.Resolved.CommitOID != "" || failed.Resolved.TreeOID != "" {
@@ -149,7 +149,7 @@ func TestRefViewDeletedRefNeverServesItsPreviouslyReadyGeneration(t *testing.T) 
 	}
 
 	view := f.view(ready.RefViewID)
-	if view.State != store_sqlite.RefViewFailed {
+	if view.State != store_turso.RefViewFailed {
 		t.Fatalf("persisted view after deletion = %+v, want failed", view)
 	}
 	if view.ActiveGenerationID != ready.GenerationID {

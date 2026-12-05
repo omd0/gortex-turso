@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestDirectColdPathPopulatesSymbolFTS covers the cold index that never gets an
@@ -31,7 +31,7 @@ func ReconcileOutstandingOrders() int { return 0 }
 func DispatchPendingShipment() error { return nil }
 `)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "direct-cold.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "direct-cold.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -81,7 +81,7 @@ var errInjectedFTSWrite = errors.New("injected symbol FTS write failure")
 // ftsFailingStore fails the second symbol-FTS write of a rebuild, through
 // whichever door the indexer uses to perform it.
 type ftsFailingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	writes int
 }
 
@@ -116,7 +116,7 @@ func (f *ftsFailingStore) ReplaceSymbolFTS(repoPrefix string, produce func(emit 
 // them short of another full index. The previous corpus must survive a
 // rebuild that does not finish.
 func TestPopulateSymbolFTSKeepsPriorCorpusWhenRebuildFails(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fts-rebuild.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fts-rebuild.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

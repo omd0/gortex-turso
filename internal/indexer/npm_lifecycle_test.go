@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
@@ -21,7 +21,7 @@ func TestTrackedNpmImportsSurviveEviction(t *testing.T) {
 			t.Run(backend+"/"+mode, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -129,7 +129,7 @@ func TestTrackedNpmConsumersResolveWithoutRelevantReceipt(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db

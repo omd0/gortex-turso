@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/testenv"
@@ -42,8 +42,8 @@ var probeFileKey = probePrefix + "/" + filepath.FromSlash(probeFile)
 // a caller probes with.
 type probeFixture struct {
 	controller   *realController
-	store        *store_sqlite.Store
-	catalog      *store_sqlite.Catalog
+	store        *store_turso.Store
+	catalog      *store_turso.Catalog
 	primaryRoot  string
 	worktreeRoot string
 }
@@ -55,7 +55,7 @@ type probeFixture struct {
 func newProbeFixture(t *testing.T) *probeFixture {
 	t.Helper()
 	c, mi, catalog, dir := buildCatalogController(t)
-	store, ok := c.graph.(*store_sqlite.Store)
+	store, ok := c.graph.(*store_turso.Store)
 	require.True(t, ok, "the fixture opened a %T, not the sqlite store", c.graph)
 	_ = mi
 
@@ -88,38 +88,38 @@ func newProbeFixture(t *testing.T) *probeFixture {
 	}, nil)
 
 	ctx := context.Background()
-	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          probeFamily,
 		CommonDirIdentity: filepath.Join(primaryRoot, ".git"),
 		State:             reconcile.FamilyStateReady,
 		CreatedAt:         100,
 		LastSeen:          100,
 	}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    probePrimaryID,
 		Incarnation:   "inc-primary",
 		FamilyID:      probeFamily,
 		RootPath:      primaryRoot,
 		GitDir:        filepath.Join(primaryRoot, ".git"),
 		AdminName:     "primary",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      101,
 	}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    probeWorktreeID,
 		Incarnation:   "inc-worktree",
 		FamilyID:      probeFamily,
 		RootPath:      worktreeRoot,
 		GitDir:        filepath.Join(primaryRoot, ".git", "worktrees", "worktree"),
 		AdminName:     "worktree",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      101,
 	}))
-	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         probeGraphID,
 		OwnerCheckoutID: probePrimaryID,
 		RepoPrefix:      probePrefix,
@@ -155,7 +155,7 @@ func (f *probeFixture) routeWorktreeFile(t *testing.T, key string) {
 	t.Helper()
 	ctx := context.Background()
 
-	commitID, commitHandle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	commitID, commitHandle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        probeGraphID,
 		LayerID:        "layer-probe-commit",
@@ -168,7 +168,7 @@ func (f *probeFixture) routeWorktreeFile(t *testing.T, key string) {
 	_ = commitHandle
 	require.NoError(t, f.store.PublishPayloadGeneration(ctx, commitID, 2000))
 
-	dirtyID, dirtyHandle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	dirtyID, dirtyHandle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          probeGraphID,
 		LayerID:          "layer-probe-dirty",
@@ -196,37 +196,37 @@ func (f *probeFixture) routeWorktreeFile(t *testing.T, key string) {
 		StartLine:  3,
 		EndLine:    6,
 	}}, nil)
-	require.NoError(t, dirtyHandle.SetFileMasks([]store_sqlite.FileMask{{
+	require.NoError(t, dirtyHandle.SetFileMasks([]store_turso.FileMask{{
 		RepoPrefix: probePrefix,
 		FilePath:   key,
-		Mode:       store_sqlite.OwnershipReplace,
+		Mode:       store_turso.OwnershipReplace,
 	}}))
 	require.NoError(t, f.store.PublishPayloadGeneration(ctx, dirtyID, 2001))
 
-	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	require.NoError(t, f.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         probeWorktreeID,
 		GraphID:            probeGraphID,
 		CommitGenerationID: commitID,
 		DirtyGenerationID:  dirtyID,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}))
 }
 
 // upsertWorktree rewrites the automatic checkout's row with the given root and
 // state, which is how a test moves it into a grace window or re-homes it.
-func (f *probeFixture) upsertWorktree(t *testing.T, root string, state store_sqlite.CheckoutState) {
+func (f *probeFixture) upsertWorktree(t *testing.T, root string, state store_turso.CheckoutState) {
 	t.Helper()
-	f.upsertWorktreeMode(t, root, state, store_sqlite.CheckoutModeAutomatic)
+	f.upsertWorktreeMode(t, root, state, store_turso.CheckoutModeAutomatic)
 }
 
 // upsertWorktreeMode is upsertWorktree with the serving mode as a parameter,
 // so a test can move the checkout across BOTH axes graphview.ServesAutomaticView
 // reads.
 func (f *probeFixture) upsertWorktreeMode(
-	t *testing.T, root string, state store_sqlite.CheckoutState, mode store_sqlite.CheckoutMode,
+	t *testing.T, root string, state store_turso.CheckoutState, mode store_turso.CheckoutMode,
 ) {
 	t.Helper()
-	require.NoError(t, f.catalog.UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	require.NoError(t, f.catalog.UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID:    probeWorktreeID,
 		Incarnation:   "inc-worktree",
 		FamilyID:      probeFamily,
@@ -395,7 +395,7 @@ func TestUnroutedProbeBurstActivatesOncePerWindow(t *testing.T) {
 func TestProbeOfWorktreeInGraceFallsBackToTheFamilyPrimary(t *testing.T) {
 	f := newProbeFixture(t)
 	f.controller.probeReconcile = func(string) {}
-	f.upsertWorktree(t, f.worktreeRoot, store_sqlite.CheckoutStateAvailabilityGrace)
+	f.upsertWorktree(t, f.worktreeRoot, store_turso.CheckoutStateAvailabilityGrace)
 	ctx := context.Background()
 	probed := filepath.Join(f.worktreeRoot, probeFile)
 
@@ -406,7 +406,7 @@ func TestProbeOfWorktreeInGraceFallsBackToTheFamilyPrimary(t *testing.T) {
 	require.NotNil(t, coverage.View)
 	assert.Equal(t, daemon.ProbeViewBase, coverage.View.Kind)
 	assert.False(t, coverage.View.Exact, "a fallback answer must never read as exact")
-	assert.Equal(t, string(store_sqlite.CheckoutStateAvailabilityGrace), coverage.View.FallbackReason)
+	assert.Equal(t, string(store_turso.CheckoutStateAvailabilityGrace), coverage.View.FallbackReason)
 }
 
 // TestProbeOfDedicatedCheckoutReadsTheBaseCorpus pins that a checkout served
@@ -486,7 +486,7 @@ func TestProbeOfDedicatedCheckoutInRemovalGraceIsLabeledFallback(t *testing.T) {
 	checkout, found, err := f.catalog.GetCheckout(ctx, probePrimaryID)
 	require.NoError(t, err)
 	require.True(t, found)
-	checkout.State = store_sqlite.CheckoutStateRemovalGrace
+	checkout.State = store_turso.CheckoutStateRemovalGrace
 	require.NoError(t, f.catalog.UpsertCheckout(ctx, checkout))
 
 	result, err := f.controller.SearchSymbols(ctx, daemon.SearchSymbolsParams{
@@ -497,7 +497,7 @@ func TestProbeOfDedicatedCheckoutInRemovalGraceIsLabeledFallback(t *testing.T) {
 	require.NotNil(t, result.View)
 	assert.Equal(t, daemon.ProbeViewBase, result.View.Kind)
 	assert.False(t, result.View.Exact)
-	assert.Equal(t, string(store_sqlite.CheckoutStateRemovalGrace), result.View.FallbackReason)
+	assert.Equal(t, string(store_turso.CheckoutStateRemovalGrace), result.View.FallbackReason)
 }
 
 // TestProbeOfUntrackedPathIsUnchanged pins that a path no checkout owns still
@@ -575,7 +575,7 @@ func TestProbeMatchesAPathSpelledThroughASymlink(t *testing.T) {
 	// the probe arrives spelled the way the caller's shell handed it over.
 	resolvedRoot, err := filepath.EvalSymlinks(realRoot)
 	require.NoError(t, err)
-	f.upsertWorktree(t, resolvedRoot, store_sqlite.CheckoutStateReady)
+	f.upsertWorktree(t, resolvedRoot, store_turso.CheckoutStateReady)
 	f.routeWorktree(t)
 
 	coverage, coverageErr := f.controller.FileCoverage(context.Background(), daemon.FileCoverageParams{
@@ -743,17 +743,17 @@ func TestProbeViewKindAgreesWithTheAutomaticLanePredicate(t *testing.T) {
 	root := f.worktreeRoot
 	probed := filepath.Join(root, probeFile)
 
-	states := []store_sqlite.CheckoutState{
-		store_sqlite.CheckoutStateReady,
-		store_sqlite.CheckoutStateAvailabilityGrace,
-		store_sqlite.CheckoutStateRemovalGrace,
-		store_sqlite.CheckoutStateUnavailable,
-		store_sqlite.CheckoutStateReconciling,
-		store_sqlite.CheckoutStateDemoting,
+	states := []store_turso.CheckoutState{
+		store_turso.CheckoutStateReady,
+		store_turso.CheckoutStateAvailabilityGrace,
+		store_turso.CheckoutStateRemovalGrace,
+		store_turso.CheckoutStateUnavailable,
+		store_turso.CheckoutStateReconciling,
+		store_turso.CheckoutStateDemoting,
 	}
-	modes := []store_sqlite.CheckoutMode{
-		store_sqlite.CheckoutModeAutomatic,
-		store_sqlite.CheckoutModeDedicated,
+	modes := []store_turso.CheckoutMode{
+		store_turso.CheckoutModeAutomatic,
+		store_turso.CheckoutModeDedicated,
 	}
 
 	served := 0
@@ -800,7 +800,7 @@ func TestProbeViewServesAutomaticLaneRejectsANamedButUnservedCheckout(t *testing
 		"a dedicated checkout / family primary is named but read from the base corpus")
 	assert.False(t, probeViewServesAutomaticLane(
 		fallbackProbeView(daemon.ProbeViewBase, probeWorktreeID, probePrefix,
-			string(store_sqlite.CheckoutStateAvailabilityGrace))),
+			string(store_turso.CheckoutStateAvailabilityGrace))),
 		"a checkout in a grace window is named but not served")
 	assert.True(t, probeViewServesAutomaticLane(
 		exactProbeView(daemon.ProbeViewWorktree, probeWorktreeID, probePrefix)),

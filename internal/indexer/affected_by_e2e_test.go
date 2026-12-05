@@ -11,16 +11,16 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
 
 // newSQLiteIndexer builds an indexer over a sqlite-backed graph, the
 // configuration the affected-by pass's persisted reverse lookup runs on.
-func newSQLiteIndexer(t *testing.T) (*Indexer, *store_sqlite.Store) {
+func newSQLiteIndexer(t *testing.T) (*Indexer, *store_turso.Store) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

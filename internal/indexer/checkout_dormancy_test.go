@@ -15,7 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -248,11 +248,11 @@ func TestDormancyAdmitsConvergingButNotStartupAutomatic(t *testing.T) {
 	const family = "family-admission"
 	f.lc.markInitialInventory(reconcile.FamilyReport{FamilyID: family, PrimaryGraphID: "graph-primary"})
 
-	base := store_sqlite.Checkout{
+	base := store_turso.Checkout{
 		CheckoutID:    "checkout-automatic",
 		FamilyID:      family,
-		State:         store_sqlite.CheckoutStateReady,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}
 
 	// A user-tracked checkout converging — an intent transition is in flight —

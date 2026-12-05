@@ -7,7 +7,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -20,7 +20,7 @@ func counterDeltaKey(before, after viewmetrics.Snapshot, key string) int64 {
 // Store.
 func TestRetirementOwedIsCountedOncePerGeneration(t *testing.T) {
 	// Only the pointers are compared; neither Store is opened.
-	first, second := new(store_sqlite.Store), new(store_sqlite.Store)
+	first, second := new(store_turso.Store), new(store_turso.Store)
 	key := viewmetrics.GenerationRetireOwedTotal + "{why=" + viewmetrics.OwedDiscovered + "}"
 	released := viewmetrics.GenerationRetireOwedTotal + "{why=" + viewmetrics.OwedReleased + "}"
 	before := viewmetrics.Read()
@@ -54,7 +54,7 @@ func TestAPassHeldByTheWALPauseLogsThePause(t *testing.T) {
 // an idle retirement worker.
 func TestALifecycleOwedGenerationIsCountedAndWakesTheWorker(t *testing.T) {
 	// Only the pointer is used; the Store is not opened.
-	l := &CheckoutLifecycle{store: new(store_sqlite.Store), owed: map[int64]struct{}{}}
+	l := &CheckoutLifecycle{store: new(store_turso.Store), owed: map[int64]struct{}{}}
 	released := viewmetrics.GenerationRetireOwedTotal + "{why=" + viewmetrics.OwedReleased + "}"
 	wake := DeferredRetirementWake()
 	before := viewmetrics.Read()

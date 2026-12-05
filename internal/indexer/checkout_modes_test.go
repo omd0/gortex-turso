@@ -20,7 +20,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 )
@@ -39,7 +39,7 @@ type familyFixture struct {
 	mainPrefix   string
 	primaryGraph string
 	familyID     string
-	automatic    store_sqlite.Checkout
+	automatic    store_turso.Checkout
 }
 
 // newFamilyFixture tracks a primary and sweeps once, which is what mints the
@@ -77,7 +77,7 @@ func newFamilyFixture(t *testing.T, name string) *familyFixture {
 }
 
 // otherCheckout is the family's checkout that is not the given one.
-func (f *familyFixture) otherCheckout(exclude string) store_sqlite.Checkout {
+func (f *familyFixture) otherCheckout(exclude string) store_turso.Checkout {
 	f.t.Helper()
 	checkouts, err := f.catalog.ListCheckouts(context.Background(), f.familyID)
 	require.NoError(f.t, err)
@@ -87,7 +87,7 @@ func (f *familyFixture) otherCheckout(exclude string) store_sqlite.Checkout {
 		}
 	}
 	f.t.Fatalf("family %s holds no checkout besides %s", f.familyID, exclude)
-	return store_sqlite.Checkout{}
+	return store_turso.Checkout{}
 }
 
 // runCoordinator drives one checkout's coordinator through a cycle, so a test
@@ -112,7 +112,7 @@ func (f *lifecycleFixture) runCoordinator(checkoutID string) CheckoutCycle {
 }
 
 // routeOf reads one checkout's route.
-func (f *lifecycleFixture) routeOf(checkoutID string) (store_sqlite.CheckoutRoute, bool) {
+func (f *lifecycleFixture) routeOf(checkoutID string) (store_turso.CheckoutRoute, bool) {
 	f.t.Helper()
 	route, found, err := f.catalog.GetCheckoutRoute(context.Background(), checkoutID)
 	require.NoError(f.t, err)
@@ -251,8 +251,8 @@ func TestPromoteGivesAnAutomaticCheckoutItsOwnCorpus(t *testing.T) {
 	promoted, found, err := f.catalog.GetCheckout(ctx, f.automatic.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, promoted.EffectiveMode)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, promoted.DesiredMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, promoted.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, promoted.DesiredMode)
 
 	graph, found, err := f.catalog.GetDedicatedGraph(ctx, result.GraphID)
 	require.NoError(t, err)
@@ -307,7 +307,7 @@ func TestPromoteRollsBackWhenTheCheckoutMovesUnderIt(t *testing.T) {
 	report, err := f.lc.Sweep(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 0, report.Coordinators, "the observed worktree is dormant until it is selected")
-	automatic := store_sqlite.Checkout{}
+	automatic := store_turso.Checkout{}
 	checkouts, err := f.catalog.ListCheckouts(ctx, tracked.FamilyID)
 	require.NoError(t, err)
 	for i := range checkouts {
@@ -336,7 +336,7 @@ func TestPromoteRollsBackWhenTheCheckoutMovesUnderIt(t *testing.T) {
 	still, found, err := f.catalog.GetCheckout(ctx, automatic.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeAutomatic, still.EffectiveMode,
+	assert.Equal(t, store_turso.CheckoutModeAutomatic, still.EffectiveMode,
 		"a failed promotion leaves the checkout where it was")
 	route, routed := f.routeOf(automatic.CheckoutID)
 	require.True(t, routed, "the automatic route is still installed")
@@ -356,7 +356,7 @@ func TestPromoteRollsBackWhenTheCheckoutMovesUnderIt(t *testing.T) {
 	transition, pending, err := f.catalog.GetIntentTransition(ctx, automatic.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, pending, "the journalled intent stands, so the call can be retried")
-	assert.Equal(t, store_sqlite.IntentTransitionPending, transition.State)
+	assert.Equal(t, store_turso.IntentTransitionPending, transition.State)
 	assert.NotEmpty(t, transition.LastError)
 }
 
@@ -380,7 +380,7 @@ func TestPromoteRetriesOnceWhenTheCheckoutSettles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Resampled, "the first corpus described a state the checkout had left")
 	assert.NotNil(t, f.mi.GetMetadata(result.Prefix))
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated,
+	assert.Equal(t, store_turso.CheckoutModeDedicated,
 		f.checkoutOf(result.Prefix).EffectiveMode)
 }
 
@@ -421,7 +421,7 @@ func TestUntrackDemotesADedicatedWorktree(t *testing.T) {
 	demoted, found, err := f.catalog.GetCheckout(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found, "a demotion keeps the checkout id")
-	assert.Equal(t, store_sqlite.CheckoutModeAutomatic, demoted.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeAutomatic, demoted.EffectiveMode)
 	assert.Equal(t, f.automatic.Incarnation, demoted.Incarnation, "and its incarnation")
 
 	route, routed := f.routeOf(tracked.CheckoutID)
@@ -429,7 +429,7 @@ func TestUntrackDemotesADedicatedWorktree(t *testing.T) {
 	assert.Equal(t, f.primaryGraph, route.GraphID, "it is served from the family primary now")
 	assert.NotZero(t, route.CommitGenerationID)
 	assert.NotZero(t, route.DirtyGenerationID)
-	assert.Equal(t, store_sqlite.RouteActive, route.State)
+	assert.Equal(t, store_turso.RouteActive, route.State)
 
 	_, bound, err := f.catalog.GetDedicatedGraph(ctx, GraphIDFor(tracked.Prefix))
 	require.NoError(t, err)
@@ -519,12 +519,12 @@ func TestDemoteRefusesAStaleIncarnation(t *testing.T) {
 	stale.Incarnation = "incarnation-that-was-replaced"
 	err = f.lc.demote(ctx, stale, owned, authorization)
 	require.Error(t, err)
-	assert.True(t, errors.Is(err, store_sqlite.ErrCatalogStaleGuard), "got %v", err)
+	assert.True(t, errors.Is(err, store_turso.ErrCatalogStaleGuard), "got %v", err)
 
 	held, found, err := f.catalog.GetCheckout(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, held.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, held.EffectiveMode)
 	_, routed := f.routeOf(tracked.CheckoutID)
 	assert.False(t, routed, "the route the rebuild installed was withdrawn again")
 	assert.NotNil(t, f.mi.GetMetadata(tracked.Prefix), "its corpus is untouched")
@@ -597,7 +597,7 @@ func TestSeedResumesDurablePromotion(t *testing.T) {
 	ctx := context.Background()
 
 	transition, err := f.lc.beginModeChange(ctx, f.automatic,
-		store_sqlite.CheckoutModeDedicated, promotionTransitionCause, &store_sqlite.TrackingIntent{
+		store_turso.CheckoutModeDedicated, promotionTransitionCause, &store_turso.TrackingIntent{
 			IntentID: "promote-restart-intent", CheckoutID: f.automatic.CheckoutID,
 			SourceKind: TrackSourceMCP, SourceLocator: f.automatic.RootPath,
 			Active: true, CreatedAt: f.clock.Now().Unix(),
@@ -621,7 +621,7 @@ func TestSeedResumesDurablePromotion(t *testing.T) {
 	checkout, found, err := f.catalog.GetCheckout(ctx, f.automatic.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, checkout.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, checkout.EffectiveMode)
 	_, pending, err := f.catalog.GetIntentTransition(ctx, f.automatic.CheckoutID)
 	require.NoError(t, err)
 	assert.False(t, pending)
@@ -677,7 +677,7 @@ func TestSeedResumesDemotionWithoutRestoringRevokedConfigIntent(t *testing.T) {
 	demoted, found, err := f.catalog.GetCheckout(ctx, checkout.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeAutomatic, demoted.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeAutomatic, demoted.EffectiveMode)
 	intents, err := f.catalog.ListTrackingIntents(ctx, checkout.CheckoutID)
 	require.NoError(t, err)
 	for _, intent := range intents {
@@ -1014,7 +1014,7 @@ func TestPrimaryClosureRefusesAStaleEpoch(t *testing.T) {
 
 	err = f.lc.Reconciler().RetirePrimaryClosure(ctx, preview.GraphID, preview.PrimaryEpoch)
 	require.Error(t, err)
-	assert.True(t, errors.Is(err, store_sqlite.ErrCatalogStaleGuard), "got %v", err)
+	assert.True(t, errors.Is(err, store_turso.ErrCatalogStaleGuard), "got %v", err)
 
 	_, found, err := f.catalog.GetDedicatedGraph(ctx, preview.GraphID)
 	require.NoError(t, err)
@@ -1064,7 +1064,7 @@ func TestPromoteReportsSuccessWhenTheRouteWithdrawalFails(t *testing.T) {
 	promoted, found, err := f.catalog.GetCheckout(ctx, f.automatic.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, promoted.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, promoted.EffectiveMode)
 	assert.NotNil(t, f.mi.GetMetadata(result.Prefix), "the corpus the mode points at is served")
 	_, bound, err := f.catalog.GetDedicatedGraph(ctx, result.GraphID)
 	require.NoError(t, err)
@@ -1083,7 +1083,7 @@ func TestPromoteReportsSuccessWhenTheRouteWithdrawalFails(t *testing.T) {
 	require.NoError(t, err)
 	_, routed = f.routeOf(f.automatic.CheckoutID)
 	assert.False(t, routed, "the sweep withdrew the orphan route")
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated,
+	assert.Equal(t, store_turso.CheckoutModeDedicated,
 		f.checkoutOf(result.Prefix).EffectiveMode, "and left the promotion where it was")
 }
 
@@ -1116,12 +1116,12 @@ func TestApplyUntrackRefusesARekeyedCheckout(t *testing.T) {
 
 	_, err = f.lc.ApplyUntrack(ctx, preview)
 	require.Error(t, err)
-	assert.True(t, errors.Is(err, store_sqlite.ErrCatalogStaleGuard), "got %v", err)
+	assert.True(t, errors.Is(err, store_turso.ErrCatalogStaleGuard), "got %v", err)
 
 	held, found, err := f.catalog.GetCheckout(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, held.EffectiveMode, "nothing was demoted")
+	assert.Equal(t, store_turso.CheckoutModeDedicated, held.EffectiveMode, "nothing was demoted")
 	assert.NotNil(t, f.mi.GetMetadata(tracked.Prefix), "its corpus is untouched")
 	intents, err := f.catalog.ListTrackingIntents(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
@@ -1165,7 +1165,7 @@ func TestApplyUntrackRefusesADemoteWhoseGraphBecameThePrimary(t *testing.T) {
 	held, found, err := f.catalog.GetCheckout(ctx, tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, held.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, held.EffectiveMode)
 	base, found, err := f.catalog.GetDedicatedGraph(ctx, tracked.GraphID)
 	require.NoError(t, err)
 	require.True(t, found)

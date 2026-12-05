@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 )
 
@@ -101,7 +101,7 @@ func TestParseSidecarBatchBoundsWritesAndPreservesRows(t *testing.T) {
 }
 
 func TestPersistShadowCompactSidecarsReplacesSQLiteProjection(t *testing.T) {
-	disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, disk.Close()) })
 
@@ -165,7 +165,7 @@ func TestPersistShadowCompactSidecarsReplacesSQLiteProjection(t *testing.T) {
 }
 
 func TestPersistShadowCompactSidecarChunkAppendsPriorChunks(t *testing.T) {
-	disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, disk.Close()) })
 
@@ -195,7 +195,7 @@ func TestPersistShadowCompactSidecarChunkAppendsPriorChunks(t *testing.T) {
 }
 
 func TestShadowCompactSidecarsKeepNodeDrainedCloneCorpus(t *testing.T) {
-	disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	disk, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, disk.Close()) })
 	require.NoError(t, disk.BulkSetCloneCorpus("repo", []graph.CloneCorpusRow{{NodeID: "repo/stale.go::F", Shingles: []uint64{9}}}))

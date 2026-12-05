@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestImportPreambleKeepsLegacyAndUnsupportedEvidenceInTheLane(t *testing.T) {
@@ -131,7 +131,7 @@ func TestImportPreambleRetainsAncestryAndRefusesMovedInputs(t *testing.T) {
 			switch change {
 			case "route":
 				want = errRouteMoved
-				if err := f.catalog.FlipCheckoutRoute(t.Context(), store_sqlite.FlipCheckoutRouteRequest{
+				if err := f.catalog.FlipCheckoutRoute(t.Context(), store_turso.FlipCheckoutRouteRequest{
 					CheckoutID: f.checkoutID, ExpectedRouteEpoch: route.RouteEpoch, GraphID: route.GraphID,
 					CommitGenerationID: route.CommitGenerationID, DirtyGenerationID: route.DirtyGenerationID, State: route.State,
 				}); err != nil {
@@ -147,7 +147,7 @@ func TestImportPreambleRetainsAncestryAndRefusesMovedInputs(t *testing.T) {
 				}
 				rows[0].Meta["preamble_epoch_fixture"] = "corrected"
 				epochBefore := f.store.GenerationCorrectionEpoch(commit.BaseGenerationID)
-				correction, err := f.store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{
+				correction, err := f.store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{
 					GenerationID: commit.BaseGenerationID, Pass: "preamble_epoch_fixture", ToVersion: 1,
 					EdgeKinds: []graph.EdgeKind{graph.EdgeReadsEnv},
 				})

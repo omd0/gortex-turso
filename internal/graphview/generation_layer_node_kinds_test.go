@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestNodeKindProjectionGenerationMasksContextAndStaleCorrection(t *testing.T) {
@@ -23,10 +23,10 @@ func TestNodeKindProjectionGenerationMasksContextAndStaleCorrection(t *testing.T
 	handle.AddBatch([]*graph.Node{
 		{ID: path, Kind: graph.KindFile, FilePath: path, RepoPrefix: "repo"}, newNode,
 	}, nil)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: path, Mode: store_sqlite.OwnershipReplace},
-		{FilePath: ctxPath, Mode: store_sqlite.OwnershipContext},
-		{FilePath: removed, Mode: store_sqlite.OwnershipDelete},
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: path, Mode: store_turso.OwnershipReplace},
+		{FilePath: ctxPath, Mode: store_turso.OwnershipContext},
+		{FilePath: removed, Mode: store_turso.OwnershipDelete},
 	}))
 	publishTestGeneration(t, store, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
@@ -44,7 +44,7 @@ func TestNodeKindProjectionGenerationMasksContextAndStaleCorrection(t *testing.T
 	rows, err = graph.GetNodeKindsByIDsContext(ctx, view, ids)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Nil(t, rows)
-	correction, err := store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{
+	correction, err := store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{
 		GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField},
 	})
 	require.NoError(t, err)

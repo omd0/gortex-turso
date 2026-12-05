@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type crossRepoCandidateSpy struct {
@@ -40,7 +40,7 @@ func newCrossRepoCandidateStore(t *testing.T, backend string) *crossRepoCandidat
 	if backend == "memory" {
 		return &crossRepoCandidateSpy{Store: graph.New()}
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return &crossRepoCandidateSpy{Store: store}
@@ -99,7 +99,7 @@ func TestDetectCrossRepoEdgesSecondPrefixFileRunsCandidates(t *testing.T) {
 
 func TestDetectCrossRepoEdgesSingleRepoIgnoresOtherGeneration(t *testing.T) {
 	store := newCrossRepoCandidateStore(t, "sqlite")
-	sqlite := store.Store.(*store_sqlite.Store)
+	sqlite := store.Store.(*store_turso.Store)
 	sqlite.AddNode(&graph.Node{ID: "old/b.go", Kind: graph.KindFile, FilePath: "old/b.go", RepoPrefix: "old"})
 	store.Store = sqlite.AtGeneration(1)
 	store.AddNode(&graph.Node{ID: "current/a.go::A", Kind: graph.KindFunction, FilePath: "current/a.go", RepoPrefix: "current"})

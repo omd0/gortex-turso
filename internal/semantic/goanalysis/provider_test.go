@@ -15,7 +15,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type queryCountingStore struct {
@@ -550,7 +550,7 @@ func BuildWidget() int { return 1 }
 func UseWidget() int { return BuildWidget() }
 `)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, store.Close())
@@ -709,7 +709,7 @@ func Use() Widget {
 }
 `)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	provider := newTestProvider(t)
@@ -738,7 +738,7 @@ func TestProviderEnrichRepoBatchesExternalSQLiteMutations(t *testing.T) {
 	root := resolvedTempDir(t)
 	stdlibCallerFixture(t, root)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch([]*graph.Node{

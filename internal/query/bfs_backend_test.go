@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 )
 
@@ -68,7 +68,7 @@ func TestBFSBackendParity(t *testing.T) {
 	mem := graph.New()
 	bfsFixture(mem)
 
-	disk, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	disk, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

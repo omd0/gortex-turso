@@ -1,7 +1,6 @@
 package indexer
 
 import (
-	"database/sql"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,6 +9,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/config"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 func TestCheckoutLifecycleReloadContinuesAfterCatalogReadError(t *testing.T) {
@@ -25,7 +25,7 @@ func TestCheckoutLifecycleReloadContinuesAfterCatalogReadError(t *testing.T) {
 			f.cm.Global().Repos = nil
 			require.NoError(t, f.cm.Global().Save())
 			// Keep the real catalog and fail just the selected read boundary.
-			db, err := sql.Open("sqlite", f.dbPath)
+			db, err := tursotest.Open(f.dbPath)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			_, err = db.Exec("ALTER TABLE " + table + " RENAME TO unreadable_" + table)

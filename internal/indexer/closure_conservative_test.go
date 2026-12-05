@@ -30,7 +30,7 @@ import (
 // reads (cachedFindNodesByQualName, resolver.go:2444).
 //
 // The embedded INTERFACE, rather than a struct pointer, is what makes the
-// method set exact: a concrete *store_sqlite.Store would carry
+// method set exact: a concrete *store_turso.Store would carry
 // GetNodesByQualNames along with everything else and closureBatchedQualNames
 // would find it.
 type qualNameBlindBase struct {

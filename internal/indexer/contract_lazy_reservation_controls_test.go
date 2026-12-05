@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -22,7 +22,7 @@ func TestContractCoordinatorLazyFillResumesToPublication(t *testing.T) {
 	c, err := NewContractAnalysisCoordinator(ContractAnalysisCoordinatorOptions{
 		Store: f.store, Leases: f.options.Materializer.Leases, Registry: f.options.Registry,
 		Config: f.options.Config, Capture: NewContractFollowupSourceCapture(f.options), Yield: f.options.Yield,
-		RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, generation int64, inUse func(int64) bool) error {
+		RetireReservation: func(ctx context.Context, catalog *store_turso.Store, generation int64, inUse func(int64) bool) error {
 			retired = append(retired, generation)
 			return catalog.RetirePayloadGeneration(ctx, generation, inUse)
 		},
@@ -73,7 +73,7 @@ func TestContractCoordinatorLazyCancellationDoesNotReserve(t *testing.T) {
 	c, err := NewContractAnalysisCoordinator(ContractAnalysisCoordinatorOptions{
 		Store: f.store, Leases: f.options.Materializer.Leases, Registry: f.options.Registry,
 		Config: f.options.Config, Capture: NewContractFollowupSourceCapture(f.options), Yield: f.options.Yield,
-		RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, generation int64, inUse func(int64) bool) error {
+		RetireReservation: func(ctx context.Context, catalog *store_turso.Store, generation int64, inUse func(int64) bool) error {
 			retired++
 			return catalog.RetirePayloadGeneration(ctx, generation, inUse)
 		},
@@ -100,7 +100,7 @@ func TestContractLazyReservationRefusalAndCancellation(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := newRouteConstantFixture(t)
 			// Finish isolated output setup before capturing selected input authority.
-			_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+			_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 				OwnerKind: "dedicated_graph", GraphID: "lazy-refusal", LayerID: mode, GenerationKind: "contract_analysis", CreatedAt: 1,
 			})
 			require.NoError(t, err)
@@ -137,7 +137,7 @@ func TestContractLazyReservationRefusalAndCancellation(t *testing.T) {
 				Snapshot: r.Snapshot, Targets: []ContractFollowupTarget{{Key: r.Snapshot.Key, Work: r.Snapshot.Work, Catalog: r.Catalog}},
 				RebuildReason: r.RebuildReason, Registry: r.Registry, Config: r.Config, RepoConfigs: r.RepoConfigs,
 				Logger: r.Logger, Leases: r.Leases, Yield: r.Yield,
-				reservePayload: func(context.Context, ContractFollowupTarget) (*store_sqlite.Store, error) {
+				reservePayload: func(context.Context, ContractFollowupTarget) (*store_turso.Store, error) {
 					calls++
 					switch mode {
 					case "refused":
@@ -160,7 +160,7 @@ func TestContractLazyReservationRefusalAndCancellation(t *testing.T) {
 			}
 			var report ContractFollowupBatchReport
 			if mode == "single_ownership" {
-				r.reservePayload = func(context.Context) (*store_sqlite.Store, error) {
+				r.reservePayload = func(context.Context) (*store_turso.Store, error) {
 					calls++
 					return r.Payload, nil
 				}

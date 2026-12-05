@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestPatchWriteLogKeepsCapturedEnd(t *testing.T) {
@@ -34,9 +34,9 @@ func TestPatchWriteLogKeepsCapturedEnd(t *testing.T) {
 func TestReindexWriteFieldsThresholdAndFallback(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	logger := zap.New(core)
-	logger.Info("small", writeCounterFields("phase_", store_sqlite.VFSIOSplit{Reindex: store_sqlite.ReindexWriteCounts{Updated: 99, FastPath: 1}})...)
+	logger.Info("small", writeCounterFields("phase_", store_turso.VFSIOSplit{Reindex: store_turso.ReindexWriteCounts{Updated: 99, FastPath: 1}})...)
 	require.NotContains(t, logs.All()[0].ContextMap(), "phase_reindex_updated")
-	logger.Info("large", writeCounterFields("phase_", store_sqlite.VFSIOSplit{Reindex: store_sqlite.ReindexWriteCounts{Updated: 100, Deleted: 2, Inserted: 2, FastPath: 1, ReceiptFallback: 1}})...)
+	logger.Info("large", writeCounterFields("phase_", store_turso.VFSIOSplit{Reindex: store_turso.ReindexWriteCounts{Updated: 100, Deleted: 2, Inserted: 2, FastPath: 1, ReceiptFallback: 1}})...)
 	fields := logs.All()[1].ContextMap()
 	require.Equal(t, int64(100), fields["phase_reindex_updated"])
 	require.Equal(t, int64(2), fields["phase_reindex_deleted"])
@@ -49,11 +49,11 @@ func TestReindexWriteFieldsThresholdAndFallback(t *testing.T) {
 func TestDeltaWriterWriteCounterSource(t *testing.T) {
 	// The builder supplies its store handle's sampler separately from the
 	// composed graph. DeltaWriter need not expose a store/VFS capability.
-	want := store_sqlite.VFSIOMark{Available: true, Rows: store_sqlite.RowWriteCounts{Nodes: 123}, Transactions: 7}
+	want := store_turso.VFSIOMark{Available: true, Rows: store_turso.RowWriteCounts{Nodes: 123}, Transactions: 7}
 	calls := 0
 	idx := &Indexer{
 		graph: graph.NewDeltaWriter(graph.New(), nil),
-		writeCounters: func() store_sqlite.VFSIOMark {
+		writeCounters: func() store_turso.VFSIOMark {
 			calls++
 			return want
 		},

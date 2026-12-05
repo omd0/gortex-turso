@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestDaemonStartupPrunesExpiredStoreBackups(t *testing.T) {
@@ -61,8 +61,8 @@ func TestDaemonStartupReporterLogsBackupDecisions(t *testing.T) {
 	r := newDaemonStartupReporter(zap.New(core))
 	defer r.Stop()
 
-	r.ObserveMigration(store_sqlite.MigrationProgress{Version: 21, Phase: store_sqlite.MigrationBackupCreated, Detail: "/stores/store.sqlite.v21.backup"})
-	r.ObserveMigration(store_sqlite.MigrationProgress{Version: 21, Phase: store_sqlite.MigrationBackupSkipped, Detail: "5 bytes available cover the upgrade"})
+	r.ObserveMigration(store_turso.MigrationProgress{Version: 21, Phase: store_turso.MigrationBackupCreated, Detail: "/stores/store.sqlite.v21.backup"})
+	r.ObserveMigration(store_turso.MigrationProgress{Version: 21, Phase: store_turso.MigrationBackupSkipped, Detail: "5 bytes available cover the upgrade"})
 
 	created := logs.FilterField(zap.String("backup", "/stores/store.sqlite.v21.backup")).All()
 	if len(created) != 1 || created[0].Level != zapcore.InfoLevel {

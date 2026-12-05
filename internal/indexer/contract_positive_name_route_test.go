@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"go.uber.org/zap"
@@ -40,7 +40,7 @@ func (w *contractLinkedWorktree) cachedPositiveJob(t *testing.T, view *graphview
 	snapshot.Work = targets[0].Work
 	session, err := newContractDeltaSession(*cache, snapshot, options.Config)
 	require.NoError(t, err)
-	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "positive-contract-job", LayerID: fmt.Sprint(time.Now().UnixNano()), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
+	_, payload, err := options.Store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "positive-contract-job", LayerID: fmt.Sprint(time.Now().UnixNano()), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	report, err := RunContractFollowup(ctx, ContractFollowupRequest{RebuildReason: ContractFollowupUnknownInterval, Snapshot: snapshot, Payload: payload, Catalog: targets[0].Catalog, Registry: options.Registry, Config: options.Config, RepoConfigs: snapshot.RepoConfigs, Leases: options.Materializer.Leases, Logger: zap.NewNop(), Yield: options.Yield, PublishedEpoch: w.f.epoch.Load, WaitPublished: w.f.waitPublished, delta: session})
 	*cache = session.cache
@@ -60,7 +60,7 @@ func boundary(r Router) { r.GET(RoutePath,users);r.GET("/boundary-initial",users
 	w := newContractLinkedWorktree(t, f, files, "boundary.go")
 	// Real dedicated positive base: copy all fixture source rows and receipts
 	// through the existing production primitive, then publish it normally.
-	rootID, _, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: w.graphID, LayerID: "positive-root", CheckoutID: "primary", TreeOID: "tree-linked", GenerationKind: dedicatedGenerationKind, CreatedAt: time.Now().UnixNano()})
+	rootID, _, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: w.graphID, LayerID: "positive-root", CheckoutID: "primary", TreeOID: "tree-linked", GenerationKind: dedicatedGenerationKind, CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	_, err = f.store.CopyPayloadGeneration(t.Context(), 0, rootID, "fixture")
 	require.NoError(t, err)

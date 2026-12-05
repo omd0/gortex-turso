@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -35,20 +35,20 @@ func selectedPendingEntry(t *testing.T, stack *viewStack) *projectionEntry {
 
 func publishSelectedEntry(t *testing.T, stack *viewStack, entry *projectionEntry, deleted bool) {
 	t.Helper()
-	generation, handle, err := stack.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	generation, handle, err := stack.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: stack.graphID, LayerID: viewTestDirtyLayerID, CheckoutID: viewTestWorktree, GenerationKind: "dirty", BaseGenerationID: stack.dirty, TreeOID: "selected-current", CreatedAt: 5000,
 	})
 	require.NoError(t, err)
-	mode := store_sqlite.OwnershipReplace
+	mode := store_turso.OwnershipReplace
 	if deleted {
-		mode = store_sqlite.OwnershipDelete
+		mode = store_turso.OwnershipDelete
 	} else {
 		handle.AddBatch(entry.layer.FileNodes(entry.graphPath), nil)
 		require.NoError(t, handle.SetFileMetas(entry.repoPrefix, []graph.FileMetaRow{{FilePath: entry.graphPath, ContentHash: entry.hash}}))
 	}
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: entry.repoPrefix, FilePath: entry.graphPath, Mode: mode}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: entry.repoPrefix, FilePath: entry.graphPath, Mode: mode}}))
 	require.NoError(t, stack.store.PublishPayloadGeneration(t.Context(), generation, 6000))
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, generation, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, generation, store_turso.RouteActive)
 	stack.dirty = generation
 }
 
@@ -310,7 +310,7 @@ func TestSelectedProjectionChangedAncestorRetainsAfterFirstHash(t *testing.T) {
 	ctx, view := routedEnrichmentView(t, stack)
 	changed := false
 	probe := &selectedRetirementProbe{Reader: view.reader, beforeNodes: func() {
-		correction, err := stack.store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{GenerationID: stack.commit, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+		correction, err := stack.store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{GenerationID: stack.commit, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 		require.NoError(t, err)
 		node := stack.store.AtGeneration(stack.commit).GetNode("repo/edit.go::New")
 		require.NotNil(t, node)

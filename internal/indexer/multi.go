@@ -24,7 +24,7 @@ import (
 	"github.com/zzet/gortex/internal/embedding"
 	"github.com/zzet/gortex/internal/entrypoints"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/pathkey"
@@ -3133,7 +3133,7 @@ func (mi *MultiIndexer) trackPreparedRepoSourceCtx(
 // awaitWarmupWAL is a restored indexer's warmup write boundary. A package
 // variable only so the in-package cases can inject a refusal; production never
 // assigns it.
-var awaitWarmupWAL = (*store_sqlite.Store).AwaitWarmupWAL
+var awaitWarmupWAL = (*store_turso.Store).AwaitWarmupWAL
 
 // ReconcileRepoCtx registers a repo that already has nodes in the graph
 // (typically restored from a daemon snapshot) and brings it back into
@@ -3231,7 +3231,7 @@ func (mi *MultiIndexer) ReconcileRepoCtx(ctx context.Context, entry config.RepoE
 	idx.SetProjectID(resolveProjectID(&entryCopy, cfg, prefix))
 	idx.SetRootPath(absPath)
 	idx.SetFileMtimes(priorMtimes)
-	if store, ok := mi.graph.(*store_sqlite.Store); ok {
+	if store, ok := mi.graph.(*store_turso.Store); ok {
 		idx.warmupWriteBoundary = func() error { return awaitWarmupWAL(store, ctx) }
 		defer func() {
 			if idx.warmupWriteBoundary != nil {

@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -90,7 +90,7 @@ func TestReconcileRepoCtx_ScopedEqualsFullIndex(t *testing.T) {
 
 	// First "daemon run": index onto a disk-backed store, capture the
 	// warm-restart mtime snapshot.
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -131,7 +131,7 @@ func TestReconcileRepoCtx_ScopedEqualsFullIndex(t *testing.T) {
 	cm2, err := config.NewConfigManager(cfgPath2)
 	require.NoError(t, err)
 
-	s2, err := store_sqlite.Open(filepath.Join(t.TempDir(), "golden.sqlite"))
+	s2, err := store_turso.Open(filepath.Join(t.TempDir(), "golden.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s2.Close() })
 	miGold := NewMultiIndexer(graph.Store(s2), newTestRegistry(), search.NewNull(), cm2, zap.NewNop())
@@ -153,7 +153,7 @@ func TestReconcileRepoCtx_ScopedEqualsFullIndex(t *testing.T) {
 func TestReconcileRepoCtx_Routing(t *testing.T) {
 	// indexAndSnapshot indexes repoPath onto a fresh disk store and returns
 	// the store, config manager, and the captured mtime snapshot.
-	indexAndSnapshot := func(t *testing.T, repoPath string) (*store_sqlite.Store, *config.ConfigManager, map[string]int64) {
+	indexAndSnapshot := func(t *testing.T, repoPath string) (*store_turso.Store, *config.ConfigManager, map[string]int64) {
 		t.Helper()
 		cfgPath := filepath.Join(filepath.Dir(repoPath), "config.yaml")
 		gc := &config.GlobalConfig{Repos: []config.RepoEntry{{Path: repoPath, Name: "repo"}}}
@@ -162,7 +162,7 @@ func TestReconcileRepoCtx_Routing(t *testing.T) {
 		cm, err := config.NewConfigManager(cfgPath)
 		require.NoError(t, err)
 
-		s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+		s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -172,7 +172,7 @@ func TestReconcileRepoCtx_Routing(t *testing.T) {
 		return s, cm, mi.FileMtimes("repo")
 	}
 
-	reconcile := func(t *testing.T, s *store_sqlite.Store, cm *config.ConfigManager, repoPath string, prior map[string]int64) *IndexResult {
+	reconcile := func(t *testing.T, s *store_turso.Store, cm *config.ConfigManager, repoPath string, prior map[string]int64) *IndexResult {
 		t.Helper()
 		mi := NewMultiIndexer(graph.Store(s), newTestRegistry(), search.NewNull(), cm, zap.NewNop())
 		res, err := mi.ReconcileRepoCtx(context.Background(), config.RepoEntry{Path: repoPath, Name: "repo"}, prior)

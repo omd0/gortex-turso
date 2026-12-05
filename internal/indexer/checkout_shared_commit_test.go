@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // secondWorktreeCoordinator adds a second linked worktree of the fixture's
@@ -19,16 +19,16 @@ func (f *coordinatorFixture) secondWorktreeCoordinator(t *testing.T, commit stri
 	const admin = "second"
 	root := filepath.Join(filepath.Dir(f.worktree), admin)
 	builderGit(t, f.primary, "worktree", "add", "--detach", root, commit)
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:    "checkout-second",
 		Incarnation:   "incarnation-second",
 		FamilyID:      f.familyID,
 		RootPath:      root,
 		GitDir:        filepath.Join(f.primary, ".git", "worktrees", admin),
 		AdminName:     admin,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		HeadTree:      builderGit(t, root, "rev-parse", "HEAD^{tree}"),
 	}
 	if err := f.catalog.AllocateCheckout(context.Background(), checkout); err != nil {
@@ -110,7 +110,7 @@ func TestSharedCommitLayerRequiresEveryInput(t *testing.T) {
 		TreeOID: "tree", ProvenanceCommitOID: "commit", ConfigHash: "cfg", ExtractorVersions: "ext",
 		ResolverVersion: "res", DependencyRevision: "dep",
 	}
-	row := store_sqlite.ViewGeneration{
+	row := store_turso.ViewGeneration{
 		OwnerKind: identity.OwnerKind, GraphID: "g", LayerID: "layer-other", CheckoutID: "other",
 		GenerationKind: identity.GenerationKind, BaseGenerationID: 7, LowerViewFingerprint: "base-tree",
 		TreeOID: "tree", ProvenanceCommitOID: "commit", ConfigHash: "cfg", ExtractorVersions: "ext",
@@ -119,16 +119,16 @@ func TestSharedCommitLayerRequiresEveryInput(t *testing.T) {
 	if !sameCommitLayerInputs(row, identity) {
 		t.Fatal("a layer built from the same inputs by another checkout is not shared")
 	}
-	for name, change := range map[string]func(*store_sqlite.ViewGeneration){
-		"graph":      func(r *store_sqlite.ViewGeneration) { r.GraphID = "h" },
-		"base":       func(r *store_sqlite.ViewGeneration) { r.BaseGenerationID = 8 },
-		"base_tree":  func(r *store_sqlite.ViewGeneration) { r.LowerViewFingerprint = "other" },
-		"tree":       func(r *store_sqlite.ViewGeneration) { r.TreeOID = "other" },
-		"provenance": func(r *store_sqlite.ViewGeneration) { r.ProvenanceCommitOID = "other" },
-		"config":     func(r *store_sqlite.ViewGeneration) { r.ConfigHash = "other" },
-		"extractors": func(r *store_sqlite.ViewGeneration) { r.ExtractorVersions = "other" },
-		"resolver":   func(r *store_sqlite.ViewGeneration) { r.ResolverVersion = "other" },
-		"deps":       func(r *store_sqlite.ViewGeneration) { r.DependencyRevision = "other" },
+	for name, change := range map[string]func(*store_turso.ViewGeneration){
+		"graph":      func(r *store_turso.ViewGeneration) { r.GraphID = "h" },
+		"base":       func(r *store_turso.ViewGeneration) { r.BaseGenerationID = 8 },
+		"base_tree":  func(r *store_turso.ViewGeneration) { r.LowerViewFingerprint = "other" },
+		"tree":       func(r *store_turso.ViewGeneration) { r.TreeOID = "other" },
+		"provenance": func(r *store_turso.ViewGeneration) { r.ProvenanceCommitOID = "other" },
+		"config":     func(r *store_turso.ViewGeneration) { r.ConfigHash = "other" },
+		"extractors": func(r *store_turso.ViewGeneration) { r.ExtractorVersions = "other" },
+		"resolver":   func(r *store_turso.ViewGeneration) { r.ResolverVersion = "other" },
+		"deps":       func(r *store_turso.ViewGeneration) { r.DependencyRevision = "other" },
 	} {
 		changed := row
 		change(&changed)

@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -39,7 +39,7 @@ func freshnessLifecycleRepo(t *testing.T, root string) {
 	checkoutMutationGit(t, root, "commit", "-q", "-m", "freshness baseline")
 }
 
-func freshnessLifecycleTrackedServer(t *testing.T, store *store_sqlite.Store, root string, debounce int, extractors ...parser.Extractor) (*Server, *indexer.MultiWatcher) {
+func freshnessLifecycleTrackedServer(t *testing.T, store *store_turso.Store, root string, debounce int, extractors ...parser.Extractor) (*Server, *indexer.MultiWatcher) {
 	t.Helper()
 	entry := config.RepoEntry{Name: "repo", Path: root}
 	gc := &config.GlobalConfig{Repos: []config.RepoEntry{entry}}
@@ -65,7 +65,7 @@ func freshnessLifecycleTrackedServer(t *testing.T, store *store_sqlite.Store, ro
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, lifecycle.Close()) })
-	registered, err := lifecycle.Register(t.Context(), entry, store_sqlite.IntentSourceMCPTrack)
+	registered, err := lifecycle.Register(t.Context(), entry, store_turso.IntentSourceMCPTrack)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
 	require.NotEmpty(t, registered.CheckoutID)

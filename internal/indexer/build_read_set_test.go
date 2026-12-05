@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
 // readSetCheckout is a committed checkout with two packages and a root
 // manifest, indexed into store, with one working-tree edit in pkg/a.go. It
 // waits out the change-stamp margin so the committed files read as settled.
-func readSetCheckout(t *testing.T, store *store_sqlite.Store) string {
+func readSetCheckout(t *testing.T, store *store_turso.Store) string {
 	t.Helper()
 	builderIsolateGit(t)
 	repoDir := builderTempDir(t, "checkout")
@@ -43,7 +43,7 @@ func readSetCheckout(t *testing.T, store *store_sqlite.Store) string {
 	return repoDir
 }
 
-func buildReadSetLayer(t *testing.T, store *store_sqlite.Store, repoDir string, sampler *gitstate.DirtySampler, barrier func(), enrich ...*semantic.Manager) (int64, error) {
+func buildReadSetLayer(t *testing.T, store *store_turso.Store, repoDir string, sampler *gitstate.DirtySampler, barrier func(), enrich ...*semantic.Manager) (int64, error) {
 	t.Helper()
 	builder := builderNewBuilder(store)
 	if len(enrich) > 0 {
@@ -104,7 +104,7 @@ func TestPrepublishReadSetRefusesAReadFileThatChanged(t *testing.T) {
 				t.Fatal("the read set confirmed a build whose read file changed")
 			}
 			row, found, err := store.Catalog().GetViewGeneration(context.Background(), generationID)
-			if err != nil || !found || row.State != store_sqlite.ViewGenerationFailed {
+			if err != nil || !found || row.State != store_turso.ViewGenerationFailed {
 				t.Fatalf("generation %d: found=%v state=%v err=%v, want failed", generationID, found, row.State, err)
 			}
 		})
@@ -159,7 +159,7 @@ func TestPrepublishReadSetAcceptsAnUnrelatedNewFile(t *testing.T) {
 	if proof.Confirmed && row.PublishedAt == 0 {
 		t.Fatalf("confirmed generation %d not published: %+v", generationID, row)
 	}
-	if !proof.Confirmed && (row.PublishedAt != 0 || row.State != store_sqlite.ViewGenerationFailed) {
+	if !proof.Confirmed && (row.PublishedAt != 0 || row.State != store_turso.ViewGenerationFailed) {
 		t.Fatalf("unsupported confirmation published or retained a servable generation: %+v", row)
 	}
 	next, err := sampler.Sample(context.Background())

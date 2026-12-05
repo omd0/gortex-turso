@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
@@ -740,7 +740,7 @@ func TestBuiltGenerationDeclaresTheSourceConfigNarrowing(t *testing.T) {
 
 	rows, err := store.AtGeneration(generationID).ProducerStates()
 	require.NoError(t, err)
-	var config store_sqlite.ProducerCompleteness
+	var config store_turso.ProducerCompleteness
 	var found bool
 	for _, row := range rows {
 		if row.Producer == string(graphview.CapSourceConfig) {
@@ -759,13 +759,13 @@ func TestBuiltGenerationDeclaresTheSourceConfigNarrowing(t *testing.T) {
 
 	// The other half of the claim: nothing moved the narrowing onto
 	// resolution, because there is no residual reader to declare there.
-	var resolution store_sqlite.ProducerCompleteness
+	var resolution store_turso.ProducerCompleteness
 	for _, row := range rows {
 		if row.Producer == string(graphview.CapResolutionLocal) {
 			resolution = row
 		}
 	}
-	assert.Equal(t, store_sqlite.ProducerStateComplete, resolution.State)
+	assert.Equal(t, store_turso.ProducerStateComplete, resolution.State)
 	assert.Empty(t, resolution.Reason)
 }
 

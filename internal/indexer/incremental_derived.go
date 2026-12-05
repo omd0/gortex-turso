@@ -7,7 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/entrypoints"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reach"
 	"github.com/zzet/gortex/internal/resolver"
 )
@@ -85,7 +85,7 @@ type IncrementalDerivedReport struct {
 	// set beside the pass's wall time, it says whether a slow pass worked or
 	// waited.
 	PassCPUMs       map[string]int64
-	PassWrites      map[string]store_sqlite.VFSIOSplit
+	PassWrites      map[string]store_turso.VFSIOSplit
 	FrameworkMs     int64
 	ExternalCallsMs int64
 	CrossRepoMs     int64
@@ -262,7 +262,7 @@ func (mi *MultiIndexer) runIncrementalDerivedPassesWithPriorTopologyHeld(
 	report.PassFaults = map[string]int64{}
 	faultsAt, cpuAt := editDeltaProcessIO(), processCPUTime()
 	writesAt := mi.writeCounterMark()
-	report.PassWrites = make(map[string]store_sqlite.VFSIOSplit)
+	report.PassWrites = make(map[string]store_turso.VFSIOSplit)
 	notePassFaults := func(pass string) {
 		now, cpu := editDeltaProcessIO(), processCPUTime()
 		writes := mi.writeCounterMark()

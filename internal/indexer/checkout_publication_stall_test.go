@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A checkout whose every build is torn by the moving tree publishes nothing.
@@ -145,7 +145,7 @@ func TestCheckoutCycleFailureClass(t *testing.T) {
 		err  error
 		want string
 	}{
-		{fmt.Errorf("indexer: per-file delta pass: %w", store_sqlite.ErrCatalogStaleGuard), "catalog_guard"},
+		{fmt.Errorf("indexer: per-file delta pass: %w", store_turso.ErrCatalogStaleGuard), "catalog_guard"},
 		{&DirtySnapshotChangedError{GenerationID: 4}, "working_tree_moved"},
 		{errCheckoutUnsettled, "working_tree_moved"},
 		{fmt.Errorf("flip: %w", errRouteMoved), "route_moved"},
@@ -257,7 +257,7 @@ func TestAnImportInBatchesIsNotAPublicationStall(t *testing.T) {
 // Each way a cycle can end, folded into the run: what counts, under which
 // reason, what ends the run, and what leaves it alone.
 func TestPublicationOutcomeClassifiesEveryCycleEnding(t *testing.T) {
-	failed := fmt.Errorf("indexer: per-file delta pass: %w", store_sqlite.ErrCatalogStaleGuard)
+	failed := fmt.Errorf("indexer: per-file delta pass: %w", store_turso.ErrCatalogStaleGuard)
 	for _, tc := range []struct {
 		name   string
 		out    CheckoutCycle

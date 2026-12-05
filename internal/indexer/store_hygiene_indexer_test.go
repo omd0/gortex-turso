@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -24,7 +24,7 @@ import (
 // store (the only backend with sidecar tables) for the two repos in repos.
 // Returns the indexer and the store so a test can read the persisted
 // sidecars directly.
-func newSqliteMultiIndexer(t *testing.T, repos []config.RepoEntry) (*MultiIndexer, *store_sqlite.Store) {
+func newSqliteMultiIndexer(t *testing.T, repos []config.RepoEntry) (*MultiIndexer, *store_turso.Store) {
 	t.Helper()
 	tmpCfg := filepath.Join(t.TempDir(), "config.yaml")
 	gc := &config.GlobalConfig{Repos: repos}
@@ -33,7 +33,7 @@ func newSqliteMultiIndexer(t *testing.T, repos []config.RepoEntry) (*MultiIndexe
 	cm, err := config.NewConfigManager(tmpCfg)
 	require.NoError(t, err)
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -108,7 +108,7 @@ func TestLoneRepo_PersistsMtimesUnderItsOwnPrefix(t *testing.T) {
 // authoritative ReplaceFileMtimes), not just at the end. Every other method
 // is the embedded on-disk store.
 type mtimeCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	bulkCalls atomic.Int64
 }
 
@@ -135,7 +135,7 @@ func TestFullIndex_PersistsMtimesIncrementallyOnDiskPath(t *testing.T) {
 			fmt.Sprintf("package main\n\nfunc F%d() {}\n", i))
 	}
 
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	s := &mtimeCountingStore{Store: base}
@@ -174,7 +174,7 @@ func TestContentSweep_ReapsEmptiedFilesAndContentlessRepo(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "doc1.txt"), body)
 	writeFile(t, filepath.Join(dir, "doc2.txt"), body)
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

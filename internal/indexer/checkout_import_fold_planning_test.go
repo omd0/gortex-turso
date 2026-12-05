@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestImportFoldPlanningRestoresFallbackAndDeclineOwnership(t *testing.T) {
@@ -132,7 +132,7 @@ func TestImportFoldPlanningRestoresFallbackAndDeclineOwnership(t *testing.T) {
 				t.Fatal("declined preparation changed the routed chain")
 			}
 			for _, generation := range f.generations() {
-				if generation.State == store_sqlite.ViewGenerationBuilding {
+				if generation.State == store_turso.ViewGenerationBuilding {
 					t.Fatalf("preparation left an unfinished generation %d", generation.GenerationID)
 				}
 			}

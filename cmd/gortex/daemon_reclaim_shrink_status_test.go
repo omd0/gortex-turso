@@ -10,14 +10,14 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The retirement reclaim-wait counters, the bulk-window overrides and the
 // incremental shrink's counters reach the status payload and render on the
 // storage block.
 func TestStatusRendersTheRetirementWaitAndShrinkCounters(t *testing.T) {
-	reclaim := walReclaimStatus(store_sqlite.WALReclaimStats{
+	reclaim := walReclaimStatus(store_turso.WALReclaimStats{
 		ThresholdBytes: 256 << 20, RetirementWaits: 7, RetirementWaitTimeouts: 2, LeaseOverrides: 4,
 		ShrinkInPlaceResets: 1, ShrinkSlices: 150, ShrinkBytes: 3 << 30, ShrinkSliceHoldMax: 260 * time.Millisecond,
 	})
@@ -47,7 +47,7 @@ func TestStatusRendersTheRetirementWaitAndShrinkCounters(t *testing.T) {
 // use.
 func TestExactStatusChecksAndRepairsTheRowCounters(t *testing.T) {
 	ctx := context.Background()
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "counters.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "counters.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

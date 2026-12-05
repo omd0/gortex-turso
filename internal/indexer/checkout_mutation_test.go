@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -86,7 +86,7 @@ func TestCheckoutMutationPublishesOnlyDirtyLayerAndPreservesPinnedView(t *testin
 	if err := m.Prepare(t.Context()); err != nil {
 		t.Fatalf("prepare must be idempotent before refresh: %v", err)
 	}
-	if route := f.route(); route.State != store_sqlite.RoutePending || route.DirtyGenerationID != 0 || route.CommitGenerationID != before.CommitGenerationID {
+	if route := f.route(); route.State != store_turso.RoutePending || route.DirtyGenerationID != 0 || route.CommitGenerationID != before.CommitGenerationID {
 		t.Fatalf("old exact route remained visible while source is changing: %+v", route)
 	}
 	if _, found := f.generation(before.DirtyGenerationID); !found {
@@ -100,7 +100,7 @@ func TestCheckoutMutationPublishesOnlyDirtyLayerAndPreservesPinnedView(t *testin
 	if out.CommitGenerationID != before.CommitGenerationID || out.DirtyGenerationID == before.DirtyGenerationID || !out.DirtyBuilt {
 		t.Fatalf("unexpected mutation rebuild: %+v", out)
 	}
-	if route := f.route(); route.State != store_sqlite.RouteActive || route.DirtyGenerationID != out.DirtyGenerationID {
+	if route := f.route(); route.State != store_turso.RouteActive || route.DirtyGenerationID != out.DirtyGenerationID {
 		t.Fatalf("successful refresh did not leave exact route: %+v", route)
 	}
 	primaryAfter, err := os.ReadFile(filepath.Join(f.primary, "helper.go"))
@@ -186,7 +186,7 @@ func TestCheckoutMutationCanceledRefreshLeavesPendingAndSignalsRetry(t *testing.
 		t.Fatalf("refresh: %v", err)
 	}
 	m.Close()
-	if route := f.route(); route.State != store_sqlite.RoutePending {
+	if route := f.route(); route.State != store_turso.RoutePending {
 		t.Fatalf("failed refresh became active: %+v", route)
 	}
 	c.mu.Lock()

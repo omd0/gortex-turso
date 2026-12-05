@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // exitCopyProbe is a copy primitive that leaves the build the way one exit
@@ -35,7 +35,7 @@ func (p *exitCopyProbe) CopyPayloadGeneration(ctx context.Context, from, to int6
 // A window that is opened must be closed on EVERY way out of the build.
 //
 // The store's generation window pins one writer connection and disables that
-// connection's automatic checkpoints (store_sqlite/bulk_load.go,
+// connection's automatic checkpoints (store_turso/bulk_load.go,
 // BeginGenerationBulkLoad), so a leaked window is a pinned writer in front of
 // an unbounded WAL that no later caller owns: EndGenerationBulkLoad is inert
 // for anybody else, and FlushBulk now deliberately declines to adopt it, so
@@ -150,7 +150,7 @@ func TestGenerationBulkBracketClosesOnEveryExitPath(t *testing.T) {
 func TestClaimedDedicatedBaseFailsClosedOnAPopulatedGeneration(t *testing.T) {
 	builder, request, claim, logs := claimedCopyFixture(t)
 	indexGenerationZero(t, builder, request)
-	populated := fmt.Errorf("%w: generation %d", store_sqlite.ErrGenerationBulkLoadPopulated, claim.GenerationID)
+	populated := fmt.Errorf("%w: generation %d", store_turso.ErrGenerationBulkLoadPopulated, claim.GenerationID)
 	loader := &bulkLoadProbe{fail: populated}
 	probe := &copyProbe{store: builder.Store, bulk: loader}
 
@@ -162,7 +162,7 @@ func TestClaimedDedicatedBaseFailsClosedOnAPopulatedGeneration(t *testing.T) {
 	if route, reason := claimedRoute(t, logs); route != "copy_generation_zero" {
 		t.Fatalf("route = %q (%s), want the copy plan so the refusal is actually exercised", route, reason)
 	}
-	if !errors.Is(err, store_sqlite.ErrGenerationBulkLoadPopulated) {
+	if !errors.Is(err, store_turso.ErrGenerationBulkLoadPopulated) {
 		t.Fatalf("build error = %v, want the populated-generation refusal to fail the build", err)
 	}
 	if len(probe.calls) != 0 {
@@ -215,7 +215,7 @@ func TestClaimedDedicatedBaseCopiesThroughAnUnavailableBulkWindow(t *testing.T) 
 // so a bracket closed the second way would put that wait inside the publish
 // window.
 //
-// Both arms run against *store_sqlite.Store itself, in the same test, over the
+// Both arms run against *store_turso.Store itself, in the same test, over the
 // same shape of payload: arm one is the production bracket, arm two is the
 // control that proves the observable can tell the doors apart (a test where
 // the log is never truncated by anybody would pass with either door).
@@ -341,7 +341,7 @@ func TestAnIndexPassFlushLeavesAGenerationBulkWindowToItsOwner(t *testing.T) {
 // The rows go to generation zero on purpose: the window is store-global, so
 // the payload it brackets need not be the generation it names, and leaving the
 // reserved generation empty is what lets both arms open a window over it.
-func writeBracketProbeRows(store *store_sqlite.Store, repoPrefix, tag string) error {
+func writeBracketProbeRows(store *store_turso.Store, repoPrefix, tag string) error {
 	nodes := make([]*graph.Node, 0, 512)
 	for i := range 512 {
 		id := fmt.Sprintf("%s/bracket_%s_%04d.go", repoPrefix, tag, i)

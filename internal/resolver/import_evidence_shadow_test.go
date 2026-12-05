@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
 
@@ -163,7 +163,7 @@ func TestImportEvidence_ModuleLoaderLocalsKeepBinding(t *testing.T) {
 					var store graph.Store
 					if backend == "sqlite" {
 						rawNodes, rawEdges := extractRawSources(t, files)
-						sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						defer sq.Close()
 						sq.AddBatch(rawNodes, rawEdges)
@@ -274,7 +274,7 @@ func TestImportEvidence_LexicalShadowSurvivesSQLite(t *testing.T) {
 		"a/one.ts":    "export function work() { return 1 }",
 		"app/main.ts": "import { work } from '../a/one'\nexport function run(work) { return work() }\n",
 	})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
 	store.AddBatch(g.AllNodes(), g.AllEdges())
@@ -364,7 +364,7 @@ func TestImportEvidence_CollapsedSameLineNormalization(t *testing.T) {
 						}
 					}
 					require.True(t, hasCollision, "expected raw colliding EdgeCalls for SQLite dedup test")
-					sq, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					sq, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					defer sq.Close()
 					sq.AddBatch(rawNodes, rawEdges)

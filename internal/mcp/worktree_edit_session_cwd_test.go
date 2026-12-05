@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -35,10 +35,10 @@ import (
 func retireRoute(t *testing.T, stack *viewStack) {
 	t.Helper()
 	require.NoError(t, stack.srv.materializer.Catalog.UpsertCheckoutRoute(
-		context.Background(), store_sqlite.CheckoutRoute{
+		context.Background(), store_turso.CheckoutRoute{
 			CheckoutID: viewTestWorktree,
 			GraphID:    stack.graphID,
-			State:      store_sqlite.RouteRetired,
+			State:      store_turso.RouteRetired,
 		}))
 }
 

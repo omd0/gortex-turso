@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -18,7 +18,7 @@ import (
 // in every way git distinguishes: a staged modification, an unstaged one, an
 // unstaged deletion, a staged rename, and an untracked add. The returned
 // directory is the checkout the dirty layer describes.
-func builderDirtyCheckout(t *testing.T, store *store_sqlite.Store) string {
+func builderDirtyCheckout(t *testing.T, store *store_turso.Store) string {
 	t.Helper()
 	builderIsolateGit(t)
 	repoDir := builderTempDir(t, "checkout")
@@ -318,7 +318,7 @@ func Sneaked() {
 	if err != nil || !found {
 		t.Fatalf("read generation %d: found=%v err=%v", generationID, found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationFailed {
+	if row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("generation %d is %s, want failed (a torn build is never servable nor a chain parent)", generationID, row.State)
 	}
 	if row.PublishedAt != 0 {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"testing"
 )
 
@@ -25,7 +25,7 @@ func TestLayerCacheRefreshesCommittedCorrectionBeforeFinish(t *testing.T) {
 	first := open()
 	require.Equal(t, first.inputRevision, first.masksOnly().withHandle(store.AtGeneration(dirty)).inputRevision)
 	epoch := store.GenerationCorrectionEpoch(dirty)
-	correction, err := store.BeginDerivedCorrection(ctx, store_sqlite.DerivedCorrectionRequest{GenerationID: dirty, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := store.BeginDerivedCorrection(ctx, store_turso.DerivedCorrectionRequest{GenerationID: dirty, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(ctx, []string{stackKeeperID}, []*graph.Edge{{From: stackKeeperID, To: stackNewID, Kind: graph.EdgeAccessesField, FilePath: stackKeepFile, Line: 6}}, nil))
 	require.Equal(t, epoch, store.GenerationCorrectionEpoch(dirty), "test must reopen before Finish")
@@ -60,7 +60,7 @@ func TestLayerCacheOwnRevisionIgnoresUnrelatedWrites(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.SetFileMetas("repo", []graph.FileMetaRow{{FilePath: "base.go", ContentHash: "base"}}))
 	// A correction in another actual positive generation is irrelevant too.
-	correction, err := store.BeginDerivedCorrection(ctx, store_sqlite.DerivedCorrectionRequest{GenerationID: commit, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := store.BeginDerivedCorrection(ctx, store_turso.DerivedCorrectionRequest{GenerationID: commit, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	require.NoError(t, correction.ReplaceSourceEdges(ctx, []string{stackKeeperID}, nil, nil))
 	require.Equal(t, key, layerCacheKeyFor(store, dirty, row))
@@ -79,13 +79,13 @@ func TestLayerCacheRetryOneCorrectionDuringLoad(t *testing.T) {
 	ctx := t.Context()
 	store := openStackStore(t, "layer-cache-racing-chunk")
 	_, dirty := seedRoutedStack(t, store)
-	correction, err := store.BeginDerivedCorrection(ctx, store_sqlite.DerivedCorrectionRequest{GenerationID: dirty, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := store.BeginDerivedCorrection(ctx, store_turso.DerivedCorrectionRequest{GenerationID: dirty, Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	row, found, err := store.Catalog().GetViewGeneration(ctx, dirty)
 	require.NoError(t, err)
 	require.True(t, found)
 	calls := 0
-	loader := func(ctx context.Context, h *store_sqlite.Store) (*GenerationLayer, error) {
+	loader := func(ctx context.Context, h *store_turso.Store) (*GenerationLayer, error) {
 		calls++
 		layer, err := NewGenerationLayerContext(ctx, h)
 		if calls == 1 {
@@ -114,7 +114,7 @@ func TestLayerCacheStaleRetryBoundCancellationAndOtherError(t *testing.T) {
 			defer cancel()
 			unrelated := errors.New("read failed")
 			calls := 0
-			loader := func(context.Context, *store_sqlite.Store) (*GenerationLayer, error) {
+			loader := func(context.Context, *store_turso.Store) (*GenerationLayer, error) {
 				calls++
 				if mode == "canceled" {
 					cancel()
@@ -146,11 +146,11 @@ func TestLayerCacheHitPreservesNonPathCanonicalIdentityClaim(t *testing.T) {
 	const id = "contract::http::GET::/same"
 	const path = "repo/route.go"
 	store.AddNode(&graph.Node{ID: id, Kind: graph.KindContract, RepoPrefix: "repo", FilePath: "repo/lower.go", Name: "lower"})
-	generation, err := store.Catalog().CreateViewGeneration(ctx, store_sqlite.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "claim-cache-fixture", GenerationKind: "dedicated", TreeOID: "tree", ConfigHash: "policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1})
+	generation, err := store.Catalog().CreateViewGeneration(ctx, store_turso.ViewGeneration{OwnerKind: "dedicated_graph", GraphID: "claim-cache-fixture", GenerationKind: "dedicated", TreeOID: "tree", ConfigHash: "policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1})
 	require.NoError(t, err)
 	handle := store.AtGeneration(generation)
 	handle.AddNode(&graph.Node{ID: id, Kind: graph.KindContract, RepoPrefix: "repo", FilePath: path, Name: "upper"})
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: path, Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "repo", FilePath: path, Mode: store_turso.OwnershipReplace}}))
 	require.NoError(t, handle.SetNodeIdentityReplacements([]string{id}))
 	require.NoError(t, store.PublishPayloadGeneration(ctx, generation, 2))
 	row, found, err := store.Catalog().GetViewGeneration(ctx, generation)

@@ -15,13 +15,14 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 type pointEditWriteFixture struct {
 	root    string
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	passive *sql.DB
 	mi      *MultiIndexer
 	sources map[string]string
@@ -56,7 +57,7 @@ func newPointEditWriteFixture(tb testing.TB, logger *zap.Logger) *pointEditWrite
 	}
 	path := filepath.Join(tb.TempDir(), "writes.sqlite")
 	var err error
-	f.store, err = store_sqlite.Open(path)
+	f.store, err = store_turso.Open(path)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { require.NoError(tb, f.store.Close()) })
 	cfg := &config.GlobalConfig{Repos: []config.RepoEntry{{Name: "fixture", Path: f.root}}}
@@ -70,7 +71,7 @@ func newPointEditWriteFixture(tb testing.TB, logger *zap.Logger) *pointEditWrite
 	results, err := f.mi.IndexAll()
 	require.NoError(tb, err)
 	require.Empty(tb, results["fixture"].FailedFiles)
-	f.passive, err = sql.Open("sqlite", path)
+	f.passive, err = tursotest.Open(path)
 	require.NoError(tb, err)
 	f.passive.SetMaxOpenConns(1)
 	tb.Cleanup(func() { require.NoError(tb, f.passive.Close()) })
@@ -128,13 +129,13 @@ func BenchmarkPointEditWrites(b *testing.B) {
 				// original outside both the timed interval and counter samples.
 				b.ResetTimer()
 				b.StopTimer()
-				var totals store_sqlite.VFSIOSplit
+				var totals store_turso.VFSIOSplit
 				for i := 0; i < b.N; i++ {
-					before := store_sqlite.WriteMark()
+					before := store_turso.WriteMark()
 					b.StartTimer()
 					f.edit(b, name, modified)
 					f.checkpoint(b)
-					d := store_sqlite.WriteMark().Since(before)
+					d := store_turso.WriteMark().Since(before)
 					b.StopTimer()
 					totals = addVFSIOSplit(totals, d)
 					f.edit(b, name, original)
@@ -169,12 +170,12 @@ func TestPointEditRowBudget(t *testing.T) {
 	require.Equal(t, 1000, incoming)
 	for _, name := range []string{"hub.go", "leaf00.go"} {
 		t.Run(name, func(t *testing.T) {
-			before := store_sqlite.WriteMark()
+			before := store_turso.WriteMark()
 			f.edit(t, name, f.sources[name])
-			require.Zero(t, store_sqlite.WriteMark().Since(before).Rows.Total(), "same bytes must not rewrite payload rows")
-			before = store_sqlite.WriteMark()
+			require.Zero(t, store_turso.WriteMark().Since(before).Rows.Total(), "same bytes must not rewrite payload rows")
+			before = store_turso.WriteMark()
 			f.edit(t, name, pointEditText(f.sources[name], "", "add_func"))
-			rows := store_sqlite.WriteMark().Since(before).Rows.Total()
+			rows := store_turso.WriteMark().Since(before).Rows.Total()
 			t.Logf("add_func direct rows: %d", rows)
 			f.edit(t, name, f.sources[name])
 			f.checkpoint(t)
@@ -241,7 +242,7 @@ func TestPointEditWriteTelemetryFieldsAndLineBudget(t *testing.T) {
 	}
 	// No new info event was added: set-reindex detail is inline on these phases.
 	require.Equal(t, 1, seen["graph patch complete"])
-	require.Zero(t, logs.FilterMessage("store_sqlite: reindex writes").Len())
+	require.Zero(t, logs.FilterMessage("store_turso: reindex writes").Len())
 }
 func assertWriteFields(t *testing.T, fields map[string]any, prefix string) {
 	t.Helper()

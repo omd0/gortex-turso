@@ -10,7 +10,7 @@
 // Routing:
 //
 //   - When the backing graph.Store implements graph.PageRanker
-//     (today only store_sqlite), the analyzer delegates to the
+//     (today only store_turso), the analyzer delegates to the
 //     engine-native parallel implementation (Ligra-based). Saves
 //     the per-call cost of a fresh Go-side power iteration.
 //
@@ -218,7 +218,7 @@ func parseKindFilter(in string) []graph.NodeKind {
 
 // handleAnalyzeLouvain returns the Louvain partitioning of the
 // graph. When the backing store implements graph.CommunityDetector
-// (today only store_sqlite), the partitioning is delegated to the
+// (today only store_turso), the partitioning is delegated to the
 // engine-native implementation and threaded through the existing
 // label / hub / cohesion / parent post-processing
 // (analysis.DetectCommunitiesLouvainBackend) so the response is

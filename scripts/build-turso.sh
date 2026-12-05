@@ -45,4 +45,8 @@ export CXX=${TURSO_BUILD_CXX:-/usr/bin/g++}
 )
 library_dir="$src/target/debug"
 bash "$script_dir/check-turso-native-fts.sh" "$library_dir"
+(
+    cd -- "$script_dir/.."
+    GORTEX_TURSO_TEST_LIBRARY_DIR="$library_dir" go test -race -count=1 ./internal/tursonative
+)
 printf 'TURSO_LIBRARY=%s/libturso_sync_sdk_kit.so\n' "$library_dir"

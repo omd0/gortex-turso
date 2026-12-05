@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -67,18 +67,18 @@ func (c *CheckoutCoordinator) inlineFoldBudget() time.Duration {
 // edit takes the existing direct-build fallback, without starting a monolithic
 // copy beside the active fold. The admitted stepped copy keeps its budget.
 func (c *CheckoutCoordinator) copyChainInline() chainCopier {
-	return func(ctx context.Context, oldestFirst []int64, to int64) (store_sqlite.GenerationCopyCounts, func(context.Context, bool), error) {
+	return func(ctx context.Context, oldestFirst []int64, to int64) (store_turso.GenerationCopyCounts, func(context.Context, bool), error) {
 		// The caller's context carries the budget (foldInlineAtCap).
 		backend := c.foldBackend()
 		fold, err := backend.BeginChainFold(ctx, oldestFirst, to, c.checkoutID+"/inline")
 
 		if err != nil {
-			return store_sqlite.GenerationCopyCounts{}, nil, err
+			return store_turso.GenerationCopyCounts{}, nil, err
 		}
 		_, _, err = runChainFoldSteps(ctx, fold, backend.StepRetryable, nil)
-		var counts store_sqlite.GenerationCopyCounts
+		var counts store_turso.GenerationCopyCounts
 		if stepped, ok := fold.(interface {
-			Counts() (store_sqlite.GenerationCopyCounts, int, int)
+			Counts() (store_turso.GenerationCopyCounts, int, int)
 		}); ok {
 			counts, _, _ = stepped.Counts()
 		}
@@ -111,7 +111,7 @@ func (c *CheckoutCoordinator) afterFoldCopy(ctx context.Context, to int64) error
 // the inline budget, and only a fold that passed the check is published. The
 // background check is scheduled as the second line. It returns the fold (0
 // when it was refused, failed its check or ran out of budget).
-func (c *CheckoutCoordinator) foldInlineAtCap(ctx context.Context, commit, root store_sqlite.ViewGeneration, top int64, what string) int64 {
+func (c *CheckoutCoordinator) foldInlineAtCap(ctx context.Context, commit, root store_turso.ViewGeneration, top int64, what string) int64 {
 	budget := c.inlineFoldBudget()
 	started := time.Now()
 	members := c.dirtyChainMembers(ctx, top)

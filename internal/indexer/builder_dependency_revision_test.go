@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"go.uber.org/zap"
@@ -31,7 +31,7 @@ func TestDependencyRevisionGenerationKeysPreserveLegacyAndDifferentiateOutput(t 
 	if first == second {
 		t.Fatal("different revisions share key")
 	}
-	row := store_sqlite.ViewGeneration{OwnerKind: identity.OwnerKind, GraphID: identity.GraphID, LayerID: identity.LayerID, CheckoutID: identity.CheckoutID, GenerationKind: identity.GenerationKind,
+	row := store_turso.ViewGeneration{OwnerKind: identity.OwnerKind, GraphID: identity.GraphID, LayerID: identity.LayerID, CheckoutID: identity.CheckoutID, GenerationKind: identity.GenerationKind,
 		BaseGenerationID: identity.BaseGenerationID, LowerViewFingerprint: identity.LowerViewFingerprint, TreeOID: identity.TreeOID, ProvenanceCommitOID: identity.ProvenanceCommitOID,
 		ConfigHash: identity.ConfigHash, ExtractorVersions: identity.ExtractorVersions, ResolverVersion: identity.ResolverVersion, DependencyRevision: identity.DependencyRevision}
 	if got := generationRowKey(row); got != second {
@@ -98,18 +98,18 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 		git("-c", "user.name=Private Test", "-c", "user.email=private@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", message)
 		return git("rev-parse", "HEAD^{tree}")
 	}
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
-		GraphID: fixture.Identity.GraphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: fixture.Identity.CheckoutID, Incarnation: "private-incarnation"}, Token: "dependency-authority"})
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
+		GraphID: fixture.Identity.GraphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: fixture.Identity.CheckoutID, Incarnation: "private-incarnation"}, Token: "dependency-authority"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := store_sqlite.DedicatedBaseIdentity{TreeOID: fixture.Identity.TreeOID, ConfigHash: fixture.Identity.ConfigHash,
+	identity := store_turso.DedicatedBaseIdentity{TreeOID: fixture.Identity.TreeOID, ConfigHash: fixture.Identity.ConfigHash,
 		ExtractorVersions: fixture.Identity.ExtractorVersions, ResolverVersion: fixture.Identity.ResolverVersion, DependencyRevision: "cohort-v1:a"}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority, Identity: identity})
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority, Identity: identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-a"})
+	first, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	if err != nil || id != first.GenerationID || report.NodeCount == 0 {
 		t.Fatalf("full id=%d report=%+v err=%v", id, report, err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: first}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: first}); err != nil {
 		t.Fatal(err)
 	}
 	materializer := graphview.Materializer{Store: builder.Store, Catalog: catalog, Leases: graphview.NewLeaseManager(), Logger: zap.NewNop()}
@@ -132,11 +132,11 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 
 	// Arm 1 — a MATCHING-revision parent still supports a real sparse delta.
 	identity.TreeOID = commit("package dedicated\n\nfunc Committed() string { return \"changed\" }\nfunc AddedByDelta() {}\n", "dependency revision delta")
-	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
+	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-b", ExpectedActiveGenerationID: id, BaseGenerationID: id,
+	second, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-b", ExpectedActiveGenerationID: id, BaseGenerationID: id,
 		LayerID: "dependency-delta", LowerViewFingerprint: "dependency-lower-a"})
 	if err != nil {
 		t.Fatal(err)
@@ -154,10 +154,10 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	if builder.Store.AtGeneration(deltaID).GetNode(fixture.RepoPrefix+"/base.go::AddedByDelta") == nil {
 		t.Fatal("delta parser payload missing")
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: second}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: second}); err != nil {
 		t.Fatal(err)
 	}
-	ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "ignored-ready", ExpectedActiveGenerationID: deltaID})
+	ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "ignored-ready", ExpectedActiveGenerationID: deltaID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,11 +169,11 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	// Arm 2 — a CHANGED revision is published as a full root, not as a delta.
 	identity.TreeOID = commit("package dedicated\n\nfunc Committed() string { return \"rerooted\" }\nfunc AddedByRoot() {}\n", "dependency revision reroot")
 	identity.DependencyRevision = "cohort-v1:b"
-	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
+	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	third, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-c", ExpectedActiveGenerationID: deltaID})
+	third, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-c", ExpectedActiveGenerationID: deltaID})
 	if err != nil || third.BaseGenerationID != 0 {
 		t.Fatalf("changed revision did not claim a full root: claim=%+v err=%v", third, err)
 	}
@@ -189,7 +189,7 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	if builder.Store.AtGeneration(rootID).GetNode(fixture.RepoPrefix+"/base.go::AddedByRoot") == nil {
 		t.Fatal("rerooted parser payload missing")
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: third}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: third}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -198,11 +198,11 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	// candidate), so this guard is reachable production code and the builder
 	// must refuse it.
 	identity.TreeOID = commit("package dedicated\n\nfunc Committed() string { return \"forbidden\" }\nfunc AddedByForbiddenDelta() {}\n", "dependency revision forbidden composition")
-	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
+	desire, err = catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: identity})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mismatched, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-d", ExpectedActiveGenerationID: rootID,
+	mismatched, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, AttemptToken: "dependency-d", ExpectedActiveGenerationID: rootID,
 		BaseGenerationID: id, LayerID: "dependency-mismatch", LowerViewFingerprint: "dependency-lower-mismatch"})
 	if err != nil || mismatched.BaseGenerationID != id {
 		t.Fatalf("catalog refused the mismatched reservation, so the guard would be dead code: claim=%+v err=%v", mismatched, err)
@@ -211,14 +211,14 @@ func TestDependencyRevisionClaimedFullAndDeltaOutput(t *testing.T) {
 	refusedID, refusedReport, err := builder.BuildClaimedDedicatedDelta(ctx, ClaimedDedicatedDeltaRequest{Claim: mismatched,
 		Base: commitLayerBase{Reader: lower.Reader, corpus: builder.Store.AtGeneration(id)}, BaseTreeOID: fixture.Identity.TreeOID,
 		RepoDir: fixture.RootPath, RootPath: fixture.RootPath, WorkspaceID: fixture.WorkspaceID, ProjectID: fixture.ProjectID})
-	if !errors.Is(err, errDedicatedDeltaParentRevision) || !errors.Is(err, store_sqlite.ErrDedicatedBaseCandidate) {
+	if !errors.Is(err, errDedicatedDeltaParentRevision) || !errors.Is(err, store_turso.ErrDedicatedBaseCandidate) {
 		t.Fatalf("mismatched-revision parent extended the chain: id=%d report=%+v err=%v", refusedID, refusedReport, err)
 	}
 	if refusedID != 0 || refusedReport.Coalesced || refusedReport.NodeCount != 0 {
 		t.Fatalf("refusal still produced output: id=%d report=%+v", refusedID, refusedReport)
 	}
 	refusedRow, found, err := catalog.GetViewGeneration(ctx, mismatched.GenerationID)
-	if err != nil || !found || refusedRow.State != store_sqlite.ViewGenerationBuilding {
+	if err != nil || !found || refusedRow.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("refused reservation was published: row=%+v found=%v err=%v", refusedRow, found, err)
 	}
 	if len(builder.Store.AtGeneration(mismatched.GenerationID).AllNodes()) != 0 {

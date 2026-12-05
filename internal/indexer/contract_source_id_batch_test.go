@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractSourceIDsUseBoundedWritePagesWithFullProofParity(t *testing.T) {
@@ -23,9 +23,9 @@ func TestContractSourceIDsUseBoundedWritePagesWithFullProofParity(t *testing.T) 
 	}
 	e := completedNameEvidence(t, core)
 	e.ledger = newContractUnitLedger()
-	before := store_sqlite.WriteTransactionsBegun()
+	before := store_turso.WriteTransactionsBegun()
 	got := e.GetNodesByIDs(append(append([]string(nil), ids...), ids[0], "a/missing.go::Absent"))
-	writes := store_sqlite.WriteTransactionsBegun() - before
+	writes := store_turso.WriteTransactionsBegun() - before
 	require.NoError(t, e.err)
 	require.Equal(t, want, got, "all selected node fields and nested metadata survive")
 	require.Equal(t, int64(3), writes, "257 selected nodes use the existing128-row write pages, not257 transactions")
@@ -59,11 +59,11 @@ func TestContractSourceIDBatchKeepsScratchShapeAndInputSeparation(t *testing.T) 
 	e.AddNode(first[id])
 	require.NoError(t, e.err)
 	reads := len(e.ledger.reads)
-	before := store_sqlite.WriteTransactionsBegun()
+	before := store_turso.WriteTransactionsBegun()
 	second := e.GetNodesByIDs([]string{id})
 	require.NoError(t, e.err)
 	require.Equal(t, "private current shape", second[id].Meta["shape"])
-	require.Equal(t, before, store_sqlite.WriteTransactionsBegun(), "scratch hit needs no import write")
+	require.Equal(t, before, store_turso.WriteTransactionsBegun(), "scratch hit needs no import write")
 	require.Len(t, e.ledger.reads, reads, "private derived shape must not become selected-core input")
 	require.Equal(t, "old core shape", core.GetNode(id).Meta["shape"])
 }

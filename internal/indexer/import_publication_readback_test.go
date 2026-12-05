@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A published fold's catalog readback is not a payload mutation. Park at the
@@ -16,7 +16,7 @@ import (
 // require foreground admission plus SQL before the readback can return.
 func TestImportFoldPublishedReadbackDoesNotHoldLane(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
-	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	id, _, err := f.c.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: f.request.Identity.OwnerKind, GraphID: f.request.Identity.GraphID,
 		CheckoutID: f.request.Identity.CheckoutID, GenerationKind: DirtyLayerGenerationKind,
 		TreeOID: f.request.Identity.TreeOID, ConfigHash: f.request.Identity.ConfigHash,
@@ -74,7 +74,7 @@ func TestImportFoldPublishedReadbackDoesNotHoldLane(t *testing.T) {
 			row, found, readErr := f.c.catalog.GetViewGeneration(ctx, id)
 			if readErr != nil {
 				err = readErr
-			} else if !found || row.State != store_sqlite.ViewGenerationReady {
+			} else if !found || row.State != store_turso.ViewGenerationReady {
 				err = errors.New("published fold readback is not ready")
 			}
 		}
@@ -86,7 +86,7 @@ func TestImportFoldPublishedReadbackDoesNotHoldLane(t *testing.T) {
 		t.Fatal("publication readback was not reached")
 	}
 	row, found, err := f.c.catalog.GetViewGeneration(t.Context(), id)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationReady {
+	if err != nil || !found || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("parked published payload: %+v/%v", row, err)
 	}
 	probe, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -125,7 +125,7 @@ func TestImportRoutePrewarmAdmitsForegroundAndRetainsGuards(t *testing.T) {
 			if !found || !servableGeneration(parent.State) {
 				t.Fatal("initial route has no ready payload")
 			}
-			id, _, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+			id, _, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 				OwnerKind: parent.OwnerKind, GraphID: parent.GraphID, LayerID: parent.LayerID,
 				CheckoutID: parent.CheckoutID, GenerationKind: parent.GenerationKind,
 				BaseGenerationID: parent.BaseGenerationID, LowerViewFingerprint: "prewarm-candidate",
@@ -180,7 +180,7 @@ func TestImportRoutePrewarmAdmitsForegroundAndRetainsGuards(t *testing.T) {
 				}
 				release()
 			})
-			go func() { defer close(finished); done <- c.flip(ctx, &route, store_sqlite.RouteSlotDirty, id) }()
+			go func() { defer close(finished); done <- c.flip(ctx, &route, store_turso.RouteSlotDirty, id) }()
 			select {
 			case <-entered:
 			case <-time.After(5 * time.Second):
@@ -202,9 +202,9 @@ func TestImportRoutePrewarmAdmitsForegroundAndRetainsGuards(t *testing.T) {
 			}
 			switch mode {
 			case "stale_route":
-				err := f.catalog.FlipCheckoutRouteSlot(t.Context(), store_sqlite.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID,
-					Slot: store_sqlite.RouteSlotDirty, GenerationID: before.DirtyGenerationID,
-					ExpectedRouteEpoch: before.RouteEpoch, State: store_sqlite.RouteActive})
+				err := f.catalog.FlipCheckoutRouteSlot(t.Context(), store_turso.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID,
+					Slot: store_turso.RouteSlotDirty, GenerationID: before.DirtyGenerationID,
+					ExpectedRouteEpoch: before.RouteEpoch, State: store_turso.RouteActive})
 				if err != nil {
 					t.Fatal(err)
 				}

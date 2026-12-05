@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -77,9 +77,9 @@ func TestLegacyPrimaryClosureReplayPreservesOrRemovesPersistedConfig(t *testing.
 			require.NoError(t, json.Unmarshal(payload, &raw))
 			require.NotContains(t, raw, "cause", "the payload must exercise legacy cause inference")
 			cleanupID := "retire-primary-closure:" + graph.GraphID
-			require.NoError(t, f.catalog.UpsertCleanupEntry(ctx, store_sqlite.CleanupEntry{
+			require.NoError(t, f.catalog.UpsertCleanupEntry(ctx, store_turso.CleanupEntry{
 				CleanupID: cleanupID, OpaqueTargetIDs: string(payload),
-				Reason: "retire_primary_closure", Phase: store_sqlite.CleanupPhasePending,
+				Reason: "retire_primary_closure", Phase: store_turso.CleanupPhasePending,
 			}))
 
 			previousStore, previousConfig := f.store, f.cm
@@ -90,7 +90,7 @@ func TestLegacyPrimaryClosureReplayPreservesOrRemovesPersistedConfig(t *testing.
 			require.NoError(t, err)
 			require.True(t, found, "close/reopen must retain the actual old journal")
 			require.Equal(t, string(payload), persisted.OpaqueTargetIDs)
-			require.Equal(t, store_sqlite.CleanupPhasePending, persisted.Phase)
+			require.Equal(t, store_turso.CleanupPhasePending, persisted.Phase)
 			reopenedBytes, err := os.ReadFile(f.cfgPath)
 			require.NoError(t, err)
 			require.Equal(t, beforeBytes, reopenedBytes, "reopening must not perform the replay's config mutation")

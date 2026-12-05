@@ -10,7 +10,7 @@ import (
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -93,11 +93,11 @@ func withdrawnWorkingTreeView(t *testing.T, stack *viewStack) *requestView {
 	if err != nil || !found {
 		t.Fatalf("read the fixture route: %v (found=%v)", err, found)
 	}
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       0,
-		State:              store_sqlite.RoutePending,
+		State:              store_turso.RoutePending,
 		ExpectedRouteEpoch: route.RouteEpoch,
 	}); err != nil {
 		t.Fatalf("withdraw the working-tree slot the way clearDirtySlot does: %v", err)
@@ -308,7 +308,7 @@ func TestRoutedWorktreeSelectorStillReadsTheSelectedCheckout(t *testing.T) {
 // which is only reachable past the committed-tree arm.
 func TestTextLaneKeepsUsingTheLiveRootForARoutedCheckout(t *testing.T) {
 	stack := newViewStack(t)
-	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_sqlite.ProducerStateComplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_turso.ProducerStateComplete)
 
 	res, err := stack.callWithView(t, stack.worktreeRoot, "search_text",
 		map[string]any{"query": "func Keeper"}, func(ctx context.Context) (*mcplib.CallToolResult, error) {
@@ -407,11 +407,11 @@ func TestRoutedAnswerIsLabelledWhenTheRouteMovesUnderIt(t *testing.T) {
 
 	// Move the route the way production moves it, through the epoch's own
 	// compare-and-set: 0 -> 1, the checkout's first republication.
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 		ExpectedRouteEpoch: 0,
 	}); err != nil {
 		t.Fatalf("move the route under the request: %v", err)
@@ -499,13 +499,13 @@ func TestRouteDriftIsSafeUnderConcurrentReaders(t *testing.T) {
 	stack := newViewStack(t)
 	ctx := context.Background()
 	catalog := stack.store.Catalog()
-	if err := catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+	if err := catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 		CheckoutID:         viewTestWorktree,
 		GraphID:            stack.graphID,
 		CommitGenerationID: stack.commit,
 		DirtyGenerationID:  stack.dirty,
 		RouteEpoch:         1,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	}); err != nil {
 		t.Fatalf("install the route at a witnessed epoch: %v", err)
 	}
@@ -514,11 +514,11 @@ func TestRouteDriftIsSafeUnderConcurrentReaders(t *testing.T) {
 		t.Fatalf("materialize the routed checkout: %v", err)
 	}
 	defer materialized.Close()
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 		ExpectedRouteEpoch: 1,
 	}); err != nil {
 		t.Fatalf("move the route: %v", err)
@@ -726,11 +726,11 @@ func TestRouteDriftWithdrawsTheExactnessClaim(t *testing.T) {
 			view.rider.Exact, view.rider.FallbackReason)
 	}
 
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 		ExpectedRouteEpoch: materialized.CheckoutRouteEpoch,
 	}); err != nil {
 		t.Fatalf("move the route under the request: %v", err)
@@ -781,11 +781,11 @@ func TestRouteDriftKeepsAnEarlierFallbackReason(t *testing.T) {
 		rider:        rider,
 	}
 
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 		ExpectedRouteEpoch: materialized.CheckoutRouteEpoch,
 	}); err != nil {
 		t.Fatalf("move the route under the request: %v", err)
@@ -831,11 +831,11 @@ func TestRouteDriftWithdrawsExactnessThroughTheMiddleware(t *testing.T) {
 					t.Fatalf("the middleware's own selection was not exact: %q", view.rider.FallbackReason)
 				}
 				if moveTheRoute {
-					if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+					if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 						CheckoutID:         viewTestWorktree,
-						Slot:               store_sqlite.RouteSlotDirty,
+						Slot:               store_turso.RouteSlotDirty,
 						GenerationID:       stack.dirty,
-						State:              store_sqlite.RouteActive,
+						State:              store_turso.RouteActive,
 						ExpectedRouteEpoch: view.materialized.CheckoutRouteEpoch,
 					}); err != nil {
 						t.Fatalf("move the route under the request: %v", err)
@@ -912,11 +912,11 @@ func TestRouteDriftDemotesPastTheAnnotationDedupe(t *testing.T) {
 		{Capability: graphview.CapSourceSnapshot, State: graphview.StateIncomplete},
 	})
 
-	if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         viewTestWorktree,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       stack.dirty,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 		ExpectedRouteEpoch: materialized.CheckoutRouteEpoch,
 	}); err != nil {
 		t.Fatalf("move the route under the request: %v", err)
@@ -973,11 +973,11 @@ func TestRequireExactRefusesAnAnswerReadAcrossARouteMove(t *testing.T) {
 					return mcplib.NewToolResultText(`{}`), nil
 				}
 				if moveTheRoute {
-					if err := catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+					if err := catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 						CheckoutID:         viewTestWorktree,
-						Slot:               store_sqlite.RouteSlotDirty,
+						Slot:               store_turso.RouteSlotDirty,
 						GenerationID:       stack.dirty,
-						State:              store_sqlite.RouteActive,
+						State:              store_turso.RouteActive,
 						ExpectedRouteEpoch: view.materialized.CheckoutRouteEpoch,
 					}); err != nil {
 						t.Errorf("move the route under the request: %v", err)

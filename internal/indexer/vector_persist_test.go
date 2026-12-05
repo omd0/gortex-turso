@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
@@ -41,7 +41,7 @@ def store(value):
 `)
 
 	sqliteDir := t.TempDir()
-	store, err := store_sqlite.Open(filepath.Join(sqliteDir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(sqliteDir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -76,7 +76,7 @@ def store(value):
 }
 
 type vectorPublicationProbeStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	flushStarted  chan struct{}
 	flushRelease  chan struct{}
 	replaceCalled chan struct{}
@@ -87,7 +87,7 @@ type vectorPublicationProbeStore struct {
 	replaceCalls  atomic.Int32
 }
 
-func newVectorPublicationProbeStore(store *store_sqlite.Store) *vectorPublicationProbeStore {
+func newVectorPublicationProbeStore(store *store_turso.Store) *vectorPublicationProbeStore {
 	return &vectorPublicationProbeStore{
 		Store:         store,
 		flushStarted:  make(chan struct{}),
@@ -171,7 +171,7 @@ func TestBulkLoad_PublishesVectorsOnlyAfterDurableFlush(t *testing.T) {
 	t.Setenv("GORTEX_SHADOW_MAX_BYTES", "1073741824")
 	t.Setenv("GORTEX_STREAMING_FLUSH", "0")
 	dir := vectorPersistFixture(t, 1)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	probe := newVectorPublicationProbeStore(base)
@@ -215,7 +215,7 @@ func TestBulkLoad_FlushFailureDoesNotPublishVectors(t *testing.T) {
 	t.Setenv("GORTEX_SHADOW_MAX_BYTES", "1073741824")
 	t.Setenv("GORTEX_STREAMING_FLUSH", "0")
 	dir := vectorPersistFixture(t, 1)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	probe := newVectorPublicationProbeStore(base)
@@ -239,7 +239,7 @@ func TestBulkLoad_NativeVectorFailureFallsBackWithoutReembedding(t *testing.T) {
 	t.Setenv("GORTEX_SHADOW_MAX_BYTES", "1073741824")
 	t.Setenv("GORTEX_STREAMING_FLUSH", "0")
 	dir := vectorPersistFixture(t, 1)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	probe := newVectorPublicationProbeStore(base)
@@ -264,7 +264,7 @@ func TestDirectSQLiteIndexPublishesDelegatedVectorCorpus(t *testing.T) {
 	t.Setenv("GORTEX_SHADOW_MAX_FILES", "0")
 	t.Setenv("GORTEX_STREAMING_FLUSH", "0")
 	dir := vectorPersistFixture(t, 1)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	probe := newVectorPublicationProbeStore(base)
@@ -281,7 +281,7 @@ func TestStreamingFlush_PublishesOneDelegatedVectorCorpus(t *testing.T) {
 	t.Setenv("GORTEX_STREAMING_FLUSH", "1")
 	t.Setenv("GORTEX_STREAMING_CHUNK_SIZE", "1")
 	dir := vectorPersistFixture(t, 2)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	probe := newVectorPublicationProbeStore(base)

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // scopedNodesLight hands handlers nodes with Meta nil. The in-memory graph
@@ -16,9 +16,9 @@ import (
 // handler wrongly converted to the light path passes every in-memory test
 // and fails only against SQLite. These tests therefore run on a real
 // SQLite store.
-func lightProjectionStore(t *testing.T) *store_sqlite.Store {
+func lightProjectionStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "light.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "light.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

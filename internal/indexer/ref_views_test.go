@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/resolver"
 )
@@ -45,8 +45,8 @@ import (
 type refViewFixture struct {
 	t *testing.T
 
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
 
 	// repo is the repository the corpus was indexed from. Its working tree
 	// stays on main for the whole of every test: a ref view exists precisely
@@ -95,7 +95,7 @@ func (f *refViewFixture) writeCatalogIdentity() {
 	ctx := context.Background()
 	now := time.Now().Unix()
 
-	err := f.catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	err := f.catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          f.familyID,
 		CommonDirIdentity: filepath.Join(f.repo, ".git"),
 		State:             reconcile.FamilyStateReady,
@@ -106,16 +106,16 @@ func (f *refViewFixture) writeCatalogIdentity() {
 		f.t.Fatalf("upsert family: %v", err)
 	}
 
-	err = f.catalog.AllocateCheckout(ctx, store_sqlite.Checkout{
+	err = f.catalog.AllocateCheckout(ctx, store_turso.Checkout{
 		CheckoutID:     f.checkoutID,
 		Incarnation:    "incarnation-refview",
 		FamilyID:       f.familyID,
 		RootPath:       f.repo,
 		GitDir:         filepath.Join(f.repo, ".git"),
 		AdminName:      "@main",
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeDedicated,
-		EffectiveMode:  store_sqlite.CheckoutModeDedicated,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeDedicated,
+		EffectiveMode:  store_turso.CheckoutModeDedicated,
 		HeadRef:        "refs/heads/main",
 		HeadTree:       f.treeA,
 		LastAccessible: now,
@@ -125,7 +125,7 @@ func (f *refViewFixture) writeCatalogIdentity() {
 		f.t.Fatalf("allocate the checkout: %v", err)
 	}
 
-	err = f.catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	err = f.catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         f.graphID,
 		OwnerCheckoutID: f.checkoutID,
 		RepoPrefix:      builderRepoPrefix,
@@ -204,7 +204,7 @@ func (f *refViewFixture) viewID(ref string) string {
 // awaitBuildState waits for a view's single attempt to reach one state. A
 // build detached from its request finishes on its own goroutine, so the only
 // thing a test can wait on is the row it closes.
-func (f *refViewFixture) awaitBuildState(refViewID string, want store_sqlite.ViewGenerationState) {
+func (f *refViewFixture) awaitBuildState(refViewID string, want store_turso.ViewGenerationState) {
 	f.t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for {
@@ -248,7 +248,7 @@ func (f *refViewFixture) request(ref string) RefViewRequest {
 	}
 }
 
-func (f *refViewFixture) view(refViewID string) store_sqlite.RefView {
+func (f *refViewFixture) view(refViewID string) store_turso.RefView {
 	f.t.Helper()
 	view, found, err := f.catalog.GetRefView(context.Background(), refViewID)
 	if err != nil || !found {
@@ -257,7 +257,7 @@ func (f *refViewFixture) view(refViewID string) store_sqlite.RefView {
 	return view
 }
 
-func (f *refViewFixture) builds(refViewID string) []store_sqlite.RefViewBuild {
+func (f *refViewFixture) builds(refViewID string) []store_turso.RefViewBuild {
 	f.t.Helper()
 	rows, err := f.catalog.ListRefViewBuilds(context.Background(), refViewID)
 	if err != nil {
@@ -268,17 +268,17 @@ func (f *refViewFixture) builds(refViewID string) []store_sqlite.RefViewBuild {
 
 // generations enumerates every generation a ref view build produced, in any
 // state.
-func (f *refViewFixture) generations() []store_sqlite.ViewGeneration {
+func (f *refViewFixture) generations() []store_turso.ViewGeneration {
 	f.t.Helper()
 	rows, err := f.catalog.ListViewGenerations(context.Background(),
-		store_sqlite.ViewGenerationFilter{OwnerKind: refViewOwnerKind})
+		store_turso.ViewGenerationFilter{OwnerKind: refViewOwnerKind})
 	if err != nil {
 		f.t.Fatalf("list view generations: %v", err)
 	}
 	return rows
 }
 
-func (f *refViewFixture) generation(id int64) store_sqlite.ViewGeneration {
+func (f *refViewFixture) generation(id int64) store_turso.ViewGeneration {
 	f.t.Helper()
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), id)
 	if err != nil || !found {
@@ -308,13 +308,13 @@ func TestRefViewBuildsOnceAndReusesThePayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first selection: %v", err)
 	}
-	if first.State != store_sqlite.RefViewReady || !first.Built || first.GenerationID == 0 {
+	if first.State != store_turso.RefViewReady || !first.Built || first.GenerationID == 0 {
 		t.Fatalf("first selection = %+v, want a ready view built by this call", first)
 	}
 	if first.Resolved.CommitOID != commitB || first.Resolved.TreeOID != treeB {
 		t.Fatalf("first selection resolved %+v, want commit %s tree %s", first.Resolved, commitB, treeB)
 	}
-	if row := f.generation(first.GenerationID); row.TreeOID != treeB || row.State != store_sqlite.ViewGenerationReady {
+	if row := f.generation(first.GenerationID); row.TreeOID != treeB || row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("generation = %+v, want a ready generation at tree %s", row, treeB)
 	}
 
@@ -322,7 +322,7 @@ func TestRefViewBuildsOnceAndReusesThePayload(t *testing.T) {
 	if view.ActiveGenerationID != first.GenerationID || view.ActiveCommit != commitB || view.ActiveTree != treeB {
 		t.Fatalf("ref view = %+v, want it serving generation %d at %s", view, first.GenerationID, commitB)
 	}
-	if view.State != store_sqlite.RefViewReady || !view.ExactView {
+	if view.State != store_turso.RefViewReady || !view.ExactView {
 		t.Fatalf("ref view state = %q exact=%v", view.State, view.ExactView)
 	}
 
@@ -330,7 +330,7 @@ func TestRefViewBuildsOnceAndReusesThePayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second selection: %v", err)
 	}
-	if second.Built || second.GenerationID != first.GenerationID || second.State != store_sqlite.RefViewReady {
+	if second.Built || second.GenerationID != first.GenerationID || second.State != store_turso.RefViewReady {
 		t.Fatalf("second selection = %+v, want the first generation served without a build", second)
 	}
 	if n := builds.Load(); n != 1 {
@@ -445,10 +445,10 @@ func TestRefViewCoalescesConcurrentSelections(t *testing.T) {
 	if winErr != nil {
 		t.Fatalf("first selection: %v", winErr)
 	}
-	if winner.State != store_sqlite.RefViewReady || !winner.Built {
+	if winner.State != store_turso.RefViewReady || !winner.Built {
 		t.Fatalf("first selection = %+v, want a ready view it built itself", winner)
 	}
-	if loser.State != store_sqlite.RefViewBuilding || loser.Built {
+	if loser.State != store_turso.RefViewBuilding || loser.Built {
 		t.Fatalf("second selection = %+v, want a building answer with no build of its own", loser)
 	}
 	if n := builds.Load(); n != 1 {
@@ -462,7 +462,7 @@ func TestRefViewCoalescesConcurrentSelections(t *testing.T) {
 	if loser.BuildToken != rows[0].BuildToken {
 		t.Fatalf("second selection got token %q, want the in-flight build's %q", loser.BuildToken, rows[0].BuildToken)
 	}
-	if rows[0].State != store_sqlite.ViewGenerationReady || rows[0].GenerationID != winner.GenerationID {
+	if rows[0].State != store_turso.ViewGenerationReady || rows[0].GenerationID != winner.GenerationID {
 		t.Fatalf("build row = %+v, want it finished on generation %d", rows[0], winner.GenerationID)
 	}
 	if generations := f.generations(); len(generations) != 1 {
@@ -513,11 +513,11 @@ func TestRefViewBuildOutlivesACanceledRequest(t *testing.T) {
 	if abandErr != nil {
 		t.Fatalf("a selection whose client gave up mid-build: %v", abandErr)
 	}
-	if abandoned.State != store_sqlite.RefViewBuilding || abandoned.BuildToken == "" {
+	if abandoned.State != store_turso.RefViewBuilding || abandoned.BuildToken == "" {
 		t.Fatalf("selection = %+v, want a building answer naming the build to poll", abandoned)
 	}
 	rows := f.builds(viewID)
-	if len(rows) != 1 || rows[0].State != store_sqlite.ViewGenerationBuilding {
+	if len(rows) != 1 || rows[0].State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("build rows = %+v, want the claim still held by the detached pass", rows)
 	}
 	if rows[0].BuildToken != abandoned.BuildToken {
@@ -527,13 +527,13 @@ func TestRefViewBuildOutlivesACanceledRequest(t *testing.T) {
 
 	// The cancellation took the client, not the pass: releasing it publishes.
 	close(release)
-	f.awaitBuildState(viewID, store_sqlite.ViewGenerationReady)
+	f.awaitBuildState(viewID, store_turso.ViewGenerationReady)
 
 	next, err := manager.EnsureRefView(context.Background(), f.request("refs/heads/feature"))
 	if err != nil {
 		t.Fatalf("selection after the canceled one: %v", err)
 	}
-	if next.State != store_sqlite.RefViewReady || next.Built {
+	if next.State != store_turso.RefViewReady || next.Built {
 		t.Fatalf("selection = %+v, want the detached build's view served without a second pass", next)
 	}
 	if next.Resolved.TreeOID != treeB {
@@ -573,7 +573,7 @@ func TestRefViewSelectionAnswersBuildingPastItsGrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection: %v", err)
 	}
-	if result.State != store_sqlite.RefViewBuilding || result.Built {
+	if result.State != store_turso.RefViewBuilding || result.Built {
 		t.Fatalf("selection = %+v, want a building answer from a pass it did not wait out", result)
 	}
 	if result.BuildToken == "" {
@@ -587,13 +587,13 @@ func TestRefViewSelectionAnswersBuildingPastItsGrace(t *testing.T) {
 	}
 
 	close(release)
-	f.awaitBuildState(viewID, store_sqlite.ViewGenerationReady)
+	f.awaitBuildState(viewID, store_turso.ViewGenerationReady)
 
 	next, err := manager.EnsureRefView(context.Background(), f.request("refs/heads/feature"))
 	if err != nil {
 		t.Fatalf("selection after the grace expired: %v", err)
 	}
-	if next.State != store_sqlite.RefViewReady || next.Built || next.GenerationID == 0 {
+	if next.State != store_turso.RefViewReady || next.Built || next.GenerationID == 0 {
 		t.Fatalf("selection = %+v, want the finished build's view served as it stands", next)
 	}
 	if n := builds.Load(); n != 1 {
@@ -655,7 +655,7 @@ func TestRefViewHeartbeatKeepsASlowBuildClaimed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection over a live but slow build: %v", err)
 	}
-	if loser.State != store_sqlite.RefViewBuilding || loser.BuildToken != claimed[0].BuildToken {
+	if loser.State != store_turso.RefViewBuilding || loser.BuildToken != claimed[0].BuildToken {
 		t.Fatalf("selection = %+v, want it coalesced onto the running build %q",
 			loser, claimed[0].BuildToken)
 	}
@@ -668,7 +668,7 @@ func TestRefViewHeartbeatKeepsASlowBuildClaimed(t *testing.T) {
 	if winErr != nil {
 		t.Fatalf("the parked selection: %v", winErr)
 	}
-	if winner.State != store_sqlite.RefViewReady || !winner.Built {
+	if winner.State != store_turso.RefViewReady || !winner.Built {
 		t.Fatalf("the parked selection = %+v, want it to have published its own pass", winner)
 	}
 	if n := builds.Load(); n != 1 {
@@ -737,7 +737,7 @@ func TestRefViewReclaimedBuildDoesNotPublish(t *testing.T) {
 	if outErr != nil {
 		t.Fatalf("the reclaimed selection: %v", outErr)
 	}
-	if outdated.State != store_sqlite.RefViewBuilding || !outdated.Built {
+	if outdated.State != store_turso.RefViewBuilding || !outdated.Built {
 		t.Fatalf("the reclaimed selection = %+v, want a pass that ran and could not publish", outdated)
 	}
 	if outdated.GenerationID != 0 {
@@ -748,20 +748,20 @@ func TestRefViewReclaimedBuildDoesNotPublish(t *testing.T) {
 		t.Fatalf("a reclaimed pass published its generation: %+v", view)
 	}
 	generations := f.generations()
-	if len(generations) != 1 || generations[0].State != store_sqlite.ViewGenerationSuperseded {
+	if len(generations) != 1 || generations[0].State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("generations = %+v, want the reclaimed pass's one superseded", generations)
 	}
-	byID := map[string]store_sqlite.RefViewBuild{}
+	byID := map[string]store_turso.RefViewBuild{}
 	for _, row := range f.builds(viewID) {
 		byID[row.BuildID] = row
 	}
 	if len(byID) != 2 {
 		t.Fatalf("%d build rows, want the reclaimed pass and its successor: %+v", len(byID), byID)
 	}
-	if row := byID[claimed[0].BuildID]; row.State != store_sqlite.ViewGenerationFailed || row.GenerationID != 0 {
+	if row := byID[claimed[0].BuildID]; row.State != store_turso.ViewGenerationFailed || row.GenerationID != 0 {
 		t.Fatalf("the reclaimed pass = %+v, want it left failed and publishing nothing", row)
 	}
-	if row := byID["build-successor"]; row.State != store_sqlite.ViewGenerationBuilding {
+	if row := byID["build-successor"]; row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("the successor = %+v, want its claim untouched", row)
 	}
 }
@@ -783,13 +783,13 @@ func TestRefViewReclaimsAnAbandonedClaim(t *testing.T) {
 
 	// The rows a worker that died holding the claim leaves behind: the view it
 	// created, and its own attempt, with no progress since.
-	view, err := f.catalog.GetOrCreateRefView(ctx, store_sqlite.RefView{
+	view, err := f.catalog.GetOrCreateRefView(ctx, store_turso.RefView{
 		RefViewID:         viewID,
 		GraphID:           req.GraphID,
 		SelectorKind:      string(req.SelectorKind),
 		SelectorValue:     req.SelectorValue,
 		EnrichmentProfile: req.EnrichmentProfile,
-		State:             store_sqlite.RefViewPending,
+		State:             store_turso.RefViewPending,
 		ExactView:         true,
 	})
 	if err != nil {
@@ -800,7 +800,7 @@ func TestRefViewReclaimsAnAbandonedClaim(t *testing.T) {
 		t.Fatalf("read the base: %v", err)
 	}
 	stale := time.Now().Add(-2 * refViewBuildLiveness).Unix()
-	err = f.catalog.UpsertRefViewBuild(ctx, store_sqlite.RefViewBuild{
+	err = f.catalog.UpsertRefViewBuild(ctx, store_turso.RefViewBuild{
 		BuildID:            "build-abandoned",
 		RefViewID:          viewID,
 		DesiredRef:         req.SelectorValue,
@@ -810,7 +810,7 @@ func TestRefViewReclaimsAnAbandonedClaim(t *testing.T) {
 		EnrichmentProfile:  req.EnrichmentProfile,
 		BuildFingerprint:   refViewBuildFingerprint(manager.identity(ctx, req, viewID, base, treeB), req.EnrichmentProfile),
 		CapturedRouteEpoch: view.RouteEpoch,
-		State:              store_sqlite.ViewGenerationBuilding,
+		State:              store_turso.ViewGenerationBuilding,
 		BuildToken:         "token-abandoned",
 		CreatedAt:          stale,
 		LastProgress:       stale,
@@ -823,7 +823,7 @@ func TestRefViewReclaimsAnAbandonedClaim(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection over an abandoned claim: %v", err)
 	}
-	if result.State != store_sqlite.RefViewReady || !result.Built {
+	if result.State != store_turso.RefViewReady || !result.Built {
 		t.Fatalf("selection = %+v, want it to have built the view itself", result)
 	}
 	if result.BuildToken == "token-abandoned" {
@@ -837,11 +837,11 @@ func TestRefViewReclaimsAnAbandonedClaim(t *testing.T) {
 	for _, row := range rows {
 		switch row.BuildID {
 		case "build-abandoned":
-			if row.State != store_sqlite.ViewGenerationFailed || row.Error == "" {
+			if row.State != store_turso.ViewGenerationFailed || row.Error == "" {
 				t.Errorf("the abandoned attempt = %+v, want it failed with a recorded cause", row)
 			}
 		default:
-			if row.State != store_sqlite.ViewGenerationReady || row.GenerationID != result.GenerationID {
+			if row.State != store_turso.ViewGenerationReady || row.GenerationID != result.GenerationID {
 				t.Errorf("the successor = %+v, want it finished on generation %d", row, result.GenerationID)
 			}
 		}
@@ -874,7 +874,7 @@ func TestRefViewSupersedesABuildWhoseTreeMoved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection: %v", err)
 	}
-	if result.State != store_sqlite.RefViewBuilding || !result.Built {
+	if result.State != store_turso.RefViewBuilding || !result.Built {
 		t.Fatalf("selection = %+v, want a build that ran and could not be adopted", result)
 	}
 	if result.GenerationID != 0 {
@@ -889,11 +889,11 @@ func TestRefViewSupersedesABuildWhoseTreeMoved(t *testing.T) {
 		t.Fatalf("ref view flipped to a superseded build: %+v", view)
 	}
 	generations := f.generations()
-	if len(generations) != 1 || generations[0].State != store_sqlite.ViewGenerationSuperseded {
+	if len(generations) != 1 || generations[0].State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("generations = %+v, want the one build's generation superseded", generations)
 	}
 	rows := f.builds(view.RefViewID)
-	if len(rows) != 1 || rows[0].State != store_sqlite.ViewGenerationSuperseded {
+	if len(rows) != 1 || rows[0].State != store_turso.ViewGenerationSuperseded {
 		t.Fatalf("build rows = %+v, want the attempt recorded as superseded", rows)
 	}
 }
@@ -924,7 +924,7 @@ func TestRefViewAdoptsANewCommitOnTheSameTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selection: %v", err)
 	}
-	if result.State != store_sqlite.RefViewReady || result.GenerationID == 0 {
+	if result.State != store_turso.RefViewReady || result.GenerationID == 0 {
 		t.Fatalf("selection = %+v, want the built generation adopted", result)
 	}
 	if n := builds.Load(); n != 1 {
@@ -941,7 +941,7 @@ func TestRefViewAdoptsANewCommitOnTheSameTree(t *testing.T) {
 	if view.ActiveCommit != sameTree || view.ActiveTree != treeB {
 		t.Fatalf("ref view = %+v, want the commit the branch moved to (%s) on tree %s", view, sameTree, treeB)
 	}
-	if row := f.generation(result.GenerationID); row.State != store_sqlite.ViewGenerationReady {
+	if row := f.generation(result.GenerationID); row.State != store_turso.ViewGenerationReady {
 		t.Fatalf("generation = %+v, want it ready", row)
 	}
 
@@ -973,12 +973,12 @@ func TestRefViewRecordsAnUnresolvableSelector(t *testing.T) {
 	if !errors.Is(err, gitstate.ErrRefNotAvailableLocally) {
 		t.Fatalf("selection error = %v, want a local-availability failure", err)
 	}
-	if result.State != store_sqlite.RefViewFailed {
+	if result.State != store_turso.RefViewFailed {
 		t.Fatalf("selection = %+v, want a failed view", result)
 	}
 
 	view := f.view(result.RefViewID)
-	if view.State != store_sqlite.RefViewFailed || view.LastError == "" {
+	if view.State != store_turso.RefViewFailed || view.LastError == "" {
 		t.Fatalf("ref view = %+v, want the failure recorded", view)
 	}
 	if view.ActiveGenerationID != 0 {

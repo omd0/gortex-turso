@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The per-save incoming leg must leave a reference in the row a whole index
@@ -16,7 +16,7 @@ import (
 
 func openIdentitySQLite(t *testing.T) graph.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "identity.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "identity.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store

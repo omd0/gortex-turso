@@ -13,14 +13,14 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
 type publicationIntentWatcher struct {
 	watcherHistory
-	store     *store_sqlite.Store
+	store     *store_turso.Store
 	tickets   map[string]*indexer.MutationTicket
 	protected atomic.Bool
 	reject    bool
@@ -43,7 +43,7 @@ func primaryPublicationIntentFixture(t *testing.T, releasePermit <-chan struct{}
 	t.Helper()
 	t.Setenv("GORTEX_SQLITE_LAZY_INDEXES", "off")
 	t.Setenv("GORTEX_SQLITE_WAL_RECLAIM_MB", "0")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	ctx, cancel := context.WithCancel(t.Context())
@@ -221,7 +221,7 @@ func TestPrimaryMutationFallbackKeepsOrdinaryWriteIntent(t *testing.T) {
 func TestPrimaryEditAnnouncesNoWriteIntent(t *testing.T) {
 	t.Setenv("GORTEX_SQLITE_LAZY_INDEXES", "off")
 	t.Setenv("GORTEX_SQLITE_WAL_RECLAIM_MB", "0")
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	srv, dir := setupTestServer(t)

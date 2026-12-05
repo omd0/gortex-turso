@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The real-repository harness in the production shape: the corpus is a
@@ -46,34 +46,34 @@ func editDeltaRealDedicatedBase(t *testing.T, tree, storePath string, cfg config
 	commit := builderGit(t, tree, "rev-parse", "HEAD")
 	catalog := store.Catalog()
 	const ownerID, incarnation = "checkout-fixture-owner", "incarnation-owner"
-	family := store_sqlite.RepositoryFamily{FamilyID: "family-fixture", CommonDirIdentity: filepath.Join(tree, ".git"), State: "active"}
+	family := store_turso.RepositoryFamily{FamilyID: "family-fixture", CommonDirIdentity: filepath.Join(tree, ".git"), State: "active"}
 	if err := catalog.UpsertRepositoryFamily(ctx, family); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID: ownerID, Incarnation: incarnation, FamilyID: family.FamilyID,
-		RootPath: tree, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_sqlite.CheckoutStateReady,
-		DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		RootPath: tree, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_turso.CheckoutStateReady,
+		DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadTree: treeOID, HeadCommit: commit,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID: editDeltaRealDedicatedGraph, OwnerCheckoutID: ownerID, RepoPrefix: builderRepoPrefix,
-		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_sqlite.DedicatedGraphReady,
+		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_turso.DedicatedGraphReady,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: editDeltaRealDedicatedGraph,
-		Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: ownerID, Incarnation: incarnation},
+		Owner:   store_turso.DedicatedBaseOwner{CheckoutID: ownerID, Incarnation: incarnation},
 		Token:   "authority-real-repo",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
-		Authority: authority, Identity: store_sqlite.DedicatedBaseIdentity{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
+		Authority: authority, Identity: store_turso.DedicatedBaseIdentity{
 			TreeOID: treeOID, ConfigHash: "config-real-repo",
 			ExtractorVersions: extractorVersionsFingerprint(), ResolverVersion: "resolver-real-repo",
 		},
@@ -81,7 +81,7 @@ func editDeltaRealDedicatedBase(t *testing.T, tree, storePath string, cfg config
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "attempt-real-repo", ProvenanceCommitOID: commit, CreatedAt: time.Now().Unix(),
 	})
 	if err != nil || claim.GenerationID <= 0 {
@@ -93,7 +93,7 @@ func editDeltaRealDedicatedBase(t *testing.T, tree, storePath string, cfg config
 	if err != nil {
 		t.Fatalf("build the dedicated base: %v", err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatalf("adopt the dedicated base: %v", err)
 	}
 	if err := os.WriteFile(idPath, []byte(strconv.FormatInt(id, 10)+"\n"), 0o644); err != nil {

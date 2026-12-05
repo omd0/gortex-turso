@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 )
 
@@ -29,14 +29,14 @@ import (
 type teardownProbe struct {
 	watcherStops atomic.Int32
 	sharedCloses atomic.Int32
-	store        *store_sqlite.Store
+	store        *store_turso.Store
 	closeOnce    sync.Once
 	closeErr     error
 }
 
 func newTeardownProbe(t *testing.T) *teardownProbe {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "teardown.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "teardown.sqlite"))
 	require.NoError(t, err)
 	// A write so the close has a WAL to checkpoint rather than a fresh file.
 	store.AddBatch([]*graph.Node{

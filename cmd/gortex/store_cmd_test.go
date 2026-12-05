@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func storeCleanupBackupEnv(t *testing.T) string {
@@ -27,9 +27,9 @@ func storeCleanupBackupEnv(t *testing.T) string {
 
 func TestStoreCleanupBackupRemovesUpgradeBackups(t *testing.T) {
 	store := storeCleanupBackupEnv(t)
-	v21 := store_sqlite.UpgradeBackupPath(store, 21)
-	v40 := store_sqlite.UpgradeBackupPath(store, 40)
-	partial := store_sqlite.UpgradeBackupPath(store, 43) + ".partial"
+	v21 := store_turso.UpgradeBackupPath(store, 21)
+	v40 := store_turso.UpgradeBackupPath(store, 40)
+	partial := store_turso.UpgradeBackupPath(store, 43) + ".partial"
 	for _, p := range []string{v21, v40, partial} {
 		require.NoError(t, os.WriteFile(p, []byte(filepath.Base(p)), 0o600))
 	}

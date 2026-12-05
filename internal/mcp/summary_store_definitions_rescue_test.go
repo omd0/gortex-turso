@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
 )
@@ -31,7 +31,7 @@ type summaryRescueScope struct {
 // canonical parse fits what is left of it. Later scopes go to second, or to
 // the real store.
 type summaryRescueStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	mu       sync.Mutex
 	armed    bool
 	scopes   []summaryRescueScope
@@ -116,7 +116,7 @@ func testFullAckSummaryStoreDefinitions(t *testing.T, scenario string) {
 	const own = "func OwnRescueEdit() int { return 2 }"
 	const ownID = "main.go::OwnRescueEdit"
 	require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "rescue.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "rescue.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	idx := newProjectionTestIndexer(t, sql)

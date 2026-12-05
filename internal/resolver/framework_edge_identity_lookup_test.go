@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type frameworkExactEdgeBackendFactory struct {
@@ -24,7 +24,7 @@ func frameworkExactEdgeBackends() []frameworkExactEdgeBackendFactory {
 		{
 			name: "sqlite",
 			open: func(t *testing.T) graph.Store {
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				if err != nil {
 					t.Fatalf("open SQLite store: %v", err)
 				}

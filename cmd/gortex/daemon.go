@@ -169,10 +169,10 @@ func init() {
 		"extra Host name a token-less HTTP listener answers to, on /mcp and every /v1 route (localhost, 127.0.0.1, [::1] and host.docker.internal always work); repeatable")
 	daemonStartCmd.Flags().StringSliceVar(&daemonHTTPConversationAllow, "conversation-host", nil,
 		"older spelling of --http-allowed-host; repeatable")
-	daemonStartCmd.Flags().StringVar(&daemonBackend, "backend", "sqlite",
-		"storage backend: sqlite (pure-Go embedded SQL, persists to --backend-path so warm restarts skip re-indexing). It is the only backend; point --backend-path at a throwaway file for a store that does not outlive the run")
+	daemonStartCmd.Flags().StringVar(&daemonBackend, "backend", "turso",
+		"storage backend: turso (native embedded Turso/Limbo DB with FTS & vectors, persists to --backend-path so warm restarts skip re-indexing). Point --backend-path at a throwaway file for a store that does not outlive the run")
 	daemonStartCmd.Flags().StringVar(&daemonBackendPath, "backend-path", "",
-		"path to the store file (its parent directory is created if absent). Defaults to ~/.gortex/store/store.sqlite")
+		"path to the store file (its parent directory is created if absent). Defaults to ~/.gortex/store/store.turso")
 	daemonStartCmd.Flags().Uint64Var(&daemonBackendBufferPoolMBIgnored, "backend-buffer-pool-mb", 0,
 		"deprecated no-op; sqlite sizes its page cache via a pragma, so there is no advisory cap to set")
 	// Hidden rather than removed: cobra hard-errors on an unknown flag, so a

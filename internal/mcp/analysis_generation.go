@@ -9,7 +9,7 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/runtimeactivity"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
@@ -53,7 +53,7 @@ func (s *Server) analysisViewGeneration() int64 {
 // and persisting through the base handle stamps the cache with a generation
 // the analysis was never computed over — a collision the mutation revision
 // cannot catch, because it is one coarse process-local counter shared by every
-// generation handle (store_sqlite/analysis_generation_state.go).
+// generation handle (store_turso/analysis_generation_state.go).
 //
 // When the two already agree — every non-routed deployment and every test
 // fixture — the backend is returned unchanged, so this is a no-op there.
@@ -72,7 +72,7 @@ func (s *Server) analysisViewGeneration() int64 {
 // works end to end" would be an over-read of this function.
 func (s *Server) analysisGenerationStore() graph.Store {
 	backend := s.backendStore()
-	scoped, ok := backend.(*store_sqlite.Store)
+	scoped, ok := backend.(*store_turso.Store)
 	if !ok {
 		return backend
 	}
@@ -86,13 +86,13 @@ func (s *Server) analysisGenerationStore() graph.Store {
 }
 
 // viewScopedAnalysisHandle is target's view-scoped analysis handle
-// (store_sqlite.ViewScopedAnalysis): its analysis revision, the gate every
+// (store_turso.ViewScopedAnalysis): its analysis revision, the gate every
 // publication and the no-op rule check, moves only on writes to the analysed
 // view and to the base it composes over. A worktree edit writes its own
 // derived generation, so it neither stales the installed snapshot nor
 // supersedes a pass in flight. The handle is kept for the last target, so the
 // per-request answer path does not copy the store handle each time.
-func (s *Server) viewScopedAnalysisHandle(target *store_sqlite.Store) *store_sqlite.Store {
+func (s *Server) viewScopedAnalysisHandle(target *store_turso.Store) *store_turso.Store {
 	if memo := s.analysisScopedHandle.Load(); memo != nil && memo.source == target {
 		return memo.scoped
 	}
@@ -102,7 +102,7 @@ func (s *Server) viewScopedAnalysisHandle(target *store_sqlite.Store) *store_sql
 }
 
 type analysisScopedHandleMemo struct {
-	source, scoped *store_sqlite.Store
+	source, scoped *store_turso.Store
 }
 
 func (s *Server) analysisGenerationBackends() (graph.AnalysisGenerationStore, graph.AnalysisQueryStore) {

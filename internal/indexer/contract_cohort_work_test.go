@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -24,7 +24,7 @@ func TestContractCohortWorkSurvivesPrioritySubsetRecaptureAndNextEdit(t *testing
 	w := newContractLinkedWorktree(t, f, files, "routes.go")
 	// A real committed-base copy carries the mutable corpus's accepted
 	// namespace into immutable positive storage without rewriting its actor.
-	base, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: w.graphID, CheckoutID: "primary", GenerationKind: "dedicated", TreeOID: "tree-linked", ProvenanceCommitOID: "commit-linked", CreatedAt: time.Now().UnixNano()})
+	base, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: w.graphID, CheckoutID: "primary", GenerationKind: "dedicated", TreeOID: "tree-linked", ProvenanceCommitOID: "commit-linked", CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	_, err = f.store.CopyPayloadGeneration(ctx, 0, base, "fixture")
 	require.NoError(t, err)
@@ -47,7 +47,7 @@ func TestContractCohortWorkSurvivesPrioritySubsetRecaptureAndNextEdit(t *testing
 		require.NoError(t, err)
 		for i := range targets {
 			f.layers++
-			_, targets[i].Payload, err = f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "cohort-work", LayerID: fmt.Sprintf("target-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
+			_, targets[i].Payload, err = f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "cohort-work", LayerID: fmt.Sprintf("target-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
 			require.NoError(t, err)
 		}
 		return snapshot, targets
@@ -85,7 +85,7 @@ func TestContractCohortWorkSurvivesPrioritySubsetRecaptureAndNextEdit(t *testing
 		custody, found, readErr := f.store.Catalog().GetViewGeneration(ctx, witness.GenerationID)
 		require.NoError(t, readErr)
 		require.True(t, found)
-		require.Equal(t, store_sqlite.ViewGenerationReady, custody.State)
+		require.Equal(t, store_turso.ViewGenerationReady, custody.State)
 		require.Equal(t, w.commit, witness.GenerationID)
 		physical, readErr := f.store.AtGeneration(witness.GenerationID).PendingContractWorkForScopeContext(ctx, "fixture", witness.State.CheckoutID)
 		require.NoError(t, readErr)
@@ -109,7 +109,7 @@ func TestContractCohortWorkSurvivesPrioritySubsetRecaptureAndNextEdit(t *testing
 	before, found, err := f.store.Catalog().GetViewGeneration(ctx, w.commit)
 	require.NoError(t, err)
 	require.True(t, found)
-	folded, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: before.OwnerKind, GraphID: before.GraphID, LayerID: before.LayerID, CheckoutID: before.CheckoutID, GenerationKind: before.GenerationKind, BaseGenerationID: 0, LowerViewFingerprint: before.LowerViewFingerprint, TreeOID: before.TreeOID, ProvenanceCommitOID: before.ProvenanceCommitOID, ConfigHash: before.ConfigHash, ExtractorVersions: before.ExtractorVersions, ResolverVersion: before.ResolverVersion, DependencyRevision: before.DependencyRevision, CreatedAt: time.Now().UnixNano()})
+	folded, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: before.OwnerKind, GraphID: before.GraphID, LayerID: before.LayerID, CheckoutID: before.CheckoutID, GenerationKind: before.GenerationKind, BaseGenerationID: 0, LowerViewFingerprint: before.LowerViewFingerprint, TreeOID: before.TreeOID, ProvenanceCommitOID: before.ProvenanceCommitOID, ConfigHash: before.ConfigHash, ExtractorVersions: before.ExtractorVersions, ResolverVersion: before.ResolverVersion, DependencyRevision: before.DependencyRevision, CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	_, err = f.store.FlattenGenerationChain(ctx, []int64{w.commit}, folded)
 	require.NoError(t, err)
@@ -143,7 +143,7 @@ func TestContractCohortWorkSurvivesPrioritySubsetRecaptureAndNextEdit(t *testing
 	require.Equal(t, []string{"fixture/routes.go"}, report.Cohort.ChangedFiles)
 	require.Equal(t, 1, report.Cohort.Files)
 	require.True(t, contractPublishedCohortComplete(report.Publication))
-	var payload *store_sqlite.Store
+	var payload *store_turso.Store
 	for _, target := range all {
 		if target.Key.RepoPrefix == "fixture" {
 			payload = target.Payload

@@ -2,14 +2,14 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The context/output separation acceptance.
@@ -96,7 +96,7 @@ func Calculate(o Options) {
 // builderContextGeneration runs one commit-layer build from treeA to treeB
 // through the production entrypoint and returns the generation and its report.
 func builderContextGeneration(
-	t *testing.T, store *store_sqlite.Store, treeA, treeB map[string]string,
+	t *testing.T, store *store_turso.Store, treeA, treeB map[string]string,
 ) (string, int64, BuildReport) {
 	t.Helper()
 	builderIsolateGit(t)
@@ -144,7 +144,7 @@ func builderContextGeneration(
 
 // builderContextPayloadPaths is the payload census: every path the generation
 // physically carries a node or an edge at.
-func builderContextPayloadPaths(t *testing.T, store *store_sqlite.Store, generationID int64) []string {
+func builderContextPayloadPaths(t *testing.T, store *store_turso.Store, generationID int64) []string {
 	t.Helper()
 	handle := store.AtGeneration(generationID)
 	seen := map[string]struct{}{}
@@ -174,14 +174,14 @@ func builderContextPayloadPaths(t *testing.T, store *store_sqlite.Store, generat
 }
 
 func builderContextMaskModes(
-	t *testing.T, store *store_sqlite.Store, generationID int64,
-) map[string]store_sqlite.OwnershipMode {
+	t *testing.T, store *store_turso.Store, generationID int64,
+) map[string]store_turso.OwnershipMode {
 	t.Helper()
 	masks, err := store.AtGeneration(generationID).FileMasks()
 	if err != nil {
 		t.Fatalf("FileMasks: %v", err)
 	}
-	modes := make(map[string]store_sqlite.OwnershipMode, len(masks))
+	modes := make(map[string]store_turso.OwnershipMode, len(masks))
 	for _, mask := range masks {
 		modes[mask.FilePath] = mask.Mode
 	}
@@ -220,12 +220,12 @@ func TestBodyEditCarriesPayloadForTheChangedFileAlone(t *testing.T) {
 	}
 
 	modes := builderContextMaskModes(t, store, generationID)
-	if modes[changed] != store_sqlite.OwnershipReplace {
+	if modes[changed] != store_turso.OwnershipReplace {
 		t.Fatalf("mask on the changed file = %q, want replace", modes[changed])
 	}
 	for _, rel := range report.ClosurePaths {
 		graphPath := builderRepoPrefix + "/" + rel
-		if modes[graphPath] != store_sqlite.OwnershipContext {
+		if modes[graphPath] != store_turso.OwnershipContext {
 			t.Fatalf("mask on closure path %q = %q, want context", graphPath, modes[graphPath])
 		}
 	}
@@ -279,19 +279,19 @@ func TestContextFileWhoseResolutionMovedKeepsItsClaim(t *testing.T) {
 	modes := builderContextMaskModes(t, store, generationID)
 	// A retained context file keeps the claim it has today: replace, over the
 	// payload the pass wrote for it.
-	if modes[callerPath] != store_sqlite.OwnershipReplace {
+	if modes[callerPath] != store_turso.OwnershipReplace {
 		t.Fatalf("mask on the retained context file = %q, want replace", modes[callerPath])
 	}
 	if !slices.Contains(builderContextPayloadPaths(t, store, generationID), callerPath) {
 		t.Fatalf("a retained context file carries no payload — the claim has nothing behind it")
 	}
 	for _, path := range report.ContextPaths {
-		if modes[path] != store_sqlite.OwnershipContext {
+		if modes[path] != store_turso.OwnershipContext {
 			t.Fatalf("withdrawn path %q carries mask %q, want context", path, modes[path])
 		}
 	}
 	for _, path := range report.ContextRetainedPaths {
-		if modes[path] != store_sqlite.OwnershipReplace {
+		if modes[path] != store_turso.OwnershipReplace {
 			t.Fatalf("retained path %q carries mask %q, want replace", path, modes[path])
 		}
 	}
@@ -455,9 +455,9 @@ func TestContextSeparationScalesWithTheChangeSetNotTheClosure(t *testing.T) {
 // builderContextDerivedHandle opens a bare derived generation over store: the
 // cheapest fixture that can exercise separateContextPayload's comparison
 // directly, without a git tree or a pass.
-func builderContextDerivedHandle(t *testing.T, store *store_sqlite.Store) *store_sqlite.Store {
+func builderContextDerivedHandle(t *testing.T, store *store_turso.Store) *store_turso.Store {
 	t.Helper()
-	_, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	_, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: "graph-fixture", LayerID: "context-unit",
 		GenerationKind: "dirty", TreeOID: "tree", CreatedAt: 1,
 	})
@@ -556,10 +556,10 @@ func TestContextWithdrawalClearsSymbolFTSForWithdrawnIdentities(t *testing.T) {
 // per file, read straight from the database because the sidecar is deliberately
 // not part of the graph reader surface.
 func builderGenerationSymbolFTSRows(
-	t *testing.T, store *store_sqlite.Store, generationID int64,
+	t *testing.T, store *store_turso.Store, generationID int64,
 ) map[string]int {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}

@@ -7,43 +7,43 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // manifestSpec spells one dirty entry compactly: "present:<hash>",
 // "present:<hash>:<mode>", "absent", "opaque:<hash>" or "head_equal".
 type manifestSpec map[string]string
 
-func (spec manifestSpec) entries() []store_sqlite.InputManifestEntry {
-	var out []store_sqlite.InputManifestEntry
+func (spec manifestSpec) entries() []store_turso.InputManifestEntry {
+	var out []store_turso.InputManifestEntry
 	for p, s := range spec {
 		parts := strings.Split(s, ":")
-		e := store_sqlite.InputManifestEntry{FilePath: p, Admission: store_sqlite.InputManifestNotApplicable}
+		e := store_turso.InputManifestEntry{FilePath: p, Admission: store_turso.InputManifestNotApplicable}
 		switch parts[0] {
 		case "present":
-			e.State = store_sqlite.InputManifestPresent
-			e.Admission = store_sqlite.InputManifestAdmitted
+			e.State = store_turso.InputManifestPresent
+			e.Admission = store_turso.InputManifestAdmitted
 			e.ContentSHA256 = parts[1]
 			e.Mode = "100644"
 			if len(parts) > 2 {
 				e.Mode = parts[2]
 			}
 		case "absent":
-			e.State = store_sqlite.InputManifestAbsent
+			e.State = store_turso.InputManifestAbsent
 		case "opaque":
-			e.State = store_sqlite.InputManifestOpaque
+			e.State = store_turso.InputManifestOpaque
 			e.ContentSHA256 = parts[1]
 		case "head_equal":
-			e.State = store_sqlite.InputManifestHeadEqual
+			e.State = store_turso.InputManifestHeadEqual
 		}
 		out = append(out, e)
 	}
-	slices.SortFunc(out, func(a, b store_sqlite.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
+	slices.SortFunc(out, func(a, b store_turso.InputManifestEntry) int { return strings.Compare(a.FilePath, b.FilePath) })
 	return out
 }
 
 func (spec manifestSpec) resolved(policy string) resolvedManifest {
-	return resolvedFromFull(store_sqlite.InputManifestMeta{PolicyDigest: policy}, spec.entries())
+	return resolvedFromFull(store_turso.InputManifestMeta{PolicyDigest: policy}, spec.entries())
 }
 
 func headHoldsAllBut(missing ...string) func(string) bool {
@@ -353,29 +353,29 @@ func TestAdmittedManifestMirrorsSample(t *testing.T) {
 		{Path: "big.bin", State: gitstate.DirtyContentPresent, Mode: "100644", SHA256: "sbig"},
 	}}
 	var asked []string
-	admit := func(p string) store_sqlite.InputManifestAdmission {
+	admit := func(p string) store_turso.InputManifestAdmission {
 		asked = append(asked, p)
 		if p == "big.bin" {
-			return store_sqlite.InputManifestOversized
+			return store_turso.InputManifestOversized
 		}
-		return store_sqlite.InputManifestAdmitted
+		return store_turso.InputManifestAdmitted
 	}
 	meta, entries := admittedManifest(snap, admit, "policy")
-	if !meta.IsFull || meta.EntryCount != len(entries) || meta.PolicyDigest != "policy" || meta.ManifestVersion != store_sqlite.InputManifestVersion {
+	if !meta.IsFull || meta.EntryCount != len(entries) || meta.PolicyDigest != "policy" || meta.ManifestVersion != store_turso.InputManifestVersion {
 		t.Fatalf("meta=%+v", meta)
 	}
 	slices.Sort(asked)
 	if want := []string{"a.go", "b.go", "big.bin", "residue.go"}; !slices.Equal(asked, want) {
 		t.Fatalf("admission asked for %v want %v", asked, want)
 	}
-	want := []store_sqlite.InputManifestEntry{
-		{FilePath: "a.go", State: store_sqlite.InputManifestPresent, Admission: store_sqlite.InputManifestAdmitted, Mode: "100755", ContentSHA256: "sa"},
-		{FilePath: "b.go", State: store_sqlite.InputManifestPresent, Admission: store_sqlite.InputManifestAdmitted, Mode: "100644", ContentSHA256: "sb"},
-		{FilePath: "big.bin", State: store_sqlite.InputManifestPresent, Admission: store_sqlite.InputManifestOversized, Mode: "100644", ContentSHA256: "sbig"},
-		{FilePath: "ghost.go", State: store_sqlite.InputManifestHeadEqual, Admission: store_sqlite.InputManifestNotApplicable},
-		{FilePath: "gone.go", State: store_sqlite.InputManifestAbsent, Admission: store_sqlite.InputManifestNotApplicable},
-		{FilePath: "residue.go", State: store_sqlite.InputManifestHeadEqual, Admission: store_sqlite.InputManifestAdmitted, Mode: "100644", ContentSHA256: "sr"},
-		{FilePath: "vendor/mod", State: store_sqlite.InputManifestOpaque, Admission: store_sqlite.InputManifestNotApplicable, ContentSHA256: "so"},
+	want := []store_turso.InputManifestEntry{
+		{FilePath: "a.go", State: store_turso.InputManifestPresent, Admission: store_turso.InputManifestAdmitted, Mode: "100755", ContentSHA256: "sa"},
+		{FilePath: "b.go", State: store_turso.InputManifestPresent, Admission: store_turso.InputManifestAdmitted, Mode: "100644", ContentSHA256: "sb"},
+		{FilePath: "big.bin", State: store_turso.InputManifestPresent, Admission: store_turso.InputManifestOversized, Mode: "100644", ContentSHA256: "sbig"},
+		{FilePath: "ghost.go", State: store_turso.InputManifestHeadEqual, Admission: store_turso.InputManifestNotApplicable},
+		{FilePath: "gone.go", State: store_turso.InputManifestAbsent, Admission: store_turso.InputManifestNotApplicable},
+		{FilePath: "residue.go", State: store_turso.InputManifestHeadEqual, Admission: store_turso.InputManifestAdmitted, Mode: "100644", ContentSHA256: "sr"},
+		{FilePath: "vendor/mod", State: store_turso.InputManifestOpaque, Admission: store_turso.InputManifestNotApplicable, ContentSHA256: "so"},
 	}
 	if !reflect.DeepEqual(entries, want) {
 		t.Fatalf("entries=%+v\nwant   %+v", entries, want)
@@ -388,7 +388,7 @@ func TestAdmittedManifestMirrorsSample(t *testing.T) {
 func TestResolveChainLinksNewestWins(t *testing.T) {
 	full := func(spec manifestSpec) chainManifestLink {
 		e := spec.entries()
-		return chainManifestLink{OK: true, Entries: e, Meta: store_sqlite.InputManifestMeta{ManifestVersion: store_sqlite.InputManifestVersion, IsFull: true, EntryCount: len(e), PolicyDigest: "p"}}
+		return chainManifestLink{OK: true, Entries: e, Meta: store_turso.InputManifestMeta{ManifestVersion: store_turso.InputManifestVersion, IsFull: true, EntryCount: len(e), PolicyDigest: "p"}}
 	}
 	delta := func(spec manifestSpec) chainManifestLink {
 		l := full(spec)

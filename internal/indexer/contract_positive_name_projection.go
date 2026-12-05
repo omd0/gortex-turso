@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -19,24 +19,24 @@ import (
 // retained. A current job must mint its own independently leased counterpart.
 type contractPositiveNameProjection struct {
 	repos   map[string]contractPositiveNameRepo
-	clocks  []store_sqlite.ContractProjectionCursor
+	clocks  []store_turso.ContractProjectionCursor
 	bytes   int64
 	budget  int64
 	answers map[string]contractCertifiedNameAnswer
 }
 type contractPositiveNameRepo struct {
-	prefix    []store_sqlite.ContractProjectionCursor
+	prefix    []store_turso.ContractProjectionCursor
 	suffix    contractSparseDeclarationShape
-	baseNames map[string][]store_sqlite.ContractProjectionDeclaration
+	baseNames map[string][]store_turso.ContractProjectionDeclaration
 }
 
-func contractPositiveChain(reader graph.Reader, depth int) ([]*store_sqlite.Store, bool) {
+func contractPositiveChain(reader graph.Reader, depth int) ([]*store_turso.Store, bool) {
 	if depth > graphview.MaxGenerationAncestryDepth+graphview.MaxDirtyChainDepth {
 		return nil, false
 	}
 	switch v := reader.(type) {
-	case *store_sqlite.Store:
-		return []*store_sqlite.Store{v}, v != nil && v.ViewGeneration() > 0
+	case *store_turso.Store:
+		return []*store_turso.Store{v}, v != nil && v.ViewGeneration() > 0
 	case *graph.OverlaidView:
 		layer, ok := v.LayerReader().(*graphview.GenerationLayer)
 		if !ok || layer == nil || layer.ProjectionHandle() == nil || layer.ProjectionHandle().ViewGeneration() <= 0 {
@@ -53,7 +53,7 @@ func contractPositiveChain(reader graph.Reader, depth int) ([]*store_sqlite.Stor
 
 // capturePositiveNames reads sparse dirty suffixes only. True full-base or
 // opaque selection changes remain on the ordinary physical replay path.
-func capturePositiveNames(ctx context.Context, readers map[string]graph.Reader, handles map[string][]*store_sqlite.Store, budget int64) (*contractPositiveNameProjection, error) {
+func capturePositiveNames(ctx context.Context, readers map[string]graph.Reader, handles map[string][]*store_turso.Store, budget int64) (*contractPositiveNameProjection, error) {
 	if budget < 4096 || budget > contractDeltaCacheBudget {
 		return nil, nil
 	}
@@ -79,8 +79,8 @@ func capturePositiveNames(ctx context.Context, readers map[string]graph.Reader, 
 		if !ok {
 			return nil, nil
 		}
-		var prefix []store_sqlite.ContractProjectionCursor
-		var suffix []store_sqlite.ContractProjectionFootprint
+		var prefix []store_turso.ContractProjectionCursor
+		var suffix []store_turso.ContractProjectionFootprint
 		dirty := false
 		for _, handle := range chain {
 			if err := ctx.Err(); err != nil {
@@ -94,7 +94,7 @@ func capturePositiveNames(ctx context.Context, readers map[string]graph.Reader, 
 			if err != nil {
 				return nil, err
 			}
-			if !found || row.State != store_sqlite.ViewGenerationReady {
+			if !found || row.State != store_turso.ViewGenerationReady {
 				return nil, nil
 			}
 			if row.GenerationKind != DirtyLayerGenerationKind {
@@ -140,16 +140,16 @@ func capturePositiveNames(ctx context.Context, readers map[string]graph.Reader, 
 	return out, nil
 }
 
-func contractSparseDeclarationOwnership(f store_sqlite.ContractProjectionFootprint) bool {
+func contractSparseDeclarationOwnership(f store_turso.ContractProjectionFootprint) bool {
 	files := map[string]bool{}
 	contextOnly := map[string]bool{}
 	ids := map[string]bool{}
 	rows := map[string]bool{}
 	for _, mask := range f.Files {
-		if mask.Mode == store_sqlite.OwnershipReplace || mask.Mode == store_sqlite.OwnershipDelete {
+		if mask.Mode == store_turso.OwnershipReplace || mask.Mode == store_turso.OwnershipDelete {
 			files[mask.FilePath] = true
 		}
-		if mask.Mode == store_sqlite.OwnershipContext {
+		if mask.Mode == store_turso.OwnershipContext {
 			contextOnly[mask.FilePath] = true
 		}
 	}
@@ -157,7 +157,7 @@ func contractSparseDeclarationOwnership(f store_sqlite.ContractProjectionFootpri
 		rows[row.ID] = true
 	}
 	for _, mask := range f.Identities {
-		if mask.Kind == store_sqlite.NodeIdentityMaskReplace && !rows[mask.NodeID] {
+		if mask.Kind == store_turso.NodeIdentityMaskReplace && !rows[mask.NodeID] {
 			return false
 		}
 		ids[mask.NodeID] = true
@@ -186,8 +186,8 @@ func (p *contractPositiveNameProjection) sameName(other *contractPositiveNamePro
 	return true
 }
 
-func positiveNameClocks(ctx context.Context, readers map[string]graph.Reader) ([]store_sqlite.ContractProjectionCursor, error) {
-	var out []store_sqlite.ContractProjectionCursor
+func positiveNameClocks(ctx context.Context, readers map[string]graph.Reader) ([]store_turso.ContractProjectionCursor, error) {
+	var out []store_turso.ContractProjectionCursor
 	seen := map[int64]bool{}
 	for _, repo := range slices.Sorted(maps.Keys(readers)) {
 		chain, ok := contractPositiveChain(readers[repo], 0)
@@ -353,12 +353,12 @@ func positiveNameRepoEqual(old, current contractPositiveNameRepo, name string) b
 }
 
 type positiveNameIterator struct {
-	suffix, prefix []store_sqlite.ContractProjectionDeclaration
+	suffix, prefix []store_turso.ContractProjectionDeclaration
 	shape          contractSparseDeclarationShape
 	upper, lower   int
 }
 
-func (i *positiveNameIterator) next() (store_sqlite.ContractProjectionDeclaration, bool) {
+func (i *positiveNameIterator) next() (store_turso.ContractProjectionDeclaration, bool) {
 	if i.upper < len(i.suffix) {
 		row := i.suffix[i.upper]
 		i.upper++
@@ -371,7 +371,7 @@ func (i *positiveNameIterator) next() (store_sqlite.ContractProjectionDeclaratio
 			return row, true
 		}
 	}
-	return store_sqlite.ContractProjectionDeclaration{}, false
+	return store_turso.ContractProjectionDeclaration{}, false
 }
 
 func positivePrefixReader(ctx context.Context, reader graph.Reader) (graph.Reader, error) {
@@ -407,7 +407,7 @@ func completePositivePrefixNames(ctx context.Context, readers map[string]graph.R
 		names[answer.name] = true
 	}
 	for repo, current := range p.repos {
-		current.baseNames = map[string][]store_sqlite.ContractProjectionDeclaration{}
+		current.baseNames = map[string][]store_turso.ContractProjectionDeclaration{}
 		var missing []string
 		for name := range names {
 			if old != nil {
@@ -457,7 +457,7 @@ func completePositivePrefixNames(ctx context.Context, readers map[string]graph.R
 					return false
 				}
 				p.bytes += charge
-				row := store_sqlite.ContractProjectionDeclaration{ID: strings.Clone(node.ID), Name: strings.Clone(node.Name), Kind: strings.Clone(string(node.Kind)), FilePath: strings.Clone(node.FilePath), RepoPrefix: strings.Clone(node.RepoPrefix)}
+				row := store_turso.ContractProjectionDeclaration{ID: strings.Clone(node.ID), Name: strings.Clone(node.Name), Kind: strings.Clone(string(node.Kind)), FilePath: strings.Clone(node.FilePath), RepoPrefix: strings.Clone(node.RepoPrefix)}
 				current.baseNames[node.Name] = append(current.baseNames[node.Name], row)
 				return true
 			})

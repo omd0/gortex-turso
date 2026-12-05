@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The stop path's view of the daemon's closing store.
@@ -16,7 +16,7 @@ import (
 // records nothing until the pass ends; killing it discards the copy and the
 // next open starts over (restart #8, 2026-09-25: killed after 211 s with a
 // 22.4 GB WAL untouched). The store reports its close in a progress file
-// (store_sqlite.CloseProgress). Past its grace, the stop keeps waiting while
+// (store_turso.CloseProgress). Past its grace, the stop keeps waiting while
 // that report shows fresh progress and force-kills only after
 // daemonCloseNoProgressBound without any.
 
@@ -36,7 +36,7 @@ func resolveDaemonCloseNoProgressBound() time.Duration {
 
 // daemonCloseProgress reads the closing daemon's report; nil when unknown.
 // A seam: the stop tests install a fake close.
-var daemonCloseProgress func() (store_sqlite.CloseProgress, bool)
+var daemonCloseProgress func() (store_turso.CloseProgress, bool)
 
 func installDaemonCloseProgressForTarget(target *daemonStopTarget) func() {
 	if target.store == nil {
@@ -51,25 +51,25 @@ func installDaemonCloseProgressForStore(path string) func() {
 	if daemonCloseProgress != nil || strings.TrimSpace(path) == "" {
 		return func() {}
 	}
-	daemonCloseProgress = func() (store_sqlite.CloseProgress, bool) { return store_sqlite.ReadCloseProgress(path) }
+	daemonCloseProgress = func() (store_turso.CloseProgress, bool) { return store_turso.ReadCloseProgress(path) }
 	return func() { daemonCloseProgress = nil }
 }
 
 // daemonCloseProgressFor returns the close report of process pid while it is
 // draining.
-func daemonCloseProgressFor(pid int) (store_sqlite.CloseProgress, bool) {
+func daemonCloseProgressFor(pid int) (store_turso.CloseProgress, bool) {
 	if daemonCloseProgress == nil {
-		return store_sqlite.CloseProgress{}, false
+		return store_turso.CloseProgress{}, false
 	}
 	p, ok := daemonCloseProgress()
 	if !ok || p.Phase != "draining" || (p.PID != 0 && pid != 0 && p.PID != pid) {
-		return store_sqlite.CloseProgress{}, false
+		return store_turso.CloseProgress{}, false
 	}
 	return p, true
 }
 
 // describeCloseProgress renders a report for the stop's log lines.
-func describeCloseProgress(p store_sqlite.CloseProgress, ok bool, now time.Time) string {
+func describeCloseProgress(p store_turso.CloseProgress, ok bool, now time.Time) string {
 	if !ok {
 		return ""
 	}

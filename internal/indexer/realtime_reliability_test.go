@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -79,7 +79,7 @@ func (e *toggleExtractor) Extract(filePath string, src []byte) (*parser.Extracti
 	return &parser.ExtractionResult{Nodes: nodes}, nil
 }
 
-func newToggleIndexer(t *testing.T) (*Indexer, *toggleExtractor, *store_sqlite.Store) {
+func newToggleIndexer(t *testing.T) (*Indexer, *toggleExtractor, *store_turso.Store) {
 	t.Helper()
 	ext := &toggleExtractor{}
 	reg := parser.NewRegistry()

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func resetPrewarmTestState(t *testing.T) {
@@ -73,13 +73,13 @@ func (o *prewarmObserver) none(t *testing.T, what string) {
 
 // correctOneRow runs a real derived-row correction of generation: one
 // derived edge changes, and the generation's correction epoch moves.
-func correctOneRow(t *testing.T, store *store_sqlite.Store, generation int64) {
+func correctOneRow(t *testing.T, store *store_turso.Store, generation int64) {
 	t.Helper()
 	ctx := context.Background()
 	// A derived edge from a synthetic source: the correction's contract is
 	// about the pass's rows, not about which nodes the generation holds.
 	source := &graph.Node{ID: "rewarm_test.go::Source", FilePath: "rewarm_test.go", StartLine: 1}
-	correction, err := store.BeginDerivedCorrection(ctx, store_sqlite.DerivedCorrectionRequest{
+	correction, err := store.BeginDerivedCorrection(ctx, store_turso.DerivedCorrectionRequest{
 		GenerationID: generation, Pass: "rewarm_test", FromVersion: 0, ToVersion: 1,
 		EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField},
 	})

@@ -15,7 +15,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/platform"
@@ -28,7 +28,7 @@ func TestPointWatcherReportsSourceSharingFailureOnOwnTicket(t *testing.T) {
 	const earlier = base + "func Earlier() { Target() }\n"
 	const later = earlier + "func Later() { Target() }\n"
 	require.NoError(t, os.WriteFile(path, []byte(base), 0600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "sharing.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "sharing.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := parser.NewRegistry()

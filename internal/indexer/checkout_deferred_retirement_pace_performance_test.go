@@ -17,7 +17,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -150,7 +150,7 @@ func paceRun(t *testing.T, retire bool) paceResult {
 				return
 			case <-ticker.C:
 			}
-			rows, err := f.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{})
+			rows, err := f.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{})
 			if err != nil {
 				continue
 			}
@@ -518,8 +518,8 @@ func minTime(a, b time.Time) time.Time {
 func paceLeakedLayers(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator, l *CheckoutLifecycle) []int64 {
 	t.Helper()
 	ctx := context.Background()
-	rows, err := f.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{
-		States: []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady},
+	rows, err := f.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{
+		States: []store_turso.ViewGenerationState{store_turso.ViewGenerationReady},
 	})
 	if err != nil {
 		t.Fatalf("list ready generations: %v", err)
@@ -571,7 +571,7 @@ func seedPaceDebt(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator, l
 	if err != nil || !found {
 		t.Fatalf("routed generation %d: found=%v err=%v", routed, found, err)
 	}
-	template := store_sqlite.PayloadGenerationRequest{
+	template := store_turso.PayloadGenerationRequest{
 		OwnerKind: row.OwnerKind, GraphID: row.GraphID, CheckoutID: row.CheckoutID,
 		GenerationKind: row.GenerationKind, ExtractorVersions: row.ExtractorVersions,
 		ResolverVersion: row.ResolverVersion,

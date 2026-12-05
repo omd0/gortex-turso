@@ -4,11 +4,11 @@ import (
 	"context"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"testing"
 )
 
-func constantLayerFixture(t *testing.T) (*store_sqlite.Store, []*graph.Node) {
+func constantLayerFixture(t *testing.T) (*store_turso.Store, []*graph.Node) {
 	t.Helper()
 	s := openTestStore(t)
 	nodes := []*graph.Node{{ID: "/repo/c.go", Kind: graph.KindFile, FilePath: "/repo/c.go", RepoPrefix: "repo"}, {ID: "/repo/c.go::C", Kind: graph.KindConstant, Name: "C", FilePath: "/repo/c.go", RepoPrefix: "repo"}}
@@ -25,7 +25,7 @@ func TestComposedConstantValuesPublishedDeleteToEmptyRetainsAcceptedFile(t *test
 	payload := dw.Payload(nil)
 	require.Equal(t, []string{nodes[0].FilePath}, payload.ReplacePaths)
 	handle.AddBatch(payload.Nodes, payload.Edges)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: store_turso.OwnershipReplace}}))
 	publishTestGeneration(t, s, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
@@ -48,7 +48,7 @@ func TestComposedConstantValuesPublishedFileDeletionKeepsInventoryAbsent(t *test
 	metadata, err := handle.FileMetasByPaths("repo", []string{nodes[0].FilePath})
 	require.NoError(t, err)
 	require.Empty(t, metadata)
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: store_sqlite.OwnershipDelete}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: store_turso.OwnershipDelete}}))
 	publishTestGeneration(t, s, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
@@ -84,19 +84,19 @@ func TestComposedConstantValuesPublishedIdentityEnrichmentInherits(t *testing.T)
 	require.Equal(t, "old", values[changed.ID])
 }
 func TestComposedConstantValuesPublishedContextAndAmbiguousReplacement(t *testing.T) {
-	for _, mode := range []store_sqlite.OwnershipMode{store_sqlite.OwnershipContext, store_sqlite.OwnershipReplace} {
+	for _, mode := range []store_turso.OwnershipMode{store_turso.OwnershipContext, store_turso.OwnershipReplace} {
 		t.Run(string(mode), func(t *testing.T) {
 			s, nodes := constantLayerFixture(t)
 			_, handle := beginTestGeneration(t, s, "constant-mode")
-			if mode == store_sqlite.OwnershipReplace {
+			if mode == store_turso.OwnershipReplace {
 				handle.AddBatch(nodes, nil)
 			}
-			require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: mode}}))
+			require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: nodes[0].FilePath, RepoPrefix: "repo", Mode: mode}}))
 			publishTestGeneration(t, s, handle.ViewGeneration())
 			layer, err := NewGenerationLayer(handle)
 			require.NoError(t, err)
 			values, err := graph.NewOverlaidViewWithLayer(s, layer).ConstantValuesByNodeIDs([]string{nodes[1].ID})
-			if mode == store_sqlite.OwnershipReplace {
+			if mode == store_turso.OwnershipReplace {
 				require.ErrorIs(t, err, graph.ErrConstantProjectionIncomplete)
 				require.Nil(t, values)
 			} else {
@@ -114,7 +114,7 @@ func TestComposedConstantValuesDeclineOldMaskSnapshotAndClosedLayer(t *testing.T
 	publishTestGeneration(t, s, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)
-	correction, err := s.BeginDerivedCorrection(context.Background(), store_sqlite.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+	correction, err := s.BeginDerivedCorrection(context.Background(), store_turso.DerivedCorrectionRequest{GenerationID: handle.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 	require.NoError(t, err)
 	updated := *nodes[0]
 	updated.Meta = map[string]any{"source_derived_decl_fingerprint": "changed"}

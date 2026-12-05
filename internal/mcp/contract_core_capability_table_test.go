@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // capOf reports whether r implements T.
@@ -244,9 +244,9 @@ func contractCoreCapabilityTable() []contractCoreCapRow {
 		{"StructuralIntegritySnapshotter", capOf[graph.StructuralIntegritySnapshotter], capDropped, capReasonBackend},
 		{"local:RepoPrefixes", capOf[capRepoPrefixes], capDropped, capReasonBackend},
 		{"local:ViewGeneration", capOf[viewGenerationScoped], capDropped, "generation identity of a backend handle: read on s.graph, or on a stack root that must be the source handle itself"},
-		{"local:SymbolExactHitsViewGenerations", capOf[storeExactTier], capDropped, "asserted only after a concrete *store_sqlite.Store check"},
-		{"local:SymbolSearchCoreKey", capOf[storeSearchCoreKeyer], capDropped, "asserted only after a concrete *store_sqlite.Store check"},
-		{"local:SymbolFTSViewGenerationRows", capOf[storeViewMatch], capDropped, "asserted only after a concrete *store_sqlite.Store check"},
+		{"local:SymbolExactHitsViewGenerations", capOf[storeExactTier], capDropped, "asserted only after a concrete *store_turso.Store check"},
+		{"local:SymbolSearchCoreKey", capOf[storeSearchCoreKeyer], capDropped, "asserted only after a concrete *store_turso.Store check"},
+		{"local:SymbolFTSViewGenerationRows", capOf[storeViewMatch], capDropped, "asserted only after a concrete *store_turso.Store check"},
 		{"RepoMemoryEstimateScanner", capOf[graph.RepoMemoryEstimateScanner], capDropped, "audit provenance; reported for the selected reader by the private contractCoreRepoMemoryEstimates hook"},
 		{"local:AllRepoMemoryEstimates", capOf[capRepoMemoryEstimates], capDropped, "per-repo counters reach tools through the private contractCoreRepoMemoryEstimates hook"},
 		{"NodePresenceByIDsReader", capOf[graph.NodePresenceByIDsReader], capDropped, "physical presence; offered to the CSR alone by the private centralityNodePresence hook"},
@@ -455,9 +455,9 @@ func contractCoreNonStoreInterfaces() []contractCoreCapName {
 	}
 }
 
-func openContractCoreCapStore(t *testing.T) *store_sqlite.Store {
+func openContractCoreCapStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "caps.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "caps.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store
@@ -734,7 +734,7 @@ func contractCoreConsumerAssertions(t *testing.T, dirs []string) []contractCoreA
 		}
 	}
 	graphIfaces := collectContractCoreIfaces(t, parseContractCorePackage(t, fset, graphSources))
-	store := reflect.TypeOf((*store_sqlite.Store)(nil))
+	store := reflect.TypeOf((*store_turso.Store)(nil))
 	byDir := make(map[string][]string)
 	for _, path := range contractCoreConsumerSources(t, dirs) {
 		byDir[filepath.Dir(path)] = append(byDir[filepath.Dir(path)], path)

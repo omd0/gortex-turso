@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/resolver"
 )
@@ -1019,7 +1019,7 @@ func TestImportPlacementCensusIsBounded(t *testing.T) {
 // importParityCase commits the tree, indexes it whole, and returns the store
 // alongside a closure walk reading that store as its base layer and the
 // committed working tree as its target content.
-func importParityCase(t *testing.T, tree map[string]string) (*store_sqlite.Store, *closureWalk) {
+func importParityCase(t *testing.T, tree map[string]string) (*store_turso.Store, *closureWalk) {
 	t.Helper()
 	builderIsolateGit(t)
 	dir := builderTempDir(t, "repo")
@@ -1111,7 +1111,7 @@ func importParityPlacements(walk *closureWalk, refs *closureRefs, importer strin
 
 // importParityOracle reads what the resolver actually bound the importer's
 // import edges to: the in-repo files, and the directories those files sit in.
-func importParityOracle(t *testing.T, store *store_sqlite.Store, graphPath string) ([]string, map[string]struct{}) {
+func importParityOracle(t *testing.T, store *store_turso.Store, graphPath string) ([]string, map[string]struct{}) {
 	t.Helper()
 	files := map[string]struct{}{}
 	for _, e := range store.GetOutEdges(graphPath) {

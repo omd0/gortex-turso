@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -81,7 +81,7 @@ func TestDaemonStartupIntrospectionFromServing(t *testing.T) {
 		loadState := indexer.RepoLoadQueued
 		switch phase {
 		case "migrating":
-			reporter.ObserveMigration(store_sqlite.MigrationProgress{Version: 40, Phase: store_sqlite.MigrationStarted})
+			reporter.ObserveMigration(store_turso.MigrationProgress{Version: 40, Phase: store_turso.MigrationStarted})
 		case "starting":
 			loadState = indexer.RepoLoadRunning
 			multi.StartRepoLoad(loading)

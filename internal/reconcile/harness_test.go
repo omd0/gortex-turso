@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // testCommonDir is the shared git directory every fake family hangs off. It
@@ -204,9 +204,9 @@ func gitSampleAbsent(token string) gitstate.PathEvidence {
 // fixture is one test's store, catalog, fakes and reconciler.
 type fixture struct {
 	t        *testing.T
-	store    *store_sqlite.Store
+	store    *store_turso.Store
 	dbPath   string
-	catalog  *store_sqlite.Catalog
+	catalog  *store_turso.Catalog
 	hooks    *recordingHooks
 	git      *fakeGit
 	rec      *Reconciler
@@ -220,7 +220,7 @@ type fixture struct {
 func newFixture(t *testing.T, cfg Config, opts ...Option) *fixture {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "catalog.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -252,7 +252,7 @@ func newFixture(t *testing.T, cfg Config, opts ...Option) *fixture {
 // seedFamily writes the family row every fixture starts from.
 func (f *fixture) seedFamily() {
 	f.t.Helper()
-	err := f.catalog.UpsertRepositoryFamily(context.Background(), store_sqlite.RepositoryFamily{
+	err := f.catalog.UpsertRepositoryFamily(context.Background(), store_turso.RepositoryFamily{
 		FamilyID:          f.familyID,
 		CommonDirIdentity: testCommonDir,
 		State:             "family_ready",
@@ -266,7 +266,7 @@ func (f *fixture) seedFamily() {
 // which is the cheapest way to make a family eligible for durable identities.
 func (f *fixture) seedPrimaryGraph(graphID string) {
 	f.t.Helper()
-	err := f.catalog.UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	err := f.catalog.UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:       graphID,
 		RepoPrefix:    "prefix-" + graphID,
 		FamilyID:      f.familyID,
@@ -280,16 +280,16 @@ func (f *fixture) seedPrimaryGraph(graphID string) {
 
 // seedCheckout writes a ready checkout row directly, for saga tests that need
 // a populated catalog without walking a reconciliation to get there.
-func (f *fixture) seedCheckout(checkoutID, incarnation, adminName string, mode store_sqlite.CheckoutMode) {
+func (f *fixture) seedCheckout(checkoutID, incarnation, adminName string, mode store_turso.CheckoutMode) {
 	f.t.Helper()
-	err := f.catalog.UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	err := f.catalog.UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID:    checkoutID,
 		Incarnation:   incarnation,
 		FamilyID:      f.familyID,
 		RootPath:      "/repo/" + adminName,
 		GitDir:        testCommonDir + "/worktrees/" + adminName,
 		AdminName:     adminName,
-		State:         store_sqlite.CheckoutStateReady,
+		State:         store_turso.CheckoutStateReady,
 		DesiredMode:   mode,
 		EffectiveMode: mode,
 	})
@@ -313,7 +313,7 @@ func (f *fixture) rekey(checkoutID, incarnation string) {
 // seedOwnedGraph gives a checkout its own dedicated graph.
 func (f *fixture) seedOwnedGraph(graphID, ownerCheckoutID string) {
 	f.t.Helper()
-	err := f.catalog.UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	err := f.catalog.UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: ownerCheckoutID,
 		RepoPrefix:      "prefix-" + graphID,
@@ -334,7 +334,7 @@ func (f *fixture) promoteToPrimary(graphID string) int64 {
 	if err != nil || !ok {
 		f.t.Fatalf("GetRepositoryFamily = %v %v", ok, err)
 	}
-	err = f.catalog.SetPrimaryDedicatedGraph(ctx, store_sqlite.SetPrimaryDedicatedGraphRequest{
+	err = f.catalog.SetPrimaryDedicatedGraph(ctx, store_turso.SetPrimaryDedicatedGraphRequest{
 		FamilyID:             f.familyID,
 		GraphID:              graphID,
 		ExpectedPrimaryEpoch: family.PrimaryEpoch,
@@ -348,10 +348,10 @@ func (f *fixture) promoteToPrimary(graphID string) int64 {
 // seedRoute installs a checkout's route.
 func (f *fixture) seedRoute(checkoutID, graphID string) {
 	f.t.Helper()
-	err := f.catalog.UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{
+	err := f.catalog.UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{
 		CheckoutID: checkoutID,
 		GraphID:    graphID,
-		State:      store_sqlite.RouteActive,
+		State:      store_turso.RouteActive,
 	})
 	if err != nil {
 		f.t.Fatalf("seed route for %s: %v", checkoutID, err)
@@ -361,13 +361,13 @@ func (f *fixture) seedRoute(checkoutID, graphID string) {
 // seedRefView installs a named view rooted in a graph.
 func (f *fixture) seedRefView(refViewID, graphID string) {
 	f.t.Helper()
-	err := f.catalog.UpsertRefView(context.Background(), store_sqlite.RefView{
+	err := f.catalog.UpsertRefView(context.Background(), store_turso.RefView{
 		RefViewID:         refViewID,
 		GraphID:           graphID,
 		SelectorKind:      "branch",
 		SelectorValue:     refViewID,
 		EnrichmentProfile: "default",
-		State:             store_sqlite.RefViewReady,
+		State:             store_turso.RefViewReady,
 	})
 	if err != nil {
 		f.t.Fatalf("seed ref view %s: %v", refViewID, err)
@@ -378,10 +378,10 @@ func (f *fixture) seedRefView(refViewID, graphID string) {
 // something to carry away.
 func (f *fixture) seedIntent(checkoutID string) {
 	f.t.Helper()
-	err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{
+	err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{
 		IntentID:      "intent-" + checkoutID,
 		CheckoutID:    checkoutID,
-		SourceKind:    store_sqlite.IntentSourceCLITrack,
+		SourceKind:    store_turso.IntentSourceCLITrack,
 		SourceLocator: "gortex track " + checkoutID,
 		Active:        true,
 	})
@@ -458,7 +458,7 @@ func (f *fixture) entry(report FamilyReport, adminName string) CheckoutReport {
 }
 
 // checkout reads one checkout row back, failing when it is gone.
-func (f *fixture) checkout(checkoutID string) store_sqlite.Checkout {
+func (f *fixture) checkout(checkoutID string) store_turso.Checkout {
 	f.t.Helper()
 	row, ok, err := f.catalog.GetCheckout(context.Background(), checkoutID)
 	if err != nil {
@@ -471,7 +471,7 @@ func (f *fixture) checkout(checkoutID string) store_sqlite.Checkout {
 }
 
 // checkouts lists the family's checkout rows.
-func (f *fixture) checkouts() []store_sqlite.Checkout {
+func (f *fixture) checkouts() []store_turso.Checkout {
 	f.t.Helper()
 	rows, err := f.catalog.ListCheckouts(context.Background(), f.familyID)
 	if err != nil {
@@ -503,7 +503,7 @@ func (f *fixture) assertNoCheckoutRows(checkoutID string) {
 }
 
 // journal returns the whole cleanup journal.
-func (f *fixture) journal() []store_sqlite.CleanupEntry {
+func (f *fixture) journal() []store_turso.CleanupEntry {
 	f.t.Helper()
 	entries, err := f.catalog.ListCleanupEntries(context.Background())
 	if err != nil {

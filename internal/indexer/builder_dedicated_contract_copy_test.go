@@ -6,14 +6,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
 
-func asyncClaimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_sqlite.DedicatedBaseBuildClaim) {
+func asyncClaimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_turso.DedicatedBaseBuildClaim) {
 	t.Helper()
 	builder, request, _ := privateDedicatedBuilderFixture(t)
 	builder.SetContractCoreRuntime(ContractCoreRuntimeHooks{})
@@ -21,16 +21,16 @@ func asyncClaimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedB
 	ctx := context.Background()
 	// Production Open must install the publication schema; do not create it in this fixture.
 	catalog := builder.Store.Catalog()
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: request.Identity.GraphID,
-		Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
+		Owner:   store_turso.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
 		Token:   "private-authority-one",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
-		Authority: authority, Identity: store_sqlite.DedicatedBaseIdentity{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
+		Authority: authority, Identity: store_turso.DedicatedBaseIdentity{
 			TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
 			ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion,
 		},
@@ -38,7 +38,7 @@ func asyncClaimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedB
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "private-attempt-one", ProvenanceCommitOID: request.Identity.ProvenanceCommitOID, CreatedAt: 1,
 	})
 	if err != nil || claim.GenerationID <= 0 || claim.Status != "allocated" {
@@ -165,7 +165,7 @@ func TestClaimedAsyncBaseRefusesUncertifiedOrForeignPrimaryPolicy(t *testing.T) 
 	}
 }
 
-type asyncCopyPendingProbe struct{ store *store_sqlite.Store }
+type asyncCopyPendingProbe struct{ store *store_turso.Store }
 
 func (p asyncCopyPendingProbe) CopyPayloadGeneration(ctx context.Context, from, to int64, repo string) (GenerationCopyCounts, error) {
 	// Begin a real primary mutation AFTER the source plan and BEFORE the copy.
@@ -195,5 +195,5 @@ func TestClaimedAsyncBaseRechecksActualCopiedCensusBeforePublish(t *testing.T) {
 	generation, found, err := b.Store.Catalog().GetViewGeneration(ctx, claim.GenerationID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.NotEqual(t, store_sqlite.ViewGenerationReady, generation.State)
+	require.NotEqual(t, store_turso.ViewGenerationReady, generation.State)
 }

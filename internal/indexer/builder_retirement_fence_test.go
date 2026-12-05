@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -55,7 +55,7 @@ func TestPrivatePhysicalBuilderRetirementFence(t *testing.T) {
 			defer cancel()
 			identity := fixture.Identity
 			identity.GenerationKind = "commit"
-			id, _, adopted, err := builder.Store.BeginPayloadGenerationWithStatus(ctx, store_sqlite.PayloadGenerationRequest{
+			id, _, adopted, err := builder.Store.BeginPayloadGenerationWithStatus(ctx, store_turso.PayloadGenerationRequest{
 				OwnerKind: identity.OwnerKind, GraphID: identity.GraphID, CheckoutID: identity.CheckoutID,
 				GenerationKind: identity.GenerationKind, LayerID: "private-physical-retirement",
 				TreeOID:    identity.TreeOID,
@@ -175,11 +175,11 @@ func TestPrivatePhysicalBuilderRetirementFence(t *testing.T) {
 					setupErr = fmt.Errorf("legal late-flight barrier not reached: %v", retireErr)
 				}
 				if setupErr == nil {
-					if !errors.Is(retireErr, store_sqlite.ErrPayloadGenerationInUse) {
+					if !errors.Is(retireErr, store_turso.ErrPayloadGenerationInUse) {
 						t.Errorf("active physical owner did not stop sweep: %v", retireErr)
 					}
 					row, found, err := builder.Store.Catalog().GetViewGeneration(ctx, id)
-					if err != nil || !found || row.State != store_sqlite.ViewGenerationRetiring {
+					if err != nil || !found || row.State != store_turso.ViewGenerationRetiring {
 						t.Errorf("fence before release: found=%v row=%+v err=%v", found, row, err)
 					}
 					if builder.Store.AtGeneration(id).GetNode(unreadID) == nil {
@@ -225,16 +225,16 @@ func TestPrivatePhysicalBuilderRetirementFence(t *testing.T) {
 					}
 				}
 			} else {
-				if !errors.Is(leader.err, store_sqlite.ErrPayloadGenerationSealed) {
+				if !errors.Is(leader.err, store_turso.ErrPayloadGenerationSealed) {
 					t.Errorf("leader did not return classified sealed refusal: %v", leader.err)
 				}
 				for i, err := range followerErrors {
-					if !errors.Is(err, store_sqlite.ErrPayloadGenerationSealed) {
+					if !errors.Is(err, store_turso.ErrPayloadGenerationSealed) {
 						t.Errorf("follower %d lost sealed cause: %v", i, err)
 					}
 				}
 				row, found, err := builder.Store.Catalog().GetViewGeneration(ctx, id)
-				if err != nil || !found || row.State != store_sqlite.ViewGenerationRetiring {
+				if err != nil || !found || row.State != store_turso.ViewGenerationRetiring {
 					t.Errorf("abandonment lost retiring fence: found=%v row=%+v err=%v", found, row, err)
 				}
 			}

@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -99,7 +99,7 @@ func affectedByBoundFixture(
 
 // affectedByBoundFixtureOn is the same fixture over an EXPLICIT store, so the
 // bounded fan-out can be exercised on the backend the daemon actually runs
-// (store_sqlite) and not only on the in-memory graph. The two backends
+// (store_turso) and not only on the in-memory graph. The two backends
 // implement the receipt — and now the fan-out completeness sink — separately,
 // so a fixture that can only build one of them cannot see a gap in the other.
 func affectedByBoundFixtureOn(
@@ -412,9 +412,9 @@ func TestDeletionShapedStagesCarryNoInEdges(t *testing.T) {
 // MutationReceipt for an incremental batch is opened and closed.
 //
 // Both tests below run over BOTH receipt backends, and the sqlite arm is the
-// load-bearing one: *store_sqlite.Store is the only graph.Store the daemon
+// load-bearing one: *store_turso.Store is the only graph.Store the daemon
 // ever holds (internal/serverstack/backend.go openSqliteBackend ->
-// store_sqlite.Open), so a fact that only *graph.Graph can carry reaches no
+// store_turso.Open), so a fact that only *graph.Graph can carry reaches no
 // shipped consumer at all. The two accumulators are separate implementations;
 // exercising one proves nothing about the other.
 
@@ -588,8 +588,8 @@ func TestAffectedByTruncationAnnouncesAMissingReceiptCarrier(t *testing.T) {
 // delivery. Driving it here is what makes these tests a wiring proof rather
 // than another primitive test.
 //
-// Both run on *store_sqlite.Store — the only graph.Store the daemon ever holds
-// (internal/serverstack/backend.go openSqliteBackend -> store_sqlite.Open) — so
+// Both run on *store_turso.Store — the only graph.Store the daemon ever holds
+// (internal/serverstack/backend.go openSqliteBackend -> store_turso.Open) — so
 // a chain that only the in-memory graph can complete fails here.
 
 // enqueueAffectedByPointMutation indexes a one-definition corpus on store under
@@ -696,7 +696,7 @@ func TestAdmittedPointMutationReportsACompleteFanout(t *testing.T) {
 // The first shape of this item read the fact back out of a store-wide receipt
 // the watcher opened around the whole point mutation. That worked, and it cost:
 // a receipt-active store leaves its read-free reindex path
-// (store_sqlite/reindex_receipt.go) and its cheap AddBatch/evict arms for as
+// (store_turso/reindex_receipt.go) and its cheap AddBatch/evict arms for as
 // long as the window is open, and the window covered the resolver and derived
 // catch-up that incremental_watcher_batch.go keeps deliberately OUTSIDE the
 // receipt boundary — taxing every other repository writing to that store for
@@ -758,9 +758,9 @@ func TestDerivedFanoutObservationReportsNothingWithoutAPass(t *testing.T) {
 }
 
 // The verdict is per-REPOSITORY. A store mutation receipt is store-wide —
-// store_sqlite RecordMutationFanoutTruncation writes into every receipt open on
+// store_turso RecordMutationFanoutTruncation writes into every receipt open on
 // the store — so under MultiWatcher, where sibling repositories share one
-// *store_sqlite.Store, a receipt-backed window would let repository B's cut land
+// *store_turso.Store, a receipt-backed window would let repository B's cut land
 // on repository A's edit response and tell A's caller to re-resolve dependants
 // that are not A's.
 //
@@ -1014,7 +1014,7 @@ func TestPatchGraphObservingFanoutStampsNothingOnAFailedPatch(t *testing.T) {
 // (carryAffectedByTruncationOnReceipt -> Store.RecordMutationFanoutTruncation)
 // that names the pass and the files it dropped but never the repository or the
 // mutation that ran it. Every repository the daemon indexes mutates ONE
-// *store_sqlite.Store, so several receipt windows are open at once and the
+// *store_turso.Store, so several receipt windows are open at once and the
 // broadcast lands on all of them.
 //
 // incrementalReindexPathsWithReceiptMode now opens a window that OWNS its
@@ -1026,7 +1026,7 @@ func TestPatchGraphObservingFanoutStampsNothingOnAFailedPatch(t *testing.T) {
 //
 // Revert-red: open the window with BeginMutationReceipt instead of
 // BeginMutationReceiptOwningFanout (or drop the fanoutOwned skip in
-// store_sqlite RecordMutationFanoutTruncation) and repository A's receipt
+// store_turso RecordMutationFanoutTruncation) and repository A's receipt
 // reports four dropped files, two of which are B's.
 func TestBatchReceiptFanoutRefusesASiblingRepositorysCut(t *testing.T) {
 	shared := newSqliteGraph(t)
@@ -1103,7 +1103,7 @@ func TestBatchReceiptFanoutRefusesASiblingRepositorysCut(t *testing.T) {
 // (graph.NoteMutationFanoutTruncation -> Store.RecordMutationFanoutTruncation);
 // what makes it foreign here is only that this window never observed the pass.
 type fanoutBroadcastingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed atomic.Bool
 	fact  graph.ReceiptFanoutTruncation
 }

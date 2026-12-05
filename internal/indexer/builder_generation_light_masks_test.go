@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -32,9 +32,9 @@ func TestWriteMasksPreservesMetadataHeavyPayloadAndOrphanClaims(t *testing.T) {
 		deleted: []string{"deleted.go"}, withdrawn: map[string]struct{}{contextPath: {}},
 	}
 	type claims struct {
-		files      []store_sqlite.FileMask
+		files      []store_turso.FileMask
 		tombstones []string
-		sources    []store_sqlite.EdgeSourceMask
+		sources    []store_turso.EdgeSourceMask
 		report     BuildReport
 	}
 	var baseline claims
@@ -69,11 +69,11 @@ func TestWriteMasksPreservesMetadataHeavyPayloadAndOrphanClaims(t *testing.T) {
 		if got.sources, err = handle.EdgeSourceMasks(); err != nil {
 			t.Fatal(err)
 		}
-		wantFiles := []store_sqlite.FileMask{
-			{RepoPrefix: builderRepoPrefix, FilePath: contextPath, Mode: store_sqlite.OwnershipContext},
-			{RepoPrefix: builderRepoPrefix, FilePath: covered, Mode: store_sqlite.OwnershipReplace},
-			{RepoPrefix: builderRepoPrefix, FilePath: deleted, Mode: store_sqlite.OwnershipDelete},
-			{RepoPrefix: builderRepoPrefix, FilePath: extra, Mode: store_sqlite.OwnershipReplace},
+		wantFiles := []store_turso.FileMask{
+			{RepoPrefix: builderRepoPrefix, FilePath: contextPath, Mode: store_turso.OwnershipContext},
+			{RepoPrefix: builderRepoPrefix, FilePath: covered, Mode: store_turso.OwnershipReplace},
+			{RepoPrefix: builderRepoPrefix, FilePath: deleted, Mode: store_turso.OwnershipDelete},
+			{RepoPrefix: builderRepoPrefix, FilePath: extra, Mode: store_turso.OwnershipReplace},
 		}
 		if !reflect.DeepEqual(got.files, wantFiles) || !reflect.DeepEqual(got.tombstones, []string{keptID, orphanID}) {
 			t.Fatalf("heavy=%t: file claims=%+v tombstones=%v", heavy, got.files, got.tombstones)

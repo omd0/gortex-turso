@@ -13,7 +13,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/modules"
 	"github.com/zzet/gortex/internal/parser"
@@ -23,7 +23,7 @@ import (
 )
 
 type contractWorkerFixture struct {
-	store    *store_sqlite.Store
+	store    *store_turso.Store
 	registry *parser.Registry
 	cfg      config.IndexConfig
 	sources  map[string][]byte
@@ -36,7 +36,7 @@ type contractWorkerFixture struct {
 
 func newContractWorkerFixture(t *testing.T) *contractWorkerFixture {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "worker.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "worker.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func (f *contractWorkerFixture) request(t *testing.T, repo, layer string) Contra
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, payload, err := f.store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "worker", LayerID: layer, GenerationKind: "contract_analysis", ConfigHash: "worker-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: 1})
+	_, payload, err := f.store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "worker", LayerID: layer, GenerationKind: "contract_analysis", ConfigHash: "worker-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,9 +340,9 @@ func TestContractFollowupScratchFailureRefusesPublicationAndCleans(t *testing.T)
 			once, readClosed := false, false
 			// Each proof round opens its own private evidence store; the
 			// failure is injected into the one the extraction is using.
-			var scratch *store_sqlite.Store
+			var scratch *store_turso.Store
 			opened := 0
-			req.convergenceHooks = &contractConvergenceHooks{openedEvidence: func(store *store_sqlite.Store) { scratch = store; opened++ }}
+			req.convergenceHooks = &contractConvergenceHooks{openedEvidence: func(store *store_turso.Store) { scratch = store; opened++ }}
 			yield := req.Yield
 			req.Yield = func(ctx context.Context) error {
 				if !once {
@@ -513,7 +513,7 @@ func TestContractFollowupBatchTargetFailureRollsBackCohort(t *testing.T) {
 	}
 	for _, req := range []ContractFollowupRequest{a, b} {
 		generation, found, readErr := f.store.Catalog().GetViewGeneration(context.Background(), req.Payload.ViewGeneration())
-		if readErr != nil || !found || generation.State != store_sqlite.ViewGenerationBuilding {
+		if readErr != nil || !found || generation.State != store_turso.ViewGenerationBuilding {
 			t.Fatalf("refusal sealed reservation: %#v %v", generation, readErr)
 		}
 	}

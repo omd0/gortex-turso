@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // placeholderPagingFixture writes callers whose call resolves in the same
@@ -73,7 +73,7 @@ func TestResolveAllPlaceholderSourcedDataflowIsIndependentOfPaging(t *testing.T)
 					if backend == "memory" {
 						g = graph.New()
 					} else {
-						store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "paging.sqlite"))
+						store, err := store_turso.Open(filepath.Join(t.TempDir(), "paging.sqlite"))
 						if err != nil {
 							t.Fatal(err)
 						}

@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -42,7 +42,7 @@ func TestExtractorRestageParseFailureRecoveryReplacesOldExtraction(t *testing.T)
 	for _, name := range []string{"good.go", "also_good.go", "failed.go"} {
 		writeFile(t, filepath.Join(root, name), "package fixture\nfunc Keep() {}\n")
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	extractor := &restageFixtureExtractor{Extractor: languages.NewGoExtractor(), name: "OldExtraction"}
@@ -193,7 +193,7 @@ func TestExtractorRestageLedgeredFailureDoesNotRestageSuccessfulFiles(t *testing
 	for _, name := range []string{"good.go", "also_good.go", "failed.go"} {
 		writeFile(t, filepath.Join(root, name), "package fixture\nfunc Keep() {}\n")
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	idx := newContentSourceIndexer(t, store)
@@ -333,7 +333,7 @@ func TestIncrementalReindex_NonMerkleAdmissionPolicyUpgradeRestoresPersistedORMF
 	writeFile(t, filepath.Join(root, "model.go"), "package model\n\ntype User struct {\n\tID int `gorm:\"primaryKey\"`\n}\n")
 
 	dbPath := filepath.Join(t.TempDir(), "warm.sqlite")
-	store1, err := store_sqlite.Open(dbPath)
+	store1, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	store1Closed := false
 	t.Cleanup(func() {
@@ -411,7 +411,7 @@ func TestIncrementalReindex_NonMerkleAdmissionPolicyUpgradeRestoresPersistedORMF
 	require.NoError(t, store1.Close())
 	store1Closed = true
 
-	store2, err := store_sqlite.Open(dbPath)
+	store2, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store2.Close() })
 	reg = parser.NewRegistry()

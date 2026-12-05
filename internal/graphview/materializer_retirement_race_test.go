@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Existing public RetirePayloadGeneration(inUse) callback supplies the barrier:
@@ -19,7 +19,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 	seedStackControlPlane(t, store)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	generation, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generation, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: "graph-1", LayerID: "private-historical-commit",
 		CheckoutID: "wt-1", GenerationKind: "commit", TreeOID: "private-tree",
 	})
@@ -33,7 +33,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 		node,
 		unread,
 	}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "repo", FilePath: "repo/a.go", Mode: store_sqlite.OwnershipReplace}}); err != nil {
+	if err := handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "repo", FilePath: "repo/a.go", Mode: store_turso.OwnershipReplace}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.PublishPayloadGeneration(ctx, generation, 750); err != nil {
@@ -82,7 +82,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 		// before its first inUse callback. The later reader must refuse it
 		// without leaving any provisional/full ancestry pins behind.
 		row, found, stateErr := store.Catalog().GetViewGeneration(ctx, generation)
-		if stateErr != nil || !found || row.State != store_sqlite.ViewGenerationRetiring {
+		if stateErr != nil || !found || row.State != store_turso.ViewGenerationRetiring {
 			t.Fatalf("materialization failed without established retirement fence: err=%v row=%+v found=%v state_err=%v", err, row, found, stateErr)
 		}
 		if m.Leases.InUse(generation) {
@@ -91,7 +91,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 		resume()
 		select {
 		case retireErr := <-retirementDone:
-			if retireErr != nil && !errors.Is(retireErr, store_sqlite.ErrPayloadGenerationInUse) {
+			if retireErr != nil && !errors.Is(retireErr, store_turso.ErrPayloadGenerationInUse) {
 				t.Fatalf("fence-first retirement returned unexpected error: %v", retireErr)
 			}
 		case <-ctx.Done():
@@ -111,7 +111,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 		t.Fatal("retirement did not finish after barrier released")
 	}
 	t.Logf("retirement result while view remains pinned: %v; inUse callbacks=%d", retireErr, calls)
-	if retireErr != nil && !errors.Is(retireErr, store_sqlite.ErrPayloadGenerationInUse) {
+	if retireErr != nil && !errors.Is(retireErr, store_turso.ErrPayloadGenerationInUse) {
 		t.Errorf("reader-winning retirement returned unexpected error: %v", retireErr)
 	}
 	_, found, readErr := store.Catalog().GetViewGeneration(ctx, generation)
@@ -132,7 +132,7 @@ func TestPrivateMaterializedRefSurvivesRetirementPinRace(t *testing.T) {
 	if m.Leases.InUse(generation) {
 		t.Error("closed view retained lease")
 	}
-	if found && errors.Is(retireErr, store_sqlite.ErrPayloadGenerationInUse) {
+	if found && errors.Is(retireErr, store_turso.ErrPayloadGenerationInUse) {
 		if err := store.RetirePayloadGeneration(ctx, generation, m.Leases.InUse); err != nil {
 			t.Errorf("retirement must resume after pin drains: %v", err)
 		}

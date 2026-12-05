@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -282,7 +282,7 @@ func TestPathEvidenceLowering(t *testing.T) {
 
 	// A row that never recorded a root identity must not read back as a root
 	// that existed, or a never-sampled checkout would look confirmed.
-	empty := StoredPathEvidence(store_sqlite.CheckoutPathEvidence{CheckoutID: "wt-2"})
+	empty := StoredPathEvidence(store_turso.CheckoutPathEvidence{CheckoutID: "wt-2"})
 	if empty.RootExists || empty.rootVolumeUsable() || empty.ancestorVolumeUsable() {
 		t.Fatalf("empty row lowered to %+v", empty)
 	}

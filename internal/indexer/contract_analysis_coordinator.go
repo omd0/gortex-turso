@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -27,7 +27,7 @@ import (
 type ContractFollowupCapture func(context.Context, *graphview.RepoView, *graphview.SelectedContractInputs, string, string) (ContractFollowupSnapshot, []ContractFollowupTarget, error)
 
 type ContractAnalysisCoordinatorOptions struct {
-	Store    *store_sqlite.Store
+	Store    *store_turso.Store
 	Leases   *graphview.LeaseManager
 	Registry *parser.Registry
 	Config   config.IndexConfig
@@ -51,7 +51,7 @@ type ContractAnalysisCoordinatorOptions struct {
 	// existing durable deferred retirement owner after fencing it. A refusal
 	// keeps the ordinary synchronous cleanup fallback. Standalone coordinators
 	// without that owner retain full retirement.
-	RetireReservation func(context.Context, *store_sqlite.Store, int64, func(int64) bool) error
+	RetireReservation func(context.Context, *store_turso.Store, int64, func(int64) bool) error
 	// QueueCapacity bounds the actors with pending or running work, 1..32;
 	// zero means 8.
 	QueueCapacity int
@@ -323,13 +323,13 @@ func (c *ContractAnalysisCoordinator) execute(job *contractAnalysisJob) string {
 			var err error
 			if c.options.RetireReservation != nil {
 				err = c.options.RetireReservation(cleanup, target.Catalog, generation, c.options.Leases.InUse)
-				if err == nil || errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced) {
+				if err == nil || errors.Is(err, store_turso.ErrCatalogGenerationReferenced) {
 					continue
 				}
 				c.options.Logger.Warn("contract reservation retirement handoff refused", zap.Int64("generation", generation), zap.Error(err))
 			}
 			err = target.Catalog.RetirePayloadGeneration(cleanup, generation, c.options.Leases.InUse)
-			if err != nil && !errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced) {
+			if err != nil && !errors.Is(err, store_turso.ErrCatalogGenerationReferenced) {
 				c.options.Logger.Warn("contract analysis reservation retirement deferred", zap.Int64("generation", generation), zap.Error(err))
 			}
 		}
@@ -346,7 +346,7 @@ func (c *ContractAnalysisCoordinator) execute(job *contractAnalysisJob) string {
 		target.Payload = nil // The coordinator owns each output reservation.
 		targets = append(targets, target)
 	}
-	reservePayload := func(ctx context.Context, target ContractFollowupTarget) (*store_sqlite.Store, error) {
+	reservePayload := func(ctx context.Context, target ContractFollowupTarget) (*store_turso.Store, error) {
 		attempt := make([]byte, 16)
 		if _, err := rand.Read(attempt); err != nil {
 			return nil, err
@@ -357,7 +357,7 @@ func (c *ContractAnalysisCoordinator) execute(job *contractAnalysisJob) string {
 		}
 		keyDigest := sha256.Sum256(encoded)
 		graphDigest := sha256.Sum256([]byte(target.Key.RepoPrefix + "\x00" + target.Key.CheckoutID))
-		_, payload, err := target.Catalog.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-analysis:" + hex.EncodeToString(graphDigest[:]), CheckoutID: target.Key.CheckoutID, GenerationKind: "contract_analysis", LayerID: hex.EncodeToString(keyDigest[:]) + ":" + job.id + ":" + hex.EncodeToString(attempt), LowerViewFingerprint: job.id, CreatedAt: time.Now().Unix()})
+		_, payload, err := target.Catalog.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-analysis:" + hex.EncodeToString(graphDigest[:]), CheckoutID: target.Key.CheckoutID, GenerationKind: "contract_analysis", LayerID: hex.EncodeToString(keyDigest[:]) + ":" + job.id + ":" + hex.EncodeToString(attempt), LowerViewFingerprint: job.id, CreatedAt: time.Now().Unix()})
 		if err != nil {
 			return nil, err
 		}

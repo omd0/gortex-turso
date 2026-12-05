@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -69,16 +69,16 @@ func allocateDependentCheckout(t *testing.T, f *lifecycleFixture, familyID, admi
 	owner, err := f.catalog.ListCheckouts(context.Background(), familyID)
 	require.NoError(t, err)
 	require.NotEmpty(t, owner, "the family holds no checkout to take a head from")
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:     "checkout-" + adminName,
 		Incarnation:    "incarnation-" + adminName,
 		FamilyID:       familyID,
 		RootPath:       filepath.Join(f.dir, adminName),
 		GitDir:         filepath.Join(owner[0].RootPath, ".git", "worktrees", adminName),
 		AdminName:      adminName,
-		State:          store_sqlite.CheckoutStateReady,
-		DesiredMode:    store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode:  store_sqlite.CheckoutModeAutomatic,
+		State:          store_turso.CheckoutStateReady,
+		DesiredMode:    store_turso.CheckoutModeAutomatic,
+		EffectiveMode:  store_turso.CheckoutModeAutomatic,
 		HeadRef:        "refs/heads/" + adminName,
 		HeadCommit:     owner[0].HeadCommit,
 		HeadTree:       owner[0].HeadTree,
@@ -90,11 +90,11 @@ func allocateDependentCheckout(t *testing.T, f *lifecycleFixture, familyID, admi
 }
 
 // dedicatedGenerations lists every committed generation one graph holds.
-func dedicatedGenerations(t *testing.T, f *lifecycleFixture, graphID string) []store_sqlite.ViewGeneration {
+func dedicatedGenerations(t *testing.T, f *lifecycleFixture, graphID string) []store_turso.ViewGeneration {
 	t.Helper()
-	rows, err := f.catalog.ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{})
+	rows, err := f.catalog.ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{})
 	require.NoError(t, err)
-	out := make([]store_sqlite.ViewGeneration, 0, len(rows))
+	out := make([]store_turso.ViewGeneration, 0, len(rows))
 	for _, row := range rows {
 		if row.GraphID == graphID && row.GenerationKind == "dedicated" {
 			out = append(out, row)
@@ -195,7 +195,7 @@ func TestInitialBasePublisherColdStartPublishesOneCommittedBasePerRepository(t *
 		row := generations[0]
 		checkout := f.checkoutOf(prefix)
 		require.Equal(t, outcome.GenerationID, row.GenerationID)
-		require.Equal(t, store_sqlite.ViewGenerationReady, row.State)
+		require.Equal(t, store_turso.ViewGenerationReady, row.State)
 		require.Equal(t, "dedicated_graph", row.OwnerKind)
 		require.Equal(t, checkout.CheckoutID, row.CheckoutID)
 		require.Equal(t, checkout.HeadTree, row.TreeOID, "the base names the owner's committed tree")
@@ -301,7 +301,7 @@ func TestInitialBasePublisherAdvancesACommittedTreeThatMovedWhileDown(t *testing
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Contains(t,
-		[]store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationSuperseded},
+		[]store_turso.ViewGenerationState{store_turso.ViewGenerationReady, store_turso.ViewGenerationSuperseded},
 		old.State, "the replaced base is retained, not retired")
 }
 
@@ -344,7 +344,7 @@ func TestInitialBasePublisherRecoversAnInterruptedPublication(t *testing.T) {
 	row, found, err := f.catalog.GetViewGeneration(ctx, recovered.GenerationID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationReady, row.State)
+	require.Equal(t, store_turso.ViewGenerationReady, row.State)
 }
 
 // TestInitialBasePublisherScheduleDoesNotBlockAndShutdownCancelsIt pins the
@@ -736,13 +736,13 @@ func TestARefViewIsAConsumerOfTheCommittedBase(t *testing.T) {
 		"the premise: without the view this family publishes nothing")
 
 	graphID := GraphIDFor(registered.Prefix)
-	_, err = f.catalog.GetOrCreateRefView(ctx, store_sqlite.RefView{
+	_, err = f.catalog.GetOrCreateRefView(ctx, store_turso.RefView{
 		RefViewID:         "ref-view-consumer",
 		GraphID:           graphID,
 		SelectorKind:      "git_ref",
 		SelectorValue:     "refs/heads/main",
 		EnrichmentProfile: "default",
-		State:             store_sqlite.RefViewPending,
+		State:             store_turso.RefViewPending,
 		ExactView:         true,
 	})
 	require.NoError(t, err)
@@ -846,7 +846,7 @@ func TestRequestBaseCoalescesOntoAQueuedRequest(t *testing.T) {
 // TestInitialDedicatedBaseAuthorityTokenIsStableAndOwnerScoped pins the token
 // derivation the zero-write warm restart depends on.
 func TestInitialDedicatedBaseAuthorityTokenIsStableAndOwnerScoped(t *testing.T) {
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: "checkout-a", Incarnation: "incarnation-1"}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: "checkout-a", Incarnation: "incarnation-1"}
 	token := initialDedicatedBaseAuthorityToken("graph-a", owner)
 	require.NotEmpty(t, token)
 	require.Equal(t, token, initialDedicatedBaseAuthorityToken("graph-a", owner),
@@ -867,7 +867,7 @@ func TestInitialDedicatedBaseAuthorityTokenIsStableAndOwnerScoped(t *testing.T) 
 func TestDedicatedBaseRuntimeTypedNilHandleDegradesInsteadOfPanicking(t *testing.T) {
 	var handle *DedicatedBaseRuntime
 	require.Nil(t, handle.ViewLeases())
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: "c", Incarnation: "i"}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: "c", Incarnation: "i"}
 	require.ErrorIs(t, handle.RegisterDedicatedBaseOwner("g", owner), errDedicatedBaseRuntimeInput)
 	_, err := handle.CloseDedicatedBaseOwner("g", owner)
 	require.ErrorIs(t, err, errDedicatedBaseRuntimeInput)
@@ -978,7 +978,7 @@ func TestInitialBasePublisherRefusesAMissingLifecycle(t *testing.T) {
 // This is the wiring assertion for the whole item. Every other test of the
 // route and the bracket supplies a CopySource / BulkLoad of its own, so a green
 // suite said nothing about whether a daemon ever reaches either: both are
-// resolved from the builder's own store, and until *store_sqlite.Store
+// resolved from the builder's own store, and until *store_turso.Store
 // implemented CopyPayloadGeneration the copy route — and with it the bracket —
 // could not execute in production at all.
 //
@@ -1003,7 +1003,7 @@ func TestTheStartupPublisherBuildsInsideOneGenerationBulkWindow(t *testing.T) {
 			// a log far above it can only mean automatic checkpoints were
 			// suspended for the length of the payload. The byte-level A/B with
 			// a real unwindowed control arm lives at store level
-			// (store_sqlite.TestCopyPayloadGenerationWriteShapeAgainstTheTwoWriteRoutes).
+			// (store_turso.TestCopyPayloadGenerationWriteShapeAgainstTheTwoWriteRoutes).
 			const line = 32
 			t.Setenv("GORTEX_SQLITE_WAL_AUTOCHECKPOINT_PAGES", strconv.Itoa(line))
 			runtime, publisher, observation, request := dedicatedRuntimeFixture(t)

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type boundedGateAcquireResult struct {
@@ -340,14 +340,14 @@ func TestRefViewCapacityDeferralReleasesBuildClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if deferred.State != store_sqlite.RefViewBuilding || deferred.Built || deferred.BuildToken != "" {
+	if deferred.State != store_turso.RefViewBuilding || deferred.Built || deferred.BuildToken != "" {
 		t.Fatalf("deferred result = %+v", deferred)
 	}
 	if builds.Load() != 0 {
 		t.Fatalf("physical builds = %d, want 0", builds.Load())
 	}
 	rows := f.builds(viewID)
-	if len(rows) != 1 || rows[0].State != store_sqlite.ViewGenerationFailed {
+	if len(rows) != 1 || rows[0].State != store_turso.ViewGenerationFailed {
 		t.Fatalf("build rows after rejection = %+v", rows)
 	}
 
@@ -356,7 +356,7 @@ func TestRefViewCapacityDeferralReleasesBuildClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ready.State != store_sqlite.RefViewReady || !ready.Built || ready.GenerationID == 0 {
+	if ready.State != store_turso.RefViewReady || !ready.Built || ready.GenerationID == 0 {
 		t.Fatalf("ready result = %+v", ready)
 	}
 	if builds.Load() != 1 {
@@ -366,9 +366,9 @@ func TestRefViewCapacityDeferralReleasesBuildClaim(t *testing.T) {
 	failed, complete := 0, 0
 	for _, row := range rows {
 		switch row.State {
-		case store_sqlite.ViewGenerationFailed:
+		case store_turso.ViewGenerationFailed:
 			failed++
-		case store_sqlite.ViewGenerationReady:
+		case store_turso.ViewGenerationReady:
 			complete++
 		}
 	}

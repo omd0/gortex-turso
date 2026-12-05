@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -48,7 +48,7 @@ type publisherDrainFixture struct {
 	root    string
 	prefix  string
 	graphID string
-	owner   store_sqlite.DedicatedBaseOwner
+	owner   store_turso.DedicatedBaseOwner
 }
 
 func newPublisherDrainFixture(t *testing.T, name string) *publisherDrainFixture {
@@ -67,7 +67,7 @@ func newPublisherDrainFixture(t *testing.T, name string) *publisherDrainFixture 
 		root:             root,
 		prefix:           tracked.Prefix,
 		graphID:          tracked.GraphID,
-		owner:            store_sqlite.DedicatedBaseOwner{CheckoutID: tracked.CheckoutID, Incarnation: tracked.Incarnation},
+		owner:            store_turso.DedicatedBaseOwner{CheckoutID: tracked.CheckoutID, Incarnation: tracked.Incarnation},
 	}
 }
 
@@ -82,7 +82,7 @@ func publisherSlot(t testing.TB, runtime *DedicatedBaseRuntime, graphID string) 
 
 type publisherSlotState struct {
 	present bool
-	owner   store_sqlite.DedicatedBaseOwner
+	owner   store_turso.DedicatedBaseOwner
 	active  int
 	closing bool
 	drained <-chan struct{}
@@ -243,7 +243,7 @@ func TestReplacementRegistrationSurvivesTheStalePublisherAfterUntrack(t *testing
 	require.NotNil(t, replacement, "the replacement registration installed no publisher slot")
 	require.NotSame(t, staleSlot, replacement, "the replacement reopened the retired slot")
 
-	owner := store_sqlite.DedicatedBaseOwner{CheckoutID: tracked.CheckoutID, Incarnation: tracked.Incarnation}
+	owner := store_turso.DedicatedBaseOwner{CheckoutID: tracked.CheckoutID, Incarnation: tracked.Incarnation}
 	require.NotEqual(t, staleOwner, owner, "the replacement reused the retired incarnation")
 
 	// The retired owner tuple is refused outright. A refused admission returns
@@ -264,7 +264,7 @@ func TestReplacementRegistrationSurvivesTheStalePublisherAfterUntrack(t *testing
 		}
 		t.Fatalf("a stale publisher slot admitted against the replacement: %v", err)
 	}
-	if err := f.runtime.FinalizeDedicatedBaseOwner(tracked.GraphID, owner, staleSlot.drained); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := f.runtime.FinalizeDedicatedBaseOwner(tracked.GraphID, owner, staleSlot.drained); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("a stale drain capability finalized the replacement registration: %v", err)
 	}
 	require.Same(t, replacement, publisherSlot(t, f.runtime, tracked.GraphID))
@@ -296,7 +296,7 @@ func TestLifecycleCloseJoinsEveryAdmittedPublisher(t *testing.T) {
 	graphs := []string{"graph-a", "graph-b"}
 	releases := make([]func(), 0, len(graphs))
 	for i, graphID := range graphs {
-		owner := store_sqlite.DedicatedBaseOwner{CheckoutID: "checkout", Incarnation: "incarnation"}
+		owner := store_turso.DedicatedBaseOwner{CheckoutID: "checkout", Incarnation: "incarnation"}
 		require.NoError(t, runtime.RegisterDedicatedBaseOwner(graphID, owner))
 		slot := publisherSlot(t, runtime, graphID)
 		require.NotNil(t, slot)
@@ -328,7 +328,7 @@ func TestLifecycleCloseJoinsEveryAdmittedPublisher(t *testing.T) {
 		state := readPublisherSlot(t, runtime, graphID)
 		require.True(t, state.present && state.closing, "shutdown left %s open", graphID)
 		awaitDedicatedDrain(t, state.drained)
-		owner := store_sqlite.DedicatedBaseOwner{CheckoutID: "checkout", Incarnation: "incarnation"}
+		owner := store_turso.DedicatedBaseOwner{CheckoutID: "checkout", Incarnation: "incarnation"}
 		if _, _, err := runtime.admitOwnerState(ctx, graphID, owner, nil); !errors.Is(err, errDedicatedBaseRuntimeClosed) {
 			t.Fatalf("shutdown admitted a publication for %s: %v", graphID, err)
 		}

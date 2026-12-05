@@ -2,7 +2,6 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -17,14 +16,15 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"go.uber.org/zap"
 )
 
-func coldReceiptFixture(t *testing.T) (*Indexer, *store_sqlite.Store, string) {
+func coldReceiptFixture(t *testing.T) (*Indexer, *store_turso.Store, string) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
 	idx.SetRepoPrefix("repo")
@@ -175,7 +175,7 @@ func TestColdCensusFailureAndCancellationPreservePriorKeys(t *testing.T) {
 	}
 }
 
-type coldReceiptWriteFailureStore struct{ *store_sqlite.Store }
+type coldReceiptWriteFailureStore struct{ *store_turso.Store }
 
 func (s *coldReceiptWriteFailureStore) BulkSetFileMtimes(string, map[string]int64) error {
 	return errors.New("mtime write failed")
@@ -235,13 +235,13 @@ func TestColdCensusEmptySuccessUsesPersistedRoster(t *testing.T) {
 
 func TestColdCensusEmptySuccessPreservesSiblingGeneration(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	require.NoError(t, store.BulkSetFileMtimes("repo", map[string]int64{"old.go": 101, "foreign.go": 202}))
 	require.NoError(t, store.Close())
 	// Move only the fixture's foreign receipt into a sibling generation.
 	// The production store is closed while the fixture row is prepared.
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := tursotest.Open(dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	update, err := db.Exec(`UPDATE file_mtimes SET view_gen = 7 WHERE repo_prefix = ? AND file_path = ?`, "repo", "foreign.go")
@@ -249,7 +249,7 @@ func TestColdCensusEmptySuccessPreservesSiblingGeneration(t *testing.T) {
 	rows, err := update.RowsAffected()
 	require.NoError(t, err)
 	require.EqualValues(t, 1, rows)
-	store, err = store_sqlite.Open(dbPath)
+	store, err = store_turso.Open(dbPath)
 	require.NoError(t, err)
 	idx := New(store, newTestRegistry(), config.IndexConfig{}, zap.NewNop())
 	idx.SetRepoPrefix("repo")
@@ -337,7 +337,7 @@ func TestColdIndexFirstRestartPreservesManifestGraph(t *testing.T) {
 	}
 	sort.Strings(paths)
 	dbPath := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if store != nil {
@@ -390,7 +390,7 @@ func TestColdIndexFirstRestartPreservesManifestGraph(t *testing.T) {
 	cold.Close()
 	closed = true
 	require.NoError(t, store.Close())
-	store, err = store_sqlite.Open(dbPath)
+	store, err = store_turso.Open(dbPath)
 	require.NoError(t, err)
 	warm := New(store, registry, cfg, zap.NewNop())
 	t.Cleanup(func() { warm.Close() })
@@ -410,7 +410,7 @@ func TestColdIndexFirstRestartPreservesManifestGraph(t *testing.T) {
 }
 
 func TestMultiIndexerColdManifestReceiptsSurviveDeferredTail(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	var entries []config.RepoEntry
@@ -532,9 +532,9 @@ type manifestWriterReplacerWithoutDelete struct {
 var _ graph.FileMtimeReplacer = (*manifestReplacerWithoutDelete)(nil)
 var _ graph.FileMtimeWriter = (*manifestWriterReplacerWithoutDelete)(nil)
 
-func manifestCapabilityFixture(t *testing.T, withWriter bool) (*Indexer, *store_sqlite.Store, *manifestReplacerWithoutDelete) {
+func manifestCapabilityFixture(t *testing.T, withWriter bool) (*Indexer, *store_turso.Store, *manifestReplacerWithoutDelete) {
 	t.Helper()
-	backend, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	backend, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, backend.Close()) })
 	adapter := &manifestReplacerWithoutDelete{
@@ -644,12 +644,12 @@ func TestColdManifestCapabilitiesMemoryOnlyRemainsSupported(t *testing.T) {
 // Register the repository through real public orchestration, then retain its
 // actual Indexer. Every attempt below calls public IndexCtx on this same object;
 // no pending registry, census bundle, or completion flag is manufactured.
-func deferredOverlapFixture(t *testing.T) (*MultiIndexer, *Indexer, *store_sqlite.Store, string) {
+func deferredOverlapFixture(t *testing.T) (*MultiIndexer, *Indexer, *store_turso.Store, string) {
 	t.Helper()
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package app\nfunc Main() {}\n"), 0600))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/base\n\ngo 1.24\n"), 0600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	configPath := filepath.Join(t.TempDir(), "config.yaml")

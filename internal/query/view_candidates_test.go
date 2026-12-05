@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"github.com/zzet/gortex/internal/search/rerank"
@@ -74,7 +74,7 @@ func viewFileNode(path string) *graph.Node {
 // indexViewSymbols writes the FTS rows for one generation's nodes. It runs
 // before the generation is published, since a published generation refuses
 // every payload write.
-func indexViewSymbols(t *testing.T, handle *store_sqlite.Store, tokensByID map[string]string) {
+func indexViewSymbols(t *testing.T, handle *store_turso.Store, tokensByID map[string]string) {
 	t.Helper()
 	for id, tokens := range tokensByID {
 		if err := handle.UpsertSymbolFTS(id, tokens); err != nil {
@@ -86,7 +86,7 @@ func indexViewSymbols(t *testing.T, handle *store_sqlite.Store, tokensByID map[s
 // viewStack is the composed view a test searches, plus the pieces it needs to
 // address the corpora underneath it.
 type viewStack struct {
-	store  *store_sqlite.Store
+	store  *store_turso.Store
 	reader graph.Reader
 	layers []ViewLayerSource
 	commit int64
@@ -95,7 +95,7 @@ type viewStack struct {
 
 func newViewStack(t *testing.T) *viewStack {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "view.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "view.sqlite"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -142,9 +142,9 @@ func newViewStack(t *testing.T) *viewStack {
 
 // writeViewCommit publishes the commit generation: edit.go re-derived with Old
 // renamed to New, added.go new, gone.go deleted.
-func writeViewCommit(t *testing.T, store *store_sqlite.Store) int64 {
+func writeViewCommit(t *testing.T, store *store_turso.Store) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        "graph-view",
 		LayerID:        "layer-view-commit",
@@ -165,10 +165,10 @@ func writeViewCommit(t *testing.T, store *store_sqlite.Store) int64 {
 		viewNewID:   "new zephyr scheduler",
 		viewFreshID: "fresh zephyr scheduler",
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: viewRepo, FilePath: viewEditFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: viewRepo, FilePath: viewAddedFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: viewRepo, FilePath: viewGoneFile, Mode: store_sqlite.OwnershipDelete},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: viewRepo, FilePath: viewEditFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: viewRepo, FilePath: viewAddedFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: viewRepo, FilePath: viewGoneFile, Mode: store_turso.OwnershipDelete},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(commit): %v", err)
 	}
@@ -181,9 +181,9 @@ func writeViewCommit(t *testing.T, store *store_sqlite.Store) int64 {
 // writeViewDirty publishes the working-tree generation: keep.go re-derived
 // with Keeper moved and Dirty added, and edit.go claimed a second time so the
 // same identity is carried by two generations at once.
-func writeViewDirty(t *testing.T, store *store_sqlite.Store, base int64) int64 {
+func writeViewDirty(t *testing.T, store *store_turso.Store, base int64) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          "graph-view",
 		LayerID:          "layer-view-dirty",
@@ -207,9 +207,9 @@ func writeViewDirty(t *testing.T, store *store_sqlite.Store, base int64) int64 {
 		viewDirtyID:  "dirty zephyr scheduler",
 		viewNewID:    "new zephyr scheduler",
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: viewRepo, FilePath: viewKeepFile, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: viewRepo, FilePath: viewEditFile, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: viewRepo, FilePath: viewKeepFile, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: viewRepo, FilePath: viewEditFile, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(dirty): %v", err)
 	}

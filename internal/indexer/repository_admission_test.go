@@ -6,29 +6,29 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
-func repositoryAdmissionFixture(t *testing.T) (*CheckoutLifecycle, store_sqlite.RepositoryCleanupIdentity) {
+func repositoryAdmissionFixture(t *testing.T) (*CheckoutLifecycle, store_turso.RepositoryCleanupIdentity) {
 	t.Helper()
 	root := t.TempDir()
 	store := builderOpenStoreAt(t, filepath.Join(root, "admissions.sqlite"))
 	t.Cleanup(func() { _ = store.Close() })
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{FamilyID: "family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}); err != nil {
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{FamilyID: "family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}); err != nil {
 		t.Fatal(err)
 	}
-	checkout := store_sqlite.Checkout{CheckoutID: "owner", Incarnation: "incarnation", FamilyID: "family", RootPath: root, GitDir: filepath.Join(root, ".git"), AdminName: "main", State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated}
+	checkout := store_turso.Checkout{CheckoutID: "owner", Incarnation: "incarnation", FamilyID: "family", RootPath: root, GitDir: filepath.Join(root, ".git"), AdminName: "main", State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated}
 	if err := catalog.UpsertCheckout(ctx, checkout); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{GraphID: "graph", OwnerCheckoutID: checkout.CheckoutID, RepoPrefix: "repo", FamilyID: checkout.FamilyID, State: store_sqlite.DedicatedGraphReady}); err != nil {
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{GraphID: "graph", OwnerCheckoutID: checkout.CheckoutID, RepoPrefix: "repo", FamilyID: checkout.FamilyID, State: store_turso.DedicatedGraphReady}); err != nil {
 		t.Fatal(err)
 	}
 	lifecycle := &CheckoutLifecycle{catalog: catalog, leases: graphview.NewLeaseManager()}
-	identity := store_sqlite.RepositoryCleanupIdentity{GraphID: "graph", CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation, RepoPrefix: "repo", FamilyID: checkout.FamilyID, RootPath: root}
+	identity := store_turso.RepositoryCleanupIdentity{GraphID: "graph", CheckoutID: checkout.CheckoutID, Incarnation: checkout.Incarnation, RepoPrefix: "repo", FamilyID: checkout.FamilyID, RootPath: root}
 	return lifecycle, identity
 }
 
@@ -141,16 +141,16 @@ func TestLifecycleRepositoryCloseAddressesTheCapturedRegistration(t *testing.T) 
 }
 
 type repositoryAdmissionPublisher struct {
-	registered []store_sqlite.DedicatedBaseOwner
-	closed     []store_sqlite.DedicatedBaseOwner
+	registered []store_turso.DedicatedBaseOwner
+	closed     []store_turso.DedicatedBaseOwner
 	stopped    bool
 }
 
-func (p *repositoryAdmissionPublisher) RegisterDedicatedBaseOwner(_ string, owner store_sqlite.DedicatedBaseOwner) error {
+func (p *repositoryAdmissionPublisher) RegisterDedicatedBaseOwner(_ string, owner store_turso.DedicatedBaseOwner) error {
 	p.registered = append(p.registered, owner)
 	return nil
 }
-func (p *repositoryAdmissionPublisher) CloseDedicatedBaseOwner(_ string, owner store_sqlite.DedicatedBaseOwner) (<-chan struct{}, error) {
+func (p *repositoryAdmissionPublisher) CloseDedicatedBaseOwner(_ string, owner store_turso.DedicatedBaseOwner) (<-chan struct{}, error) {
 	p.closed = append(p.closed, owner)
 	return repositoryAlreadyDrained, nil
 }
@@ -158,7 +158,7 @@ func (p *repositoryAdmissionPublisher) CloseDedicatedBaseAdmission() <-chan stru
 	p.stopped = true
 	return repositoryAlreadyDrained
 }
-func (p *repositoryAdmissionPublisher) FinalizeDedicatedBaseOwner(_ string, _ store_sqlite.DedicatedBaseOwner, _ <-chan struct{}) error {
+func (p *repositoryAdmissionPublisher) FinalizeDedicatedBaseOwner(_ string, _ store_turso.DedicatedBaseOwner, _ <-chan struct{}) error {
 	return nil
 }
 
@@ -177,7 +177,7 @@ func TestLifecycleRepositoryPublisherUsesAuthorizedOwnerAndOneSharedRuntime(t *t
 	if err := lifecycle.RegisterRepositoryOwner(context.Background(), identity.GraphID); err != nil {
 		t.Fatal(err)
 	}
-	want := store_sqlite.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
+	want := store_turso.DedicatedBaseOwner{CheckoutID: identity.CheckoutID, Incarnation: identity.Incarnation}
 	if len(runtime.registered) != 1 || runtime.registered[0] != want {
 		t.Fatalf("runtime owner=%+v", runtime.registered)
 	}
@@ -280,7 +280,7 @@ func TestLifecycleShutdownFencesTheDivergentCleanupRetryState(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("graph found=%v err=%v", found, err)
 	}
-	if graph.State == store_sqlite.DedicatedGraphClosing {
+	if graph.State == store_turso.DedicatedGraphClosing {
 		t.Fatal("refused cleanup still performed the durable closing write")
 	}
 }

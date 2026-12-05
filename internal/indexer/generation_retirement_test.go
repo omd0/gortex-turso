@@ -10,12 +10,12 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func newGenerationRetirementLifecycle(
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	started time.Time,
 ) *CheckoutLifecycle {
 	return &CheckoutLifecycle{
@@ -31,9 +31,9 @@ func newGenerationRetirementLifecycle(
 
 func requireGenerationStateWithPayload(
 	t testing.TB,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	generationID int64,
-	want store_sqlite.ViewGenerationState,
+	want store_turso.ViewGenerationState,
 ) {
 	t.Helper()
 	row, found, err := store.Catalog().GetViewGeneration(context.Background(), generationID)
@@ -51,7 +51,7 @@ func requireGenerationStateWithPayload(
 	}
 }
 
-func requireGenerationRetired(t testing.TB, store *store_sqlite.Store, generationID int64) {
+func requireGenerationRetired(t testing.TB, store *store_turso.Store, generationID int64) {
 	t.Helper()
 	_, found, err := store.Catalog().GetViewGeneration(context.Background(), generationID)
 	if err != nil {
@@ -78,14 +78,14 @@ func TestCheckoutLifecycleRetiresFailedSparseGenerationAfterLeaseDrains(t *testi
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("failed sparse build error = %v, want %v", err, wantErr)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, generationID, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, fixture.store, generationID, store_turso.ViewGenerationFailed)
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
 	lease := lifecycle.leases.Acquire(generationID)
 	if retired := lifecycle.sweepRetirements(ctx); retired != 0 {
 		t.Fatalf("retired generations with a live lease = %d, want 0", retired)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, generationID, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, fixture.store, generationID, store_turso.ViewGenerationFailed)
 
 	lease.Release()
 	if retired := lifecycle.sweepRetirements(ctx); retired != 1 {
@@ -116,7 +116,7 @@ func TestCheckoutLifecycleRetiresPanickedSparseGeneration(t *testing.T) {
 		t.Fatalf("recovered panic = %v, want %v", recovered, wantPanic)
 	}
 	id := generationID.Load()
-	requireGenerationStateWithPayload(t, fixture.store, id, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, fixture.store, id, store_turso.ViewGenerationFailed)
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
 	if retired := lifecycle.sweepRetirements(ctx); retired != 1 {
@@ -141,12 +141,12 @@ func TestCheckoutLifecycleStartupSweepRetiresAbandonedBuildingGeneration(t *test
 	if err := fixture.store.Catalog().SetViewGenerationState(
 		ctx,
 		generationID,
-		store_sqlite.ViewGenerationBuilding,
-		store_sqlite.ViewGenerationFailed,
+		store_turso.ViewGenerationBuilding,
+		store_turso.ViewGenerationFailed,
 	); err != nil {
 		t.Fatalf("restore crash-left building state: %v", err)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, generationID, store_sqlite.ViewGenerationBuilding)
+	requireGenerationStateWithPayload(t, fixture.store, generationID, store_turso.ViewGenerationBuilding)
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
 	if err := lifecycle.Seed(ctx); err != nil {
@@ -185,14 +185,14 @@ func TestCheckoutLifecycleRetirementRetriesAfterActiveBuildFlight(t *testing.T) 
 	if !fixture.store.PayloadBuildFlightActive(id) {
 		t.Fatalf("generation %d has no active payload build flight", id)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, id, store_sqlite.ViewGenerationBuilding)
+	requireGenerationStateWithPayload(t, fixture.store, id, store_turso.ViewGenerationBuilding)
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
 	lifecycle.oweRetirement(id)
 	if retired := lifecycle.sweepRetirements(ctx); retired != 0 {
 		t.Fatalf("retired generations while writer active = %d, want 0", retired)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, id, store_sqlite.ViewGenerationBuilding)
+	requireGenerationStateWithPayload(t, fixture.store, id, store_turso.ViewGenerationBuilding)
 
 	close(release)
 	var result sparseBuildFlightResult
@@ -210,7 +210,7 @@ func TestCheckoutLifecycleRetirementRetriesAfterActiveBuildFlight(t *testing.T) 
 	if fixture.store.PayloadBuildFlightActive(id) {
 		t.Fatalf("generation %d payload build flight survived completion", id)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, id, store_sqlite.ViewGenerationReady)
+	requireGenerationStateWithPayload(t, fixture.store, id, store_turso.ViewGenerationReady)
 
 	if retired := lifecycle.sweepRetirements(ctx); retired != 1 {
 		t.Fatalf("retired generations after writer completion = %d, want 1", retired)
@@ -224,7 +224,7 @@ func BenchmarkCheckoutLifecycleRetirementCandidateScan(b *testing.B) {
 	const generationsPerState = 256
 	createdAt := time.Now().Add(-time.Hour).Unix()
 
-	seed := func(state store_sqlite.ViewGenerationState, suffix string) {
+	seed := func(state store_turso.ViewGenerationState, suffix string) {
 		b.Helper()
 		for i := 0; i < generationsPerState; i++ {
 			req := payloadRequestForBuild(fixture.request)
@@ -234,17 +234,17 @@ func BenchmarkCheckoutLifecycleRetirementCandidateScan(b *testing.B) {
 			if err != nil {
 				b.Fatalf("begin %s generation %d: %v", suffix, i, err)
 			}
-			if state != store_sqlite.ViewGenerationBuilding {
+			if state != store_turso.ViewGenerationBuilding {
 				if err := fixture.store.Catalog().SetViewGenerationState(
-					ctx, generationID, state, store_sqlite.ViewGenerationBuilding,
+					ctx, generationID, state, store_turso.ViewGenerationBuilding,
 				); err != nil {
 					b.Fatalf("mark %s generation %d: %v", suffix, i, err)
 				}
 			}
 		}
 	}
-	seed(store_sqlite.ViewGenerationFailed, "failed")
-	seed(store_sqlite.ViewGenerationBuilding, "building")
+	seed(store_turso.ViewGenerationFailed, "failed")
+	seed(store_turso.ViewGenerationBuilding, "building")
 
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, time.Now())
 	served := map[string]struct{}{}

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -32,11 +32,11 @@ func TestProbeViewRouteWithdrawnAfterTheBindingIsNotExact(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, found && graphview.RouteReady(route), "the binding passed a route that is not ready: %+v", route)
 		// What clearDirtySlot writes.
-		require.NoError(t, f.catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+		require.NoError(t, f.catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 			CheckoutID:         checkoutID,
-			Slot:               store_sqlite.RouteSlotDirty,
+			Slot:               store_turso.RouteSlotDirty,
 			GenerationID:       0,
-			State:              store_sqlite.RoutePending,
+			State:              store_turso.RoutePending,
 			ExpectedRouteEpoch: route.RouteEpoch,
 		}))
 	}

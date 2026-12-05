@@ -19,7 +19,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -127,7 +127,7 @@ func daemonFreshnessDefaultRuntimeCase(t *testing.T, baselineOnly bool, pendingC
 	}
 	state, err := buildDaemonState(zap.NewNop())
 	require.NoError(t, err)
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	require.True(t, ok)
 	gate := &daemonFreshnessUnrelatedExtractor{Extractor: languages.NewGoExtractor(), entered: make(chan string, 1), release: make(chan struct{})}
 	if pendingCase == "related_target" {

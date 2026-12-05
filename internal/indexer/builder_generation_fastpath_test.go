@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/runtimeactivity"
@@ -38,9 +38,9 @@ func (s *poisonGenerationSource) Walk(context.Context, func(source.FileMeta) err
 func (*poisonGenerationSource) Identity() string { return "poison-generation-source" }
 func (*poisonGenerationSource) Close() error     { return nil }
 
-func newFastPathTestBuilder(t *testing.T) (*SparseGenerationBuilder, *store_sqlite.Store) {
+func newFastPathTestBuilder(t *testing.T) (*SparseGenerationBuilder, *store_turso.Store) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -74,7 +74,7 @@ func fastPathGenerationIdentity(layerID string) GenerationIdentity {
 	}
 }
 
-func fastPathBuildRequest(t *testing.T, store *store_sqlite.Store, target source.ContentSource, layerID string) BuildRequest {
+func fastPathBuildRequest(t *testing.T, store *store_turso.Store, target source.ContentSource, layerID string) BuildRequest {
 	t.Helper()
 	return BuildRequest{
 		Identity:    fastPathGenerationIdentity(layerID),
@@ -116,8 +116,8 @@ func TestSparseGenerationBuilderFreshEmptyPlanSkipsPassAndPublishes(t *testing.T
 	if err != nil || !found {
 		t.Fatalf("get published generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationReady {
-		t.Fatalf("generation state = %q, want %q", row.State, store_sqlite.ViewGenerationReady)
+	if row.State != store_turso.ViewGenerationReady {
+		t.Fatalf("generation state = %q, want %q", row.State, store_turso.ViewGenerationReady)
 	}
 	handle := store.AtGeneration(generationID)
 	masks, err := handle.FileMasks()
@@ -135,7 +135,7 @@ func TestSparseGenerationBuilderFreshEmptyPlanSkipsPassAndPublishes(t *testing.T
 		t.Fatalf("producer states = %d, report = %d", len(producers), len(report.Producers))
 	}
 	for _, producer := range producers {
-		if producer.State == store_sqlite.ProducerStateBuilding {
+		if producer.State == store_turso.ProducerStateBuilding {
 			t.Fatalf("producer %q remained building", producer.Producer)
 		}
 	}
@@ -161,7 +161,7 @@ func TestSparseGenerationBuilderFreshDeletionOnlyPlanSkipsPass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read file masks: %v", err)
 	}
-	if len(masks) != 1 || masks[0].RepoPrefix != "repo" || masks[0].FilePath != "repo/gone.go" || masks[0].Mode != store_sqlite.OwnershipDelete {
+	if len(masks) != 1 || masks[0].RepoPrefix != "repo" || masks[0].FilePath != "repo/gone.go" || masks[0].Mode != store_turso.OwnershipDelete {
 		t.Fatalf("file masks = %+v, want one delete mask", masks)
 	}
 }
@@ -197,8 +197,8 @@ func TestSparseGenerationBuilderAbandonSurvivesCanceledBuildContext(t *testing.T
 	if getErr != nil || !found {
 		t.Fatalf("get abandoned generation: found=%v err=%v", found, getErr)
 	}
-	if row.State != store_sqlite.ViewGenerationFailed {
-		t.Fatalf("abandoned generation state = %q, want %q", row.State, store_sqlite.ViewGenerationFailed)
+	if row.State != store_turso.ViewGenerationFailed {
+		t.Fatalf("abandoned generation state = %q, want %q", row.State, store_turso.ViewGenerationFailed)
 	}
 }
 
@@ -272,7 +272,7 @@ func BenchmarkSparseGenerationRuntimeActivityGuard(b *testing.B) {
 }
 
 func BenchmarkSparseGenerationEmptyPhysicalBuild(b *testing.B) {
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "graph.db"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "graph.db"))
 	if err != nil {
 		b.Fatalf("open store: %v", err)
 	}

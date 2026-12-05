@@ -14,7 +14,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -107,10 +107,10 @@ func TestRoutedGenerationsAreSealedAgainstEnrichment(t *testing.T) {
 	// SetFileMasks is a generation write that reports rather than panics; the
 	// node writers take the same seal and abort the process on it, which is
 	// itself why an enrichment must never be pointed at a leased generation.
-	err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/probe.go", Mode: store_sqlite.OwnershipReplace},
+	err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/probe.go", Mode: store_turso.OwnershipReplace},
 	})
-	if !errors.Is(err, store_sqlite.ErrPayloadGenerationSealed) {
+	if !errors.Is(err, store_turso.ErrPayloadGenerationSealed) {
 		t.Fatalf("a published generation accepted a write (%v); the enrichment routing premise changed", err)
 	}
 }
@@ -536,7 +536,7 @@ func assertEnrichmentRefusal(t *testing.T, text string) {
 // identity in the authority tests.
 func newEnrichmentProbeStore(t *testing.T) graph.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(t.TempDir() + "/probe.sqlite")
+	store, err := store_turso.Open(t.TempDir() + "/probe.sqlite")
 	if err != nil {
 		t.Fatalf("open probe store: %v", err)
 	}

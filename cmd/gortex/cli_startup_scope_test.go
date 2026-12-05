@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/testenv"
 )
@@ -54,7 +54,7 @@ func TestCLIStartupRefusalKeepsKnownScopeBeforeControllerHandoff(t *testing.T) {
 
 	logger := zap.NewNop()
 	reporter := newDaemonStartupReporterWithWriter(logger, func(daemon.RuntimeState) error { return nil })
-	reporter.ObserveMigration(store_sqlite.MigrationProgress{Version: 40, Phase: store_sqlite.MigrationStarted})
+	reporter.ObserveMigration(store_turso.MigrationProgress{Version: 40, Phase: store_turso.MigrationStarted})
 	t.Cleanup(reporter.Stop)
 	metadata := newMigrationMetadataDispatcher(config.Default(), []config.RepoEntry{{Path: primary, Name: "configured"}}, logger, reporter)
 	srv := daemon.New(socket, "startup-scope-test", logger)

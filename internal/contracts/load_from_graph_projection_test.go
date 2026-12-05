@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // Frozen pre-owner-loader baseline: full exact-repository node hydration and
@@ -91,9 +92,9 @@ func registryContractsByID(reg *contracts.Registry) map[string]contracts.Contrac
 	return out
 }
 
-func openContractLoaderSQLite(tb testing.TB) *store_sqlite.Store {
+func openContractLoaderSQLite(tb testing.TB) *store_turso.Store {
 	tb.Helper()
-	g, err := store_sqlite.Open(filepath.Join(tb.TempDir(), "contracts.sqlite"))
+	g, err := store_turso.Open(filepath.Join(tb.TempDir(), "contracts.sqlite"))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -446,7 +447,7 @@ func ownerLoaderFactories() map[string]func(*testing.T) graph.Store {
 	return map[string]func(*testing.T) graph.Store{
 		"memory": func(t *testing.T) graph.Store { return graph.New() },
 		"sqlite": func(t *testing.T) graph.Store {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			return store
@@ -547,7 +548,7 @@ func TestContractOwnerLoaderEmptyPrefixRemainsExact(t *testing.T) {
 
 func TestContractOwnerLoaderRepeatedRowsAndReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if store != nil {
@@ -566,7 +567,7 @@ func TestContractOwnerLoaderRepeatedRowsAndReopen(t *testing.T) {
 	assert.Equal(t, want, ownerLoaderRecords(t, ownerLoaderAll(store, "repo")), "same rows do not duplicate full records")
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(path)
+	store, err = store_turso.Open(path)
 	require.NoError(t, err)
 	assert.Equal(t, want, ownerLoaderRecords(t, ownerLoaderAll(store, "repo")), "empty symbols and nested metadata survive reopen")
 }
@@ -624,12 +625,12 @@ func TestContractOwnerLoaderPreservesConcreteNumericMetadata(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
 			var store graph.Store = graph.New()
-			var durable *store_sqlite.Store
+			var durable *store_turso.Store
 			var databasePath string
 			if backend == "sqlite" {
 				databasePath = filepath.Join(t.TempDir(), "graph.sqlite")
 				var err error
-				durable, err = store_sqlite.Open(databasePath)
+				durable, err = store_turso.Open(databasePath)
 				require.NoError(t, err)
 				store = durable
 				t.Cleanup(func() {
@@ -698,7 +699,7 @@ func TestContractOwnerLoaderPreservesConcreteNumericMetadata(t *testing.T) {
 				if durable != nil {
 					require.NoError(t, durable.Close())
 					durable = nil
-					durable, err = store_sqlite.Open(databasePath)
+					durable, err = store_turso.Open(databasePath)
 					require.NoError(t, err)
 					store = durable
 					verifyStored(t)
@@ -755,7 +756,7 @@ func (store opaqueOwnerLifecycleStore) EvictContractNodesByIDs(ids []string) (in
 
 func TestContractOwnerOpaqueReplacementLifecycleDoesNotResurrect(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if store != nil {
@@ -781,7 +782,7 @@ func TestContractOwnerOpaqueReplacementLifecycleDoesNotResurrect(t *testing.T) {
 		t.Helper()
 		require.NoError(t, store.Close())
 		store = nil
-		store, err = store_sqlite.Open(path)
+		store, err = store_turso.Open(path)
 		require.NoError(t, err)
 		opaque = opaqueOwnerLifecycleStore{store}
 	}
@@ -857,7 +858,7 @@ func ownerGenerationRowMultiset(t *testing.T, db *sql.DB, query string, args ...
 
 func TestContractOwnerLoaderAndRemovalIsolateDistinctGenerationPayloads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "graph.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if store != nil {
@@ -892,7 +893,7 @@ func TestContractOwnerLoaderAndRemovalIsolateDistinctGenerationPayloads(t *testi
 	store = nil
 	// Move only this disposable, stopped fixture to a sibling generation,
 	// following the existing generation regression pattern. Never a daemon store.
-	db, err := sql.Open("sqlite", path)
+	db, err := tursonative.OpenDB(path, "index_method")
 	require.NoError(t, err)
 	_, err = db.Exec("UPDATE nodes SET view_gen = 7")
 	require.NoError(t, err)
@@ -903,7 +904,7 @@ func TestContractOwnerLoaderAndRemovalIsolateDistinctGenerationPayloads(t *testi
 	require.Len(t, beforeNodes, 3)
 	require.Len(t, beforeEdges, 2, "both historical ownership payloads must be present")
 	require.NoError(t, db.Close())
-	store, err = store_sqlite.Open(path)
+	store, err = store_turso.Open(path)
 	require.NoError(t, err)
 	seed(selectedA, selectedB)
 	checkSelected := func(stage string, wantA bool) {
@@ -924,12 +925,12 @@ func TestContractOwnerLoaderAndRemovalIsolateDistinctGenerationPayloads(t *testi
 	checkSelected("after selected A removal", false)
 	require.NoError(t, store.Close())
 	store = nil
-	store, err = store_sqlite.Open(path)
+	store, err = store_turso.Open(path)
 	require.NoError(t, err)
 	checkSelected("after selected A removal and reopen", false)
 	require.NoError(t, store.Close())
 	store = nil
-	db, err = sql.Open("sqlite", path)
+	db, err = tursonative.OpenDB(path, "index_method")
 	require.NoError(t, err)
 	defer db.Close()
 	assert.Equal(t, beforeNodes, ownerGenerationRowMultiset(t, db, "SELECT * FROM nodes WHERE view_gen = ?", 7), "every sibling node column remains unchanged")
@@ -1066,7 +1067,7 @@ func TestContractOwnerRemovalPreservesOtherFileLegacyScalar(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var store graph.Store = graph.New()
 			if backend == "sqlite" {
-				durable, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				durable, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, durable.Close()) })
 				store = durable
@@ -1110,11 +1111,11 @@ func TestContractOwnerLegacyAdaptersReplacementLifecycleDoesNotResurrect(t *test
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var raw graph.Store = graph.New()
-			var durable *store_sqlite.Store
+			var durable *store_turso.Store
 			databasePath := filepath.Join(t.TempDir(), "graph.sqlite")
 			if tc.durable {
 				var err error
-				durable, err = store_sqlite.Open(databasePath)
+				durable, err = store_turso.Open(databasePath)
 				require.NoError(t, err)
 				raw = durable
 				t.Cleanup(func() {
@@ -1176,7 +1177,7 @@ func TestContractOwnerLegacyAdaptersReplacementLifecycleDoesNotResurrect(t *test
 				require.NoError(t, durable.Close())
 				durable = nil
 				var err error
-				durable, err = store_sqlite.Open(databasePath)
+				durable, err = store_turso.Open(databasePath)
 				require.NoError(t, err)
 				raw = durable
 				adapter = makeAdapter() // preserve exactly the same erased capabilities

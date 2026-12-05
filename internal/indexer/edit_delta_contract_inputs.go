@@ -2,19 +2,19 @@ package indexer
 
 import (
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Select actual source handles, including mutable zero only when read. The
 // immutable cache key's stack omits every positive ancestor when zero is
 // composed, so that key cannot identify this input witness.
-func editDeltaContractInputGenerations(base graph.Reader, store *store_sqlite.Store) ([]int64, bool) {
+func editDeltaContractInputGenerations(base graph.Reader, store *store_turso.Store) ([]int64, bool) {
 	if store == nil || store.SymbolSearchCoreKey() == nil {
 		return nil, false
 	}
-	var handles []*store_sqlite.Store
+	var handles []*store_turso.Store
 	switch base := base.(type) {
-	case *store_sqlite.Store:
+	case *store_turso.Store:
 		handles = append(handles, base)
 	case commitLayerBase:
 		if base.cloneCorpusBase != nil {
@@ -29,7 +29,7 @@ func editDeltaContractInputGenerations(base graph.Reader, store *store_sqlite.St
 		if len(handles) == 0 {
 			// An older single-handle base is known only when its reader is
 			// exactly that handle; an opaque composed reader is unsupported.
-			if reader, ok := base.Reader.(*store_sqlite.Store); ok && reader == base.corpus {
+			if reader, ok := base.Reader.(*store_turso.Store); ok && reader == base.corpus {
 				handles = append(handles, reader)
 			} else {
 				return nil, false

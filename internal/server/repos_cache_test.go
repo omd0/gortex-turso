@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type reposCountingStore struct {
@@ -105,7 +105,7 @@ func TestReposConcurrentRefreshAndAbandonedCancellation(t *testing.T) {
 }
 
 func BenchmarkReposLargeSyntheticStore(b *testing.B) {
-	s, err := store_sqlite.Open(filepath.Join(b.TempDir(), "repos.sqlite"))
+	s, err := store_turso.Open(filepath.Join(b.TempDir(), "repos.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -10,7 +9,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reach"
 )
@@ -36,15 +35,10 @@ func (v *viewStack) declareProducer(
 	t *testing.T,
 	generation int64,
 	id graphview.CapabilityID,
-	state store_sqlite.ProducerState,
+	state store_turso.ProducerState,
 ) {
 	t.Helper()
-	raw, err := sql.Open("sqlite", v.dbPath)
-	if err != nil {
-		t.Fatalf("open the store for a producer row: %v", err)
-	}
-	defer func() { _ = raw.Close() }()
-	if _, err := raw.Exec(
+	if _, err := v.store.DB().Exec(
 		`INSERT OR REPLACE INTO generation_producer_completeness (view_gen, producer, state, reason)
 		 VALUES (?, ?, ?, '')`,
 		generation, string(id), string(state)); err != nil {
@@ -133,7 +127,7 @@ func TestFacadeOperationResolvesToItsHandlersCapabilities(t *testing.T) {
 // the capability that is partial — and only that one.
 func TestSearchRefusesAViewWithPartialContentSearch(t *testing.T) {
 	stack := newViewStack(t)
-	stack.declareProducer(t, stack.dirty, graphview.CapSearchContent, store_sqlite.ProducerStateIncomplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSearchContent, store_turso.ProducerStateIncomplete)
 
 	res, err := stack.callWithView(t, stack.worktreeRoot, "search_symbols",
 		map[string]any{requireCompleteArgName: true}, captureReader(stack.srv, new(graph.Reader)))
@@ -177,7 +171,7 @@ func TestRequireCompleteOnACompleteViewSucceeds(t *testing.T) {
 // state it was found in so a thin answer is legible as one.
 func TestOptionalCapabilitiesAnnotateWithoutFailing(t *testing.T) {
 	stack := newViewStack(t)
-	stack.declareProducer(t, stack.dirty, graphview.CapSimilarity, store_sqlite.ProducerStateIncomplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSimilarity, store_turso.ProducerStateIncomplete)
 
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol",
 		map[string]any{optionalCapabilitiesArgName: []any{string(graphview.CapSimilarity)}},
@@ -300,7 +294,7 @@ func TestRefViewRefusesAnLSPRequirement(t *testing.T) {
 // The operations that need it fail; the ones that do not keep answering.
 func TestWithdrawnSourceSnapshotFailsReadsNotSearches(t *testing.T) {
 	stack := newViewStack(t)
-	stack.declareProducer(t, stack.dirty, graphview.CapSourceSnapshot, store_sqlite.ProducerStateUnavailable)
+	stack.declareProducer(t, stack.dirty, graphview.CapSourceSnapshot, store_turso.ProducerStateUnavailable)
 
 	read, err := stack.callHandler(t, stack.worktreeRoot, "read_file",
 		map[string]any{"path": "repo/keep.go", "keep": "Handle", requireCompleteArgName: true}, stubLeaf)

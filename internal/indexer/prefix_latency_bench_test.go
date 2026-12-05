@@ -12,13 +12,13 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
 // prefixLatencyFixture uses persisted SQLite and ordinary daemon entries, not
 // IndexAll's caller-supplied path snapshot. Every repo has workspace overrides.
-func prefixLatencyFixture(b *testing.B, count int) (*store_sqlite.Store, *config.ConfigManager, *MultiIndexer) {
+func prefixLatencyFixture(b *testing.B, count int) (*store_turso.Store, *config.ConfigManager, *MultiIndexer) {
 	b.Helper()
 	dir := b.TempDir()
 	cm, err := config.NewConfigManager(filepath.Join(dir, "config.yaml"))
@@ -33,7 +33,7 @@ func prefixLatencyFixture(b *testing.B, count int) (*store_sqlite.Store, *config
 	}
 	cm.Global().Repos = entries
 	require.NoError(b, cm.Global().Save())
-	store, err := store_sqlite.Open(filepath.Join(dir, "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "graph.sqlite"))
 	require.NoError(b, err)
 	b.Cleanup(func() { require.NoError(b, store.Close()) })
 	mi := NewMultiIndexer(store, newTestRegistry(), search.NewNull(), cm, zap.NewNop())

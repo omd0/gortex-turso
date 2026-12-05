@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -22,7 +22,7 @@ func TestRefFacts_PersistedOnIndex(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "m.go"), []byte(
 		"package p\n\nfunc B() {}\n\nfunc A() { B() }\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
 

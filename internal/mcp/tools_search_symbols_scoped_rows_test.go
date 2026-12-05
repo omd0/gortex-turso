@@ -11,14 +11,14 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
 )
 
 // addSearchRowsRepo indexes repo's three Close methods, a caller of each and
 // their symbol search tokens.
-func addSearchRowsRepo(t *testing.T, store *store_sqlite.Store, repo string) {
+func addSearchRowsRepo(t *testing.T, store *store_turso.Store, repo string) {
 	t.Helper()
 	var nodes []*graph.Node
 	var edges []*graph.Edge

@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -92,7 +92,7 @@ type relationFreshnessCLIKind struct {
 // at a real step: before its old rows are evicted, or after its new rows and
 // mtime are written but before the resolver binds their calls.
 type relationFreshnessCLIHoldStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	path       string
 	afterApply bool
 	armed      atomic.Bool
@@ -174,7 +174,7 @@ func newRelationFreshnessCLIKindFixture(t *testing.T, files map[string]string, f
 	for name, content := range files {
 		require.NoError(t, os.WriteFile(filepath.Join(root, name), []byte(content), 0o600))
 	}
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "cli-kinds.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "cli-kinds.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	f := &relationFreshnessCLIKindFixture{root: root, path: filepath.Join(root, file)}

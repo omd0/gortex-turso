@@ -8,13 +8,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
 
 type metadataLimitDependencyBackend struct {
 	*contractCoreBackendProbe
-	store *store_sqlite.Store
+	store *store_turso.Store
 	keys  []string
 }
 

@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/semantic"
@@ -76,7 +76,7 @@ const resumeTestVersion = "tstypes/test"
 // cuttingStore interrupts the pass after a number of edge writes, so the cut
 // lands inside a page rather than between two.
 type cuttingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	writes, cutAt int
 	cancel        context.CancelFunc
 }
@@ -104,7 +104,7 @@ func (s *cuttingStore) SetEdgeProvenance(e *graph.Edge, origin string) bool {
 // gateCancelStore cancels the pass when the apply phase asks for the resolve
 // mutex, which it does right before it waits on the apply gate.
 type gateCancelStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	cancel context.CancelFunc
 }
 
@@ -124,7 +124,7 @@ func resumeRun(t *testing.T, dbPath, root string, rs semantic.RepoEnrichState, c
 
 func resumeRunCut(t *testing.T, dbPath, root string, rs semantic.RepoEnrichState, cut resumeCut) (*semantic.EnrichResult, int) {
 	t.Helper()
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -211,7 +211,7 @@ func memoryRun(t *testing.T, g graph.Store, root string, rs semantic.RepoEnrichS
 
 func resumeSnapshot(t *testing.T, dbPath string) []string {
 	t.Helper()
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	return semanticSnapshot(store)
@@ -263,7 +263,7 @@ func TestStreamedApplyCutEveryRunConvergesAcrossRuns(t *testing.T) {
 	assert.Equal(t, want.SymbolsCovered, got.SymbolsCovered)
 	assert.InDelta(t, want.CoveragePercent, got.CoveragePercent, 1e-9)
 
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	marker, found, err := store.GetEnrichmentState("", TypeScriptSpec().ProviderName)
@@ -278,7 +278,7 @@ func TestStreamedApplyCutEveryRunConvergesAcrossRuns(t *testing.T) {
 
 // markReparsePending stamps the per-file ledger marker the indexer leaves on
 // a file it re-parsed without enriching.
-func markReparsePending(t *testing.T, s *store_sqlite.Store, path string) {
+func markReparsePending(t *testing.T, s *store_turso.Store, path string) {
 	t.Helper()
 	var file *graph.Node
 	for _, n := range s.GetFileNodes(path) {
@@ -300,11 +300,11 @@ func markReparsePending(t *testing.T, s *store_sqlite.Store, path string) {
 // ledger because it was not enriched.
 func reparseResumeFile(t *testing.T, dbPath, root, path string) {
 	t.Helper()
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) { reparseResumeFileIn(t, s, root, path) })
+	editResumeStore(t, dbPath, func(s *store_turso.Store) { reparseResumeFileIn(t, s, root, path) })
 }
 
 // reparseResumeFileIn is reparseResumeFile on an open store.
-func reparseResumeFileIn(t *testing.T, s *store_sqlite.Store, root, path string) {
+func reparseResumeFileIn(t *testing.T, s *store_turso.Store, root, path string) {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
 	require.NoError(t, err)
@@ -339,7 +339,7 @@ func touchResumeFile(t *testing.T, root, path string) {
 func resumePoint(t *testing.T, dbPath string) graph.EnrichmentResumePoint {
 	t.Helper()
 	var point graph.EnrichmentResumePoint
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) {
+	editResumeStore(t, dbPath, func(s *store_turso.Store) {
 		var found bool
 		var err error
 		point, found, err = s.GetEnrichmentResume("", TypeScriptSpec().ProviderName)
@@ -356,7 +356,7 @@ func pointAfter(later, earlier graph.EnrichmentResumePoint) bool {
 func reparsePendingFiles(t *testing.T, dbPath string) []string {
 	t.Helper()
 	var pending []string
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) {
+	editResumeStore(t, dbPath, func(s *store_turso.Store) {
 		for _, n := range s.AllNodes() {
 			if n != nil && n.Kind == graph.KindFile {
 				if marked, _ := n.Meta[graph.MetaReparsePendingEnrichment].(bool); marked {
@@ -368,9 +368,9 @@ func reparsePendingFiles(t *testing.T, dbPath string) []string {
 	return pending
 }
 
-func editResumeStore(t *testing.T, dbPath string, edit func(*store_sqlite.Store)) {
+func editResumeStore(t *testing.T, dbPath string, edit func(*store_turso.Store)) {
 	t.Helper()
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
 	edit(store)
@@ -400,7 +400,7 @@ func TestStreamedApplyResumesOnlyUnderTrustedScope(t *testing.T) {
 		rs           semantic.RepoEnrichState
 		env          string
 		unidentified bool
-		prepare      func(*testing.T, *store_sqlite.Store)
+		prepare      func(*testing.T, *store_turso.Store)
 		resumes      bool
 		refusal      string // the logged reason a stored point was discarded
 	}{
@@ -413,7 +413,7 @@ func TestStreamedApplyResumesOnlyUnderTrustedScope(t *testing.T) {
 		{name: "forced re-enrich", rs: clean, env: "1", refusal: mayNotResume},
 		{name: "no revision", rs: semantic.RepoEnrichState{}},
 		{name: "checkout-scoped pass", rs: semantic.RepoEnrichState{SHA: resumeSHA, CheckoutID: "checkout-1"}},
-		{name: "engine version changed", rs: clean, refusal: "recorded by another build", prepare: func(t *testing.T, s *store_sqlite.Store) {
+		{name: "engine version changed", rs: clean, refusal: "recorded by another build", prepare: func(t *testing.T, s *store_turso.Store) {
 			point, found, err := s.GetEnrichmentResume("", provider)
 			require.NoError(t, err)
 			require.True(t, found)
@@ -423,13 +423,13 @@ func TestStreamedApplyResumesOnlyUnderTrustedScope(t *testing.T) {
 		// A file re-parsed since the point was recorded, behind the cursor
 		// or ahead of it: no bounded set names every file whose facts bound
 		// into it, so the pass applies from the first page.
-		{name: "re-parse behind the cursor", rs: clean, refusal: reparsedSince, prepare: func(t *testing.T, s *store_sqlite.Store) {
+		{name: "re-parse behind the cursor", rs: clean, refusal: reparsedSince, prepare: func(t *testing.T, s *store_turso.Store) {
 			markReparsePending(t, s, "src/d000.ts")
 		}},
-		{name: "re-parse ahead of the cursor", rs: clean, refusal: reparsedSince, prepare: func(t *testing.T, s *store_sqlite.Store) {
+		{name: "re-parse ahead of the cursor", rs: clean, refusal: reparsedSince, prepare: func(t *testing.T, s *store_turso.Store) {
 			markReparsePending(t, s, "src/d099.ts")
 		}},
-		{name: "point recorded without a build identity", rs: clean, unidentified: true, refusal: noIdentity, prepare: func(t *testing.T, s *store_sqlite.Store) {
+		{name: "point recorded without a build identity", rs: clean, unidentified: true, refusal: noIdentity, prepare: func(t *testing.T, s *store_turso.Store) {
 			point, found, err := s.GetEnrichmentResume("", provider)
 			require.NoError(t, err)
 			require.True(t, found)
@@ -443,7 +443,7 @@ func TestStreamedApplyResumesOnlyUnderTrustedScope(t *testing.T) {
 			cut, _ := resumeRun(t, dbPath, root, clean, cutAfter)
 			require.True(t, cut.Partial)
 			if tc.prepare != nil {
-				editResumeStore(t, dbPath, func(s *store_sqlite.Store) { tc.prepare(t, s) })
+				editResumeStore(t, dbPath, func(s *store_turso.Store) { tc.prepare(t, s) })
 			}
 			if tc.env != "" {
 				t.Setenv("GORTEX_WARMUP_FORCE_ENRICH", tc.env)
@@ -485,7 +485,7 @@ func TestStreamedApplyDiscardsUntrustedPointBeforeApplying(t *testing.T) {
 	forced, pages := resumeRunCut(t, dbPath, root, semantic.RepoEnrichState{SHA: resumeSHA, Force: true}, resumeCut{beforeApply: true})
 	require.True(t, forced.Partial)
 	require.Zero(t, pages)
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) {
+	editResumeStore(t, dbPath, func(s *store_turso.Store) {
 		_, found, err := s.GetEnrichmentResume("", TypeScriptSpec().ProviderName)
 		require.NoError(t, err)
 		assert.False(t, found, "the re-parsed run must discard the earlier point")
@@ -627,7 +627,7 @@ func TestStreamedApplyUnidentifiedBuildRecordsNothing(t *testing.T) {
 	clean := semantic.RepoEnrichState{SHA: resumeSHA}
 	cut, _ := resumeRunCut(t, dbPath, root, clean, resumeCut{afterPages: 2, unidentified: true})
 	require.True(t, cut.Partial)
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) {
+	editResumeStore(t, dbPath, func(s *store_turso.Store) {
 		_, found, err := s.GetEnrichmentResume("", TypeScriptSpec().ProviderName)
 		require.NoError(t, err)
 		assert.False(t, found)
@@ -685,7 +685,7 @@ func TestStreamedApplyFailedPageResumesAfterLastGoodPage(t *testing.T) {
 
 // failingResumeStore fails every point write from the failAt-th on.
 type failingResumeStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	sets, failAt int
 }
 
@@ -707,7 +707,7 @@ func TestStreamedApplyStopsRecordingAfterPointWriteFails(t *testing.T) {
 	wantSnapshot := resumeSnapshot(t, wantDB)
 
 	dbPath, root := newResumeStore(t, files)
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	// Write 1 records the coverage walk, write 2 the first page.
 	g := &failingResumeStore{Store: store, failAt: 3}
@@ -778,7 +778,7 @@ func TestStreamedApplyRefusesResumeAfterFileRemoved(t *testing.T) {
 
 	const removed = "src/u050.ts" // nothing imports it
 	require.NoError(t, os.Remove(filepath.Join(root, filepath.FromSlash(removed))))
-	editResumeStore(t, dbPath, func(s *store_sqlite.Store) { s.EvictFile(removed) })
+	editResumeStore(t, dbPath, func(s *store_turso.Store) { s.EvictFile(removed) })
 	require.Empty(t, reparsePendingFiles(t, dbPath))
 
 	core, logs := observer.New(zap.InfoLevel)
@@ -816,7 +816,7 @@ func TestStreamedApplyRefusesResumeAfterUnanalyzedFileReparsed(t *testing.T) {
 			cut, _ := resumeRun(t, dbPath, root, clean, 2)
 			require.True(t, cut.Partial)
 
-			editResumeStore(t, dbPath, func(s *store_sqlite.Store) {
+			editResumeStore(t, dbPath, func(s *store_turso.Store) {
 				markReparsePending(t, s, tc.path)
 				for _, n := range s.GetFileNodes(tc.path) {
 					if n.Kind == graph.KindFile {

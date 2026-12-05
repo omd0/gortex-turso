@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestMergeContentChannel_PullsFromContentIndex verifies C4: with content
@@ -16,7 +16,7 @@ import (
 // content sections from the dedicated ContentSearcher and materialises the
 // nodes — even when a body term appears nowhere in the symbol index.
 func TestMergeContentChannel_PullsFromContentIndex(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "s.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "s.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

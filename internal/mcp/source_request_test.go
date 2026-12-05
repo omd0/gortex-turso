@@ -10,7 +10,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -19,7 +19,7 @@ func TestSourceReadDoesNotWaitForRelationshipPublication(t *testing.T) {
 	stack := newViewStack(t)
 	path := filepath.Join(stack.worktreeRoot, "keep.go")
 	require.NoError(t, os.WriteFile(path, []byte("package current\n"), 0644))
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	stack.srv.freshnessWaiter = &fakeFreshnessWaiter{answer: func(int, string, string) (*indexer.CheckoutRefreshTicket, error) {
 		t.Fatal("source read waited for graph")
 		return nil, nil

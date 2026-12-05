@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -26,13 +26,13 @@ import (
 // A file-backed WAL database permits the real checked writer to commit across
 // the reader's SQL snapshot. Both the source and database use owned temporary
 // files, matching the existing checked-scope fixture's concurrency model.
-func newAssemblyRetirementFixture(t *testing.T) (*Server, *store_sqlite.Store, string) {
+func newAssemblyRetirementFixture(t *testing.T) (*Server, *store_turso.Store, string) {
 	t.Helper()
 	require.True(t, tokens.EncoderReady())
 	root := t.TempDir()
 	path := filepath.Join(root, "main.go")
 	require.NoError(t, os.WriteFile(path, []byte("package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"), 0600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "assembly.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "assembly.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newProjectionTestIndexer(t, store)
@@ -48,7 +48,7 @@ func newAssemblyRetirementFixture(t *testing.T) (*Server, *store_sqlite.Store, s
 // its connection, so the checked publication and retirement can read without a
 // nested acquisition of SQLite's sole read connection.
 type assemblyRetirementStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	armed atomic.Bool
 	write func() error
 	after func(context.Context, error)

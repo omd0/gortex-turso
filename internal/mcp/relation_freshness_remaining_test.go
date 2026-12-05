@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
@@ -108,7 +108,7 @@ func TestDeadCodePendingUnknownInEveryMode(t *testing.T) {
 		const after = "package probe\n\nfunc Caller() { unused() }\n"
 		require.NoError(t, os.WriteFile(caller, []byte(before), 0o600))
 		require.NoError(t, os.WriteFile(filepath.Join(root, "target.go"), []byte("package probe\n\nfunc unused() {}\n"), 0o600))
-		sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+		sql, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, sql.Close()) })
 		idx := newProjectionTestIndexer(t, sql)

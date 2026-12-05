@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestGenerationLayerGroupedIncomingPagesKeepPerFileOwnershipAndIdentity(t *testing.T) {
@@ -25,7 +25,7 @@ func TestGenerationLayerGroupedIncomingPagesKeepPerFileOwnershipAndIdentity(t *t
 		&graph.Edge{From: kept, To: target, Kind: graph.EdgeKind("calls"), FilePath: "", Line: 303},
 	)
 	f := newIncomingCandidateFixture(t, extras, edges)
-	if err := f.upper.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: "alpha", FilePath: "alpha/left.cs", Mode: store_sqlite.OwnershipDelete}}); err != nil {
+	if err := f.upper.SetFileMasks([]store_turso.FileMask{{RepoPrefix: "alpha", FilePath: "alpha/left.cs", Mode: store_turso.OwnershipDelete}}); err != nil {
 		t.Fatal(err)
 	}
 	carried := f.lower.GetNode(from)

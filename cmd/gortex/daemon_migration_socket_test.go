@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -22,8 +21,9 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/testenv"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 func TestMigrationSocketOwnedHelper(t *testing.T) {
@@ -49,15 +49,15 @@ func TestMigrationSocketOwnedHelper(t *testing.T) {
 	for _, key := range []string{"GORTEX_DAEMON_HTTP_ADDR", "GORTEX_DAEMON_HTTP_TOKEN", "GORTEX_DAEMON_PPROF_ADDR", "GORTEX_TOOLS", "GORTEX_TOOLS_MODE"} {
 		t.Setenv(key, "")
 	}
-	buildDaemonStateForStart = func(logger *zap.Logger, observers ...store_sqlite.MigrationObserver) (*daemonState, error) {
+	buildDaemonStateForStart = func(logger *zap.Logger, observers ...store_turso.MigrationObserver) (*daemonState, error) {
 		if state, err, handled := migrationSocketAcceptanceBuild(t, root, logger, observers...); handled {
 			return state, err
 		}
-		return buildDaemonState(logger, func(progress store_sqlite.MigrationProgress) {
+		return buildDaemonState(logger, func(progress store_turso.MigrationProgress) {
 			if len(observers) > 0 {
 				observers[0](progress)
 			}
-			if progress.Version == 40 && progress.Phase == store_sqlite.MigrationStarted {
+			if progress.Version == 40 && progress.Phase == store_turso.MigrationStarted {
 				require.NoError(t, os.WriteFile(filepath.Join(root, "migration-entered"), []byte("real migration v40 started\n"), 0o600))
 				deadline := time.Now().Add(20 * time.Second)
 				for {
@@ -116,10 +116,10 @@ func TestDaemonMigrationSocketKeepsMetadataAndScopedLoadingAvailable(t *testing.
 	require.NoError(t, os.WriteFile(global, []byte(fmt.Sprintf("repos:\n  - path: %q\n    name: migrating\n", repo)), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "repo.yaml"), []byte("semantic:\n  enabled: false\n"), 0o600))
 	path := filepath.Join(root, "store.sqlite")
-	seed, err := store_sqlite.Open(path)
+	seed, err := store_turso.Open(path)
 	require.NoError(t, err)
 	require.NoError(t, seed.Close())
-	db, err := sql.Open("sqlite", path)
+	db, err := tursotest.Open(path)
 	require.NoError(t, err)
 	_, err = db.Exec("PRAGMA user_version=39")
 	require.NoError(t, err)

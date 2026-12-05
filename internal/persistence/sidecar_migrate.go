@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	sqlite "modernc.org/sqlite"
+	turso "turso.tech/database/tursogo"
 )
 
 // Sidecar schema migrations.
@@ -62,20 +62,16 @@ func runMigrations(db *sql.DB) error {
 	return nil
 }
 
-// isSidecarBusyErr reports whether err is a SQLite BUSY/LOCKED result code
-// from the modernc driver (matching extended codes by their base value).
+// isSidecarBusyErr reports whether err is a BUSY/LOCKED result from Turso.
 func isSidecarBusyErr(err error) bool {
-	var se *sqlite.Error
-	if !errors.As(err, &se) {
-		return false
-	}
-	// Mask the high byte so extended codes (SQLITE_BUSY_SNAPSHOT, ...) match
-	// their base SQLITE_BUSY (5) / SQLITE_LOCKED (6).
-	switch se.Code() & 0xff {
-	case 5, 6:
+	if errors.Is(err, turso.ErrTursoBusy) {
 		return true
 	}
-	return false
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "database is locked") ||
+		strings.Contains(msg, "sqlite_busy") ||
+		strings.Contains(msg, "busy") ||
+		strings.Contains(msg, "database schema changed")
 }
 
 // withSidecarBusyRetry runs fn, retrying on a SQLite BUSY/LOCKED error with

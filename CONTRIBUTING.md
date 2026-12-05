@@ -82,7 +82,7 @@ make test                              # every package
 ```
 
 CI runs the suite under `-race` on Linux. A few packages — `internal/indexer`,
-`internal/mcp` and `internal/graph/store_sqlite` in particular — are slow under
+`internal/mcp` and `internal/graph/store_turso` in particular — are slow under
 `-race`, so if you hit the default 10-minute panic, raise the timeout rather
 than assuming a hang. CI leaves SQLite's transpiled C and its libc out of race
 instrumentation, which makes those packages several times faster; to match it

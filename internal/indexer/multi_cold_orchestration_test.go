@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	store_sqlite "github.com/zzet/gortex/internal/graph/store_sqlite"
+	store_turso "github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/search"
@@ -340,7 +340,7 @@ func TestCoordinatedColdPipelineMatchesSerialReferenceGraph(t *testing.T) {
 }
 
 type coldRefFactsCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	rebuildCalls    int
 	rebuildPrefixes []string
 	rebuildErr      error
@@ -401,7 +401,7 @@ func TestIndexMultiRepoRefFactsMatchesSingleFullAndUsesOneSetRebuild(t *testing.
 		Name: "cold-ref-missing",
 		Path: filepath.Join(t.TempDir(), "does-not-exist"),
 	})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "multi.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "multi.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	counting := &coldRefFactsCountingStore{Store: store}
@@ -425,7 +425,7 @@ func TestIndexMultiRepoRefFactsMatchesSingleFullAndUsesOneSetRebuild(t *testing.
 		require.NoError(t, loadErr)
 		require.NotEmpty(t, multiFacts, "%s cold multi index did not seed ref_facts", prefix)
 
-		singleStore, openErr := store_sqlite.Open(filepath.Join(t.TempDir(), prefix+"-single.sqlite"))
+		singleStore, openErr := store_turso.Open(filepath.Join(t.TempDir(), prefix+"-single.sqlite"))
 		require.NoError(t, openErr)
 		single := New(singleStore, coldOrchestrationRegistry(), config.Default().Index, zap.NewNop())
 		_, indexErr := single.Index(entry.Path)

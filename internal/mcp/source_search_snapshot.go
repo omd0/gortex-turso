@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -53,7 +53,7 @@ func (s *Server) validateSourceCheckoutIdentity(ctx context.Context, view *reque
 	if err != nil {
 		return err
 	}
-	if !found || checkout.State != store_sqlite.CheckoutStateReady || checkout.Incarnation != view.sourceCheckoutIncarnation || filepath.Clean(checkout.RootPath) != filepath.Clean(view.viewRoot) {
+	if !found || checkout.State != store_turso.CheckoutStateReady || checkout.Incarnation != view.sourceCheckoutIncarnation || filepath.Clean(checkout.RootPath) != filepath.Clean(view.viewRoot) {
 		return graphview.NewViewError(graphview.CodeCheckoutInaccessible, "source checkout identity changed while reading")
 	}
 	return s.checkoutInSessionScope(ctx, checkout)

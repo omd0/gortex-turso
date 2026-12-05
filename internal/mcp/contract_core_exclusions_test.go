@@ -11,15 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search/rerank"
 )
 
 // openContractCoreExclusionStore holds one endpoint of every owned kind, the
 // core kinds that share their edge kinds, and edges visible() drops on its own.
-func openContractCoreExclusionStore(t *testing.T) *store_sqlite.Store {
+func openContractCoreExclusionStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "exclusions.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "exclusions.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch([]*graph.Node{
@@ -83,7 +83,7 @@ func TestContractCoreExclusionSetFiltersLikePerBatchClassifier(t *testing.T) {
 	}, []*graph.Edge{{From: "a", To: "contract", Kind: graph.EdgeCalls}, {From: "a", To: "b", Kind: graph.EdgeCalls}})
 	ctx := withContractCoreReadErrors(t.Context())
 	cache := newContractCoreExclusionCache(contractCoreExclusionLimit)
-	for _, handle := range []*store_sqlite.Store{store, derived} {
+	for _, handle := range []*store_turso.Store{store, derived} {
 		want := readContractCoreEdges(contractCoreExclusionReader(handle, ctx, nil, nil))
 		var timing rerank.CoreEdgeTiming
 		cached := contractCoreExclusionReader(handle, ctx, cache, &timing)
@@ -169,7 +169,7 @@ func TestContractCoreExclusionSetReadAcrossAWriteIsNotKept(t *testing.T) {
 	ctx := withContractCoreReadErrors(t.Context())
 	cache := newContractCoreExclusionCache(contractCoreExclusionLimit)
 	reads := 0
-	cache.read = func(s *store_sqlite.Store, ctx context.Context, kinds []graph.NodeKind, limit int) ([]string, bool, error) {
+	cache.read = func(s *store_turso.Store, ctx context.Context, kinds []graph.NodeKind, limit int) ([]string, bool, error) {
 		ids, complete, err := s.NodeIDsByKindsBoundedContext(ctx, kinds, limit)
 		reads++
 		if reads == 1 {

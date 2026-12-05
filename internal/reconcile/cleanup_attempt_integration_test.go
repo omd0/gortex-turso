@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type cleanupAttemptActorKey struct{}
@@ -54,27 +54,27 @@ func (h *cleanupAttemptHooks) RepositoryCleanupAttemptFinished([]string) {
 }
 
 type cleanupAttemptIntegrationFixture struct {
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
-	owner   store_sqlite.Checkout
-	graph   store_sqlite.DedicatedGraph
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
+	owner   store_turso.Checkout
+	graph   store_turso.DedicatedGraph
 }
 
 func newCleanupAttemptIntegrationFixture(t *testing.T) *cleanupAttemptIntegrationFixture {
 	t.Helper()
 	root := t.TempDir()
-	store, err := store_sqlite.Open(filepath.Join(root, "cleanup.sqlite"))
+	store, err := store_turso.Open(filepath.Join(root, "cleanup.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	f := &cleanupAttemptIntegrationFixture{store: store, catalog: store.Catalog()}
-	family := store_sqlite.RepositoryFamily{FamilyID: "attempt-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
+	family := store_turso.RepositoryFamily{FamilyID: "attempt-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
 	if err := f.catalog.UpsertRepositoryFamily(context.Background(), family); err != nil {
 		t.Fatal(err)
 	}
-	f.owner = store_sqlite.Checkout{CheckoutID: "attempt-owner", Incarnation: "same-incarnation", FamilyID: family.FamilyID, RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated}
-	f.graph = store_sqlite.DedicatedGraph{GraphID: "attempt-graph", OwnerCheckoutID: f.owner.CheckoutID, RepoPrefix: "attempt-repo", FamilyID: family.FamilyID, State: "ready"}
+	f.owner = store_turso.Checkout{CheckoutID: "attempt-owner", Incarnation: "same-incarnation", FamilyID: family.FamilyID, RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated}
+	f.graph = store_turso.DedicatedGraph{GraphID: "attempt-graph", OwnerCheckoutID: f.owner.CheckoutID, RepoPrefix: "attempt-repo", FamilyID: family.FamilyID, State: "ready"}
 	f.install(t)
 	return f
 }
@@ -122,7 +122,7 @@ func TestAuthorizedCleanupAttemptSerializesHooksAndFencesRetrack(t *testing.T) {
 			awaitCleanupSignal(t, hooks.purgeEntered)
 			// Split only the second wrapper at its exact authorize/run boundary so
 			// its context.Done barrier cannot be triggered by authorization SQL.
-			_, admitted, err := second.authorizeExplicitCleanup(ctx, f.target(), store_sqlite.UntrackAuthorizationForget)
+			_, admitted, err := second.authorizeExplicitCleanup(ctx, f.target(), store_turso.UntrackAuthorizationForget)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -161,27 +161,27 @@ func TestAuthorizedCleanupAttemptSerializesHooksAndFencesRetrack(t *testing.T) {
 			if err := <-firstResult; err != nil {
 				t.Fatalf("first completion: %v", err)
 			}
-			if err := <-secondResult; !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+			if err := <-secondResult; !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 				t.Fatalf("queued old actor was not refused: %v", err)
 			}
 			if hooks.releaseCalls.Load() != 1 {
 				t.Fatalf("joined actor duplicated release: %d", hooks.releaseCalls.Load())
 			}
 			f.install(t) // exact same checkout ID, incarnation, graph ID and prefix
-			if err := second.runSaga(ctx, admitted); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+			if err := second.runSaga(ctx, admitted); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 				t.Fatalf("old target replayed after retrack: %v", err)
 			}
 			if got, found, err := f.catalog.GetDedicatedGraph(ctx, f.graph.GraphID); err != nil || !found || got.State != "ready" {
 				t.Fatalf("healthy retrack lost: %+v %v %v", got, found, err)
 			}
-			_, next, err := first.authorizeExplicitCleanup(ctx, f.target(), store_sqlite.UntrackAuthorizationForget)
+			_, next, err := first.authorizeExplicitCleanup(ctx, f.target(), store_turso.UntrackAuthorizationForget)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if next.AttemptID == admitted.AttemptID || next.AttemptID == "" {
 				t.Fatal("same-ID retrack reused old cleanup attempt")
 			}
-			if err := second.runSaga(ctx, admitted); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+			if err := second.runSaga(ctx, admitted); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 				t.Fatalf("old actor adopted successor journal: %v", err)
 			}
 			if _, err := f.catalog.GetCleanupAttempt(ctx, next.cleanupID(), next.AttemptID); err != nil {
@@ -210,7 +210,7 @@ func TestCleanupAttemptLegacyRecoveryRetainsIdentityAcrossRetry(t *testing.T) {
 	hooks.failRelease.Store(true)
 	r := &Reconciler{catalog: f.catalog, hooks: hooks, now: time.Now}
 	// The prior explicit untrack revoked intent before the legacy crash.
-	if err := f.catalog.UpsertTrackingIntent(ctx, store_sqlite.TrackingIntent{IntentID: "revoked", CheckoutID: f.owner.CheckoutID, SourceKind: store_sqlite.IntentSourceCLITrack, SourceLocator: "cli", Active: false, RevokedAt: 1}); err != nil {
+	if err := f.catalog.UpsertTrackingIntent(ctx, store_turso.TrackingIntent{IntentID: "revoked", CheckoutID: f.owner.CheckoutID, SourceKind: store_turso.IntentSourceCLITrack, SourceLocator: "cli", Active: false, RevokedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
 	target := f.target()
@@ -218,7 +218,7 @@ func TestCleanupAttemptLegacyRecoveryRetainsIdentityAcrossRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := store_sqlite.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_sqlite.CleanupPhasePending, LastProgress: 1}
+	legacy := store_turso.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_turso.CleanupPhasePending, LastProgress: 1}
 	if err := f.catalog.UpsertCleanupEntry(ctx, legacy); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestCleanupAttemptLegacyRecoveryRetainsIdentityAcrossRetry(t *testing.T) {
 	if err := next.Resume(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.runSaga(ctx, admitted); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := r.runSaga(ctx, admitted); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("old resumed actor recreated completed journal: %v", err)
 	}
 }
@@ -251,7 +251,7 @@ func TestCleanupAttemptLeavesLayerPurgeJournalCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry, found, err := f.catalog.GetCleanupEntry(context.Background(), target.cleanupID())
-	if err != nil || !found || entry.Phase != store_sqlite.CleanupPhaseDone {
+	if err != nil || !found || entry.Phase != store_turso.CleanupPhaseDone {
 		t.Fatalf("purge done marker changed: %+v %v %v", entry, found, err)
 	}
 	decoded, err := decodeSagaTarget(entry)

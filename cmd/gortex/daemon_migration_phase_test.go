@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -17,8 +17,8 @@ func TestDaemonMigrationPhaseCoversRemainingOpen(t *testing.T) {
 	require.Equal(t, daemon.StartupOpeningStore, state().StartupPhase)
 	r.StoreOpened()
 	require.Equal(t, daemon.StartupOpeningStore, state().StartupPhase, "ordinary opens do not invent a migration")
-	r.ObserveMigration(store_sqlite.MigrationProgress{Phase: store_sqlite.MigrationStarted, Version: 44, Name: "actual last step"})
-	r.ObserveMigration(store_sqlite.MigrationProgress{Phase: store_sqlite.MigrationFinished, Version: 44, Name: "actual last step"})
+	r.ObserveMigration(store_turso.MigrationProgress{Phase: store_turso.MigrationStarted, Version: 44, Name: "actual last step"})
+	r.ObserveMigration(store_turso.MigrationProgress{Phase: store_turso.MigrationFinished, Version: 44, Name: "actual last step"})
 	require.Equal(t, daemon.StartupMigrating, state().StartupPhase, "step completion is before transaction commit, index recreation and schema stamping")
 	require.Equal(t, 44, state().MigrationVersion)
 	r.StoreOpened()

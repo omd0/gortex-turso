@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"go.uber.org/zap"
@@ -36,7 +36,7 @@ func TestPointRelationsCoverOnlyToolsAdmittedBeforeValidatedRead(t *testing.T) {
 			first := base + "func Earlier() { Target() }\n"
 			latest := first + "func Later() { Target() }\n"
 			require.NoError(t, os.WriteFile(path, []byte(base), 0600))
-			db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "covered-tool.sqlite"))
+			db, err := store_turso.Open(filepath.Join(t.TempDir(), "covered-tool.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, db.Close()) })
 			registry := parser.NewRegistry()

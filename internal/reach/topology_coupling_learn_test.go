@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const seedC = "c/c.go::C"
@@ -15,7 +15,7 @@ const seedC = "c/c.go::C"
 // With readHold set, its store read answers from a snapshot taken when the
 // read starts, closing snapshotted, but returns only once readHold is closed.
 type learningCouplingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	gateFile         string
 	entered, release chan struct{}
 	readHold         chan struct{}

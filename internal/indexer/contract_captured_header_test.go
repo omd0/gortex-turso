@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractFollowupProjectedHeaderUsesCapturedAuthority(t *testing.T) {
@@ -28,7 +28,7 @@ func TestContractFollowupProjectedHeaderUsesCapturedAuthority(t *testing.T) {
 				header.RepoPrefix = "Trellis"
 			}
 			require.NoError(t, store.AddBatchChecked([]*graph.Node{header}, nil))
-			_, selected, err := store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "fixture-selected", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"c":"1"}`, ResolverVersion: "test", CreatedAt: 1})
+			_, selected, err := store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "fixture-selected", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"c":"1"}`, ResolverVersion: "test", CreatedAt: 1})
 			require.NoError(t, err)
 			if mode == "selected" || mode == "wrong_kind" || mode == "wrong_path" {
 				copy := *header

@@ -5,18 +5,18 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractPointStampClaimsMatchOnlyRequestedFullMasks(t *testing.T) {
 	store := newFTSStore(t)
 	top := store.AtGeneration(1)
-	require.NoError(t, top.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/replaced.go", Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: "repo", FilePath: "repo/deleted.go", Mode: store_sqlite.OwnershipDelete},
-		{RepoPrefix: "repo", FilePath: "repo/context.go", Mode: store_sqlite.OwnershipContext},
-		{RepoPrefix: "repo", FilePath: "repo/not-asked.go", Mode: store_sqlite.OwnershipDelete},
-		{RepoPrefix: "other", FilePath: "repo/missing.go", Mode: store_sqlite.OwnershipDelete},
+	require.NoError(t, top.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/replaced.go", Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: "repo", FilePath: "repo/deleted.go", Mode: store_turso.OwnershipDelete},
+		{RepoPrefix: "repo", FilePath: "repo/context.go", Mode: store_turso.OwnershipContext},
+		{RepoPrefix: "repo", FilePath: "repo/not-asked.go", Mode: store_turso.OwnershipDelete},
+		{RepoPrefix: "other", FilePath: "repo/missing.go", Mode: store_turso.OwnershipDelete},
 	}))
 	wanted := []string{"repo/replaced.go", "repo/deleted.go", "repo/context.go", "repo/missing.go", "repo/replaced.go"}
 	hidden := map[string]bool{}

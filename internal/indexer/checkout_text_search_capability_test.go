@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
@@ -20,8 +20,8 @@ import (
 // textSearchProducerRow reads what one published generation declared for
 // literal and regex search, and whether it declared anything.
 func textSearchProducerRow(
-	t *testing.T, store *store_sqlite.Store, generationID int64,
-) (store_sqlite.ProducerCompleteness, bool) {
+	t *testing.T, store *store_turso.Store, generationID int64,
+) (store_turso.ProducerCompleteness, bool) {
 	t.Helper()
 	rows, err := store.AtGeneration(generationID).ProducerStates()
 	if err != nil {
@@ -32,7 +32,7 @@ func textSearchProducerRow(
 			return row, true
 		}
 	}
-	return store_sqlite.ProducerCompleteness{}, false
+	return store_turso.ProducerCompleteness{}, false
 }
 
 // TestRoutedLayersDeclareTextSearchTruthfully drives the real coordinator cycle
@@ -66,7 +66,7 @@ func TestRoutedLayersDeclareTextSearchTruthfully(t *testing.T) {
 	if !declared {
 		t.Fatalf("the routed working-tree layer declared nothing for %s", graphview.CapSearchText)
 	}
-	if dirty.State != store_sqlite.ProducerStateComplete || dirty.Reason != "" {
+	if dirty.State != store_turso.ProducerStateComplete || dirty.Reason != "" {
 		t.Errorf("the routed working-tree layer declared %+v, want complete with no reason", dirty)
 	}
 }
@@ -119,7 +119,7 @@ func TestRoutedStackNeverNarrowsTextSearch(t *testing.T) {
 		if !declared {
 			continue
 		}
-		if row.State != store_sqlite.ProducerStateComplete {
+		if row.State != store_turso.ProducerStateComplete {
 			t.Errorf("generation %d in the routed stack declares %s = %q (%s); the worst "+
 				"state in the stack is what the view reports, so this refuses a search "+
 				"the checkout answers exactly",

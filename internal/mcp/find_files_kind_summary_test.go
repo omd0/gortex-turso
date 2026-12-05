@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Hide only the new summary capability, retaining the existing scoped fallback.
@@ -29,7 +29,7 @@ func (s findFilesFullProjectionStore) NodesLightInScopeSeq(repos, files []string
 }
 
 func TestFindFilesKindSummaryPreservesPublicResultsAndSelectedFallback(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "summary.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "summary.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	var nodes []*graph.Node
@@ -118,7 +118,7 @@ func TestFindFilesKindSummaryPreservesPublicResultsAndSelectedFallback(t *testin
 // but ascending languages, so the covering index order is not the ID order
 // the unstable sort's tie outcome depends on.
 func TestFindFilesLocationPathMatchesFullRowFallback(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "locations.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "locations.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	var nodes []*graph.Node
@@ -225,7 +225,7 @@ func TestFindFilesLocationPathMatchesFullRowFallback(t *testing.T) {
 }
 
 func TestContractCoreKindSummaryCapabilityStaysConditional(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "traits.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "traits.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	base := struct {

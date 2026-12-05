@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -84,7 +84,7 @@ func propIndexConfig() config.IndexConfig {
 
 // propIndex runs one plain whole index of dir into store under the property
 // configuration.
-func propIndex(t *testing.T, store *store_sqlite.Store, dir string) {
+func propIndex(t *testing.T, store *store_turso.Store, dir string) {
 	t.Helper()
 	idx := New(store, builderRegistry(), propIndexConfig(), zap.NewNop())
 	defer idx.Close()
@@ -97,7 +97,7 @@ func propIndex(t *testing.T, store *store_sqlite.Store, dir string) {
 }
 
 // propNewBuilder is builderNewBuilder under the property configuration.
-func propNewBuilder(store *store_sqlite.Store) *SparseGenerationBuilder {
+func propNewBuilder(store *store_turso.Store) *SparseGenerationBuilder {
 	b := builderNewBuilder(store)
 	b.Config = propIndexConfig()
 	return b
@@ -399,14 +399,14 @@ func propReportDivergence(
 // a publish-time precondition, so a generation that is ready has passed it;
 // builderAssertMasksValidate re-runs it afterwards as the acceptance fixture
 // does, and this is the half that says the publish happened at all.
-func propAssertPublished(t *testing.T, store *store_sqlite.Store, generationID int64) {
+func propAssertPublished(t *testing.T, store *store_turso.Store, generationID int64) {
 	t.Helper()
 	row, found, err := store.Catalog().GetViewGeneration(context.Background(), generationID)
 	if err != nil || !found {
 		t.Fatalf("read generation %d: found=%v err=%v", generationID, found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationReady {
-		t.Fatalf("generation %d is %s, want %s", generationID, row.State, store_sqlite.ViewGenerationReady)
+	if row.State != store_turso.ViewGenerationReady {
+		t.Fatalf("generation %d is %s, want %s", generationID, row.State, store_turso.ViewGenerationReady)
 	}
 	if row.PublishedAt == 0 {
 		t.Fatalf("generation %d is ready but carries no publish timestamp", generationID)
@@ -418,7 +418,7 @@ func propAssertPublished(t *testing.T, store *store_sqlite.Store, generationID i
 // of this size must not hit.
 func propBuildCommitLayer(
 	t *testing.T,
-	store *store_sqlite.Store,
+	store *store_turso.Store,
 	repo *propRepo,
 	baseTree, targetTree, commitOID string,
 ) (int64, BuildReport) {
@@ -453,7 +453,7 @@ func propBuildCommitLayer(
 
 // propComposeStack stacks a working-tree generation over a commit generation
 // over the base corpus, the way the materializer assembles a checkout's view.
-func propComposeStack(t *testing.T, store *store_sqlite.Store, commitGeneration, dirtyGeneration int64) graph.Reader {
+func propComposeStack(t *testing.T, store *store_turso.Store, commitGeneration, dirtyGeneration int64) graph.Reader {
 	t.Helper()
 	commitLayer, err := graphview.NewGenerationLayer(store.AtGeneration(commitGeneration))
 	if err != nil {
@@ -532,7 +532,7 @@ func propRunCommitCase(t *testing.T, seed int64) {
 // generation carries no pathless node (builtins aside, which it claims for
 // their stamped row) whose layer-below copy is identical, because a carried
 // one would own, and so hide, every other file's edges out of it.
-func propAssertRedundantPathlessPruned(t *testing.T, store *store_sqlite.Store, generationID int64, below graph.Reader) {
+func propAssertRedundantPathlessPruned(t *testing.T, store *store_turso.Store, generationID int64, below graph.Reader) {
 	t.Helper()
 	for _, node := range store.AtGeneration(generationID).AllNodes() {
 		if node == nil || node.FilePath != "" || node.Kind == graph.KindBuiltin {

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestDedicatedBaseRuntimeFinalizeRequiresExactClosedDrain(t *testing.T) {
@@ -35,12 +35,12 @@ func TestDedicatedBaseRuntimeFinalizeRequiresExactClosedDrain(t *testing.T) {
 	awaitDedicatedDrain(t, drained)
 	wrongOwner := owner
 	wrongOwner.Incarnation = "other"
-	if err := r.FinalizeDedicatedBaseOwner("graph", wrongOwner, drained); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := r.FinalizeDedicatedBaseOwner("graph", wrongOwner, drained); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("wrong owner=%v", err)
 	}
 	forged := make(chan struct{})
 	close(forged)
-	if err := r.FinalizeDedicatedBaseOwner("graph", owner, forged); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := r.FinalizeDedicatedBaseOwner("graph", owner, forged); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("wrong drain=%v", err)
 	}
 	if r.ownerAdmissions["graph"] != slot {
@@ -86,7 +86,7 @@ func TestDedicatedBaseRuntimeFinalizeCannotDeleteSameOwnerReplacement(t *testing
 	if next == old {
 		t.Fatal("replacement reused the old drain capability")
 	}
-	if err := r.FinalizeDedicatedBaseOwner("graph", owner, old); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if err := r.FinalizeDedicatedBaseOwner("graph", owner, old); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("old finalizer acted on new closing owner: %v", err)
 	}
 	if r.ownerAdmissions["graph"] != current {
@@ -221,7 +221,7 @@ func TestDedicatedBaseRuntimeFinalizeRacesSameOwnerRegistration(t *testing.T) {
 		go func() { defer done.Done(); <-start; registerErr = r.RegisterDedicatedBaseOwner("graph", owner) }()
 		close(start)
 		done.Wait()
-		if registerErr != nil || (finishErr != nil && !errors.Is(finishErr, store_sqlite.ErrCatalogStaleGuard)) {
+		if registerErr != nil || (finishErr != nil && !errors.Is(finishErr, store_turso.ErrCatalogStaleGuard)) {
 			t.Fatalf("register=%v finalize=%v", registerErr, finishErr)
 		}
 		current := r.ownerAdmissions["graph"]

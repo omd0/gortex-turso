@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -64,7 +64,7 @@ func TestNativeCreateResolvesCallerAcrossMachineOutputs(t *testing.T) {
 	_, err = os.Stat(path)
 	require.ErrorIs(t, err, os.ErrNotExist)
 
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "native-create.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "native-create.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	extractor := &nativeCreateFreshnessExtractor{

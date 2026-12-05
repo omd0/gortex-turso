@@ -12,14 +12,14 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const foldQuantumFile = "repo/pending.go"
 
-func foldQuantumStore(t *testing.T, count int) *store_sqlite.Store {
+func foldQuantumStore(t *testing.T, count int) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

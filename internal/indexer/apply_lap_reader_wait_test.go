@@ -7,7 +7,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Each apply step records, beside its wall time, CPU and lock wait, the
@@ -19,8 +19,8 @@ import (
 func TestApplyStepsRecordTheStoreWaitsByKind(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	idx := &Indexer{logger: zap.New(core)}
-	var mark store_sqlite.ReaderWaitMark
-	idx.storeWaits = func() store_sqlite.ReaderWaitMark { return mark }
+	var mark store_turso.ReaderWaitMark
+	idx.storeWaits = func() store_turso.ReaderWaitMark { return mark }
 	idx.startApplyLaps()
 	mark.GateNanos += int64(200 * time.Millisecond)
 	mark.PoolNanos += int64(50 * time.Millisecond)

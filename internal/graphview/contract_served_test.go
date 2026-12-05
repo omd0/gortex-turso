@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractServedValidationKeepsPayloadRevisionAndLeaseFence(t *testing.T) {
@@ -34,7 +34,7 @@ func TestContractServedValidationKeepsPayloadRevisionAndLeaseFence(t *testing.T)
 			require.NoError(t, served.ValidateServed(t.Context()))
 			switch change {
 			case "revision":
-				correction, err := s.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{GenerationID: payload.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
+				correction, err := s.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{GenerationID: payload.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField}})
 				require.NoError(t, err)
 				require.NoError(t, correction.ReplaceSourceEdges(t.Context(), nil, nil, []*graph.Node{{ID: shape.ID, Kind: shape.Kind, FilePath: shape.FilePath, RepoPrefix: "repo", Meta: map[string]any{"shape": &contracts.Shape{Kind: "string"}}}}))
 				require.ErrorIs(t, served.ValidateServed(t.Context()), graph.ErrContractProjectionStale)

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -36,9 +36,9 @@ func TestViewsStatusCountsTheCatalogByState(t *testing.T) {
 	require.NotNil(t, views, "a controller with a lifecycle serves no views block")
 
 	assert.Equal(t, 1, views.Families)
-	assert.Equal(t, 2, views.Checkouts[string(store_sqlite.CheckoutStateReady)],
+	assert.Equal(t, 2, views.Checkouts[string(store_turso.CheckoutStateReady)],
 		"the primary and the worktree are both ready: %v", views.Checkouts)
-	assert.Equal(t, 2, views.Generations[string(store_sqlite.ViewGenerationReady)],
+	assert.Equal(t, 2, views.Generations[string(store_turso.ViewGenerationReady)],
 		"the route names a published commit and dirty generation: %v", views.Generations)
 	assert.Equal(t, 0, views.Leases, "no view is materialized")
 	assert.Empty(t, views.RefViews, "this family has no ref views")

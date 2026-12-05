@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestNextDeferredRetirementContinuesBelowCompletedCursor(t *testing.T) {
@@ -93,13 +93,13 @@ func TestReconcileFamilyDeferredRetirementDoesNotEnterPhysicalSweep(t *testing.T
 
 func TestDeferredDiscoveryReoffersServedCoordinatorBacklogAfterRestart(t *testing.T) {
 	l := &CheckoutLifecycle{now: time.Now}
-	list := func(_ context.Context, filter store_sqlite.ViewGenerationFilter) ([]store_sqlite.ViewGeneration, error) {
+	list := func(_ context.Context, filter store_turso.ViewGenerationFilter) ([]store_turso.ViewGeneration, error) {
 		if len(filter.States) != 2 {
 			return nil, nil
 		}
-		return []store_sqlite.ViewGeneration{
-			{GenerationID: 52, CheckoutID: "served", State: store_sqlite.ViewGenerationRetiring},
-			{GenerationID: 51, CheckoutID: "served", State: store_sqlite.ViewGenerationSuperseded},
+		return []store_turso.ViewGeneration{
+			{GenerationID: 52, CheckoutID: "served", State: store_turso.ViewGenerationRetiring},
+			{GenerationID: 51, CheckoutID: "served", State: store_turso.ViewGenerationSuperseded},
 		}, nil
 	}
 	got, err := l.discoverDeferredRetirementsWith(
@@ -184,7 +184,7 @@ func TestDeferredRetirementInUseIsPendingAndEligibleSiblingAdvances(t *testing.T
 
 	publish := func(layer string) int64 {
 		t.Helper()
-		generationID, _, err := f.lc.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+		generationID, _, err := f.lc.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 			OwnerKind:      refViewOwnerKind,
 			GraphID:        "graph-retirement-in-use",
 			LayerID:        layer,

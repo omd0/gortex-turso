@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type initialDrainRecordingStore struct {
@@ -153,11 +153,11 @@ func TestInitialClaimedDrainCancellationDoesNotPublish(t *testing.T) {
 		t.Fatalf("canceled final slice recorded successful index provenance: present=%t err=%v", present, stateErr)
 	}
 	row, found, err := builder.Store.Catalog().GetViewGeneration(t.Context(), claim.GenerationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationBuilding {
+	if err != nil || !found || row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("canceled initial reservation was published or lost: row=%+v found=%t err=%v", row, found, err)
 	}
 	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(t.Context(),
-		store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err == nil {
+		store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err == nil {
 		t.Fatal("canceled initial generation was adoptable")
 	}
 }

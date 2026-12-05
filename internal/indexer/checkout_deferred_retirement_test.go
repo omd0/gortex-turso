@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestCheckoutLifecycleDeferredSeedRetirementRunsAfterReadySweep(t *testing.T) {
@@ -21,7 +21,7 @@ func TestCheckoutLifecycleDeferredSeedRetirementRunsAfterReadySweep(t *testing.T
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("fixture build error = %v, want %v", err, wantErr)
 	}
-	if err := fixture.store.Catalog().SetViewGenerationState(ctx, generationID, store_sqlite.ViewGenerationBuilding, store_sqlite.ViewGenerationFailed); err != nil {
+	if err := fixture.store.Catalog().SetViewGenerationState(ctx, generationID, store_turso.ViewGenerationBuilding, store_turso.ViewGenerationFailed); err != nil {
 		t.Fatalf("restore crash-left building state: %v", err)
 	}
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
@@ -29,7 +29,7 @@ func TestCheckoutLifecycleDeferredSeedRetirementRunsAfterReadySweep(t *testing.T
 	if err := lifecycle.Seed(ctx); err != nil {
 		t.Fatalf("seed lifecycle: %v", err)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, generationID, store_sqlite.ViewGenerationBuilding)
+	requireGenerationStateWithPayload(t, fixture.store, generationID, store_turso.ViewGenerationBuilding)
 	for attempt := 0; attempt < 10; attempt++ {
 		_, pending, sweepErr := lifecycle.SweepDeferredRetirements(ctx)
 		if sweepErr != nil {
@@ -72,7 +72,7 @@ func TestDeferredRetirementRotatesPastPinnedGeneration(t *testing.T) {
 	if retired != 0 || !pending || err != nil {
 		t.Fatalf("pinned sweep retired=%d pending=%v err=%v, want (0,true,<nil>)", retired, pending, err)
 	}
-	requireGenerationStateWithPayload(t, fixture.store, pinned, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, fixture.store, pinned, store_turso.ViewGenerationFailed)
 	_, pending, err = lifecycle.SweepDeferredRetirements(ctx)
 	if err != nil {
 		t.Fatalf("eligible sweep: %v", err)
@@ -81,7 +81,7 @@ func TestDeferredRetirementRotatesPastPinnedGeneration(t *testing.T) {
 		t.Fatal("pinned generation should remain pending")
 	}
 	requireGenerationRetired(t, fixture.store, eligible)
-	requireGenerationStateWithPayload(t, fixture.store, pinned, store_sqlite.ViewGenerationFailed)
+	requireGenerationStateWithPayload(t, fixture.store, pinned, store_turso.ViewGenerationFailed)
 }
 
 func TestDeferredRetirementCancellationDoesNotWaitForLegacySweep(t *testing.T) {
@@ -116,11 +116,11 @@ func TestDeferredRetirementSliceResumesAfterLifecycleReconstruction(t *testing.T
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("fixture build error = %v, want %v", err, wantErr)
 	}
-	if err := fixture.store.RetirePayloadGenerationSlice(ctx, generationID, nil, 0); !errors.Is(err, store_sqlite.ErrCatalogInvalidValue) {
+	if err := fixture.store.RetirePayloadGenerationSlice(ctx, generationID, nil, 0); !errors.Is(err, store_turso.ErrCatalogInvalidValue) {
 		t.Fatalf("zero slice error = %v, want invalid value", err)
 	}
 	err = fixture.store.RetirePayloadGenerationSlice(ctx, generationID, nil, time.Nanosecond)
-	if !errors.Is(err, store_sqlite.ErrPayloadSweepBudgetExhausted) {
+	if !errors.Is(err, store_turso.ErrPayloadSweepBudgetExhausted) {
 		t.Fatalf("partial slice error = %v, want budget exhausted", err)
 	}
 	lifecycle := newGenerationRetirementLifecycle(fixture.store, started)
@@ -148,13 +148,13 @@ func TestDeferredRetirementIncompleteInventorySkipsDedicatedInference(t *testing
 		context.Background(),
 		map[string]struct{}{},
 		nil,
-		func(context.Context, store_sqlite.ViewGenerationFilter) ([]store_sqlite.ViewGeneration, error) {
+		func(context.Context, store_turso.ViewGenerationFilter) ([]store_turso.ViewGeneration, error) {
 			listCalls++
 			switch listCalls {
 			case 1:
-				return []store_sqlite.ViewGeneration{
-					{GenerationID: 41, CheckoutID: "orphan", State: store_sqlite.ViewGenerationSuperseded},
-					{GenerationID: 42, GraphID: "partial-graph", OwnerKind: checkoutLayerOwnerKind, GenerationKind: DedicatedBaseGenerationKind, State: store_sqlite.ViewGenerationSuperseded},
+				return []store_turso.ViewGeneration{
+					{GenerationID: 41, CheckoutID: "orphan", State: store_turso.ViewGenerationSuperseded},
+					{GenerationID: 42, GraphID: "partial-graph", OwnerKind: checkoutLayerOwnerKind, GenerationKind: DedicatedBaseGenerationKind, State: store_turso.ViewGenerationSuperseded},
 				}, nil
 			case 2:
 				return nil, sentinel
@@ -163,7 +163,7 @@ func TestDeferredRetirementIncompleteInventorySkipsDedicatedInference(t *testing
 				return nil, nil
 			}
 		},
-		func(context.Context, []store_sqlite.ViewGeneration) []store_sqlite.ViewGeneration {
+		func(context.Context, []store_turso.ViewGeneration) []store_turso.ViewGeneration {
 			inferCalls++
 			return nil
 		},

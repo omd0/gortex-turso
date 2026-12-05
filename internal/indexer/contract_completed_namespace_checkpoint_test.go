@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
@@ -45,7 +45,7 @@ func TestContractCompletedNamespaceCheckpointKeepsHistoricalWorkDelta(t *testing
 		} else {
 			require.Equal(t, barriers, current, "historical debt is not erased or rewritten")
 		}
-		_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "completed-namespace", LayerID: fmt.Sprintf("job-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
+		_, payload, err := f.store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "completed-namespace", LayerID: fmt.Sprintf("job-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
 		require.NoError(t, err)
 		session, err := newContractDeltaSession(cache, snapshot, f.options.Config)
 		require.NoError(t, err)
@@ -187,7 +187,7 @@ func TestContractCompletedUnknownDebtPrunedByCopyKeepsDelta(t *testing.T) {
 		row, found, err := f.store.Catalog().GetViewGeneration(ctx, from)
 		require.NoError(t, err)
 		require.True(t, found)
-		id, target, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: row.OwnerKind, GraphID: row.GraphID, LayerID: row.LayerID, CheckoutID: row.CheckoutID, GenerationKind: row.GenerationKind, BaseGenerationID: 0, LowerViewFingerprint: row.LowerViewFingerprint, TreeOID: row.TreeOID, ProvenanceCommitOID: row.ProvenanceCommitOID, ConfigHash: row.ConfigHash, ExtractorVersions: row.ExtractorVersions, ResolverVersion: row.ResolverVersion, DependencyRevision: row.DependencyRevision, CreatedAt: time.Now().UnixNano()})
+		id, target, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: row.OwnerKind, GraphID: row.GraphID, LayerID: row.LayerID, CheckoutID: row.CheckoutID, GenerationKind: row.GenerationKind, BaseGenerationID: 0, LowerViewFingerprint: row.LowerViewFingerprint, TreeOID: row.TreeOID, ProvenanceCommitOID: row.ProvenanceCommitOID, ConfigHash: row.ConfigHash, ExtractorVersions: row.ExtractorVersions, ResolverVersion: row.ResolverVersion, DependencyRevision: row.DependencyRevision, CreatedAt: time.Now().UnixNano()})
 		require.NoError(t, err)
 		_, err = f.store.FlattenGenerationChain(ctx, []int64{from}, id)
 		require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestContractCompletedUnknownDebtPrunedByCopyKeepsDelta(t *testing.T) {
 		snapshot.Key, snapshot.Work = targets[0].Key, targets[0].Work
 		captured = append([]graph.ContractWork(nil), snapshot.Work...)
 		f.layers++
-		_, payload, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "completed-debt-copy", LayerID: fmt.Sprintf("job-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
+		_, payload, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "completed-debt-copy", LayerID: fmt.Sprintf("job-%d", f.layers), GenerationKind: "contract_analysis", CreatedAt: time.Now().UnixNano()})
 		require.NoError(t, err)
 		session, err := newContractDeltaSession(cache, snapshot, f.options.Config)
 		require.NoError(t, err)

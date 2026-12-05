@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type goModuleNameCountingStore struct {
@@ -41,7 +41,7 @@ func TestCrossRepoGoModuleRetry(t *testing.T) {
 			t.Run(backend+"/"+targetWS, func(t *testing.T) {
 				var base graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					base = s
@@ -112,7 +112,7 @@ func TestGoModuleExternBindingBoundaries(t *testing.T) {
 			t.Run(backend+"/"+tc.name, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					g = s
@@ -155,7 +155,7 @@ func TestGoModuleExternBindingBoundaries(t *testing.T) {
 }
 
 func TestGoModuleTerminalClassificationParity(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	for _, g := range []graph.Store{graph.New(), s} {
@@ -293,7 +293,7 @@ func TestGoModuleRetryFormsAndTestFrontier(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, s.Close()) })
 				g = s
@@ -376,7 +376,7 @@ func TestGoModuleSynthesizedRetry(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, s.Close()) })
 				g = s
@@ -426,7 +426,7 @@ func TestGoModuleIncomingFinalizedTarget(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/synth=%t", backend, synthesized), func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					g = s
@@ -486,7 +486,7 @@ func (s *goModuleDroppingStore) ReindexEdgesApplied(batch []graph.EdgeReindex) b
 }
 
 func TestGoModuleRetryDroppedBatch(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	g := &goModuleDroppingStore{Store: s, drop: true}
@@ -674,7 +674,7 @@ func TestGoModuleDeferredDroppedContinues(t *testing.T) {
 func TestGoModuleIncomingDroppedRetries(t *testing.T) {
 	for _, route := range []string{"mutation", "post_publish"} {
 		t.Run(route, func(t *testing.T) {
-			s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 			g := &goModuleDroppingStore{Store: s}
@@ -974,7 +974,7 @@ func TestGoModuleIncomingRecoverySourceFiles(t *testing.T) {
 			t.Run(backend+"/"+mode, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -1005,7 +1005,7 @@ func TestGoModuleSourceDemotionPreservesNilMeta(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db
@@ -1041,7 +1041,7 @@ func TestGoModuleSourceRecoverySkipsRefusedCallers(t *testing.T) {
 			t.Run(backend+"/"+tc.name, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db

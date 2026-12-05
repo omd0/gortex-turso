@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // frameworkScopeTrapStore makes an accidental whole-store predicate scan
@@ -532,7 +532,7 @@ func TestFrameworkFileFrontierWinsWithoutRepoScope(t *testing.T) {
 
 func openFrameworkScopedSQLiteStore(t *testing.T) graph.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatalf("open sqlite graph: %v", err)
 	}

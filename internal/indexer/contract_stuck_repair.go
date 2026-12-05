@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
 )
@@ -61,12 +62,16 @@ const contractRepairBusyBackoffMax = 16
 // before the repair excludes it with a failure envelope.
 const contractRepairEnvelopeAfter = 3
 
+// Match the normal reconcile chunk size so restart recovery never submits
+// the entire repository as one forced mutation.
+const contractRepairBatchPaths = 32
+
 // contractBaselineReconcileCause names persisted baseline reconstruction work.
 const contractBaselineReconcileCause = "namespace_baseline_reconciliation"
 
 // ContractStuckRepairOptions wires the repair to the runtime it repairs.
 type ContractStuckRepairOptions struct {
-	Store        *store_sqlite.Store
+	Store        *store_turso.Store
 	MultiIndexer *MultiIndexer
 	// Baseline is the capture runtime the namespace header repair rebuilds
 	// the baseline with.
@@ -107,6 +112,8 @@ type contractRepoRepair struct {
 	// attempts counts the forced reindexes of each path since the repair
 	// last found it complete.
 	attempts map[string]int
+	// queued carries census candidates not yet checked under the lane.
+	queued []string
 	// pendingKey and pendingSince are the pending namespace header the
 	// repair first found with no open window, and when.
 	pendingKey   string
@@ -434,6 +441,16 @@ func (r *ContractStuckRepair) pass(state *contractRepoRepair) {
 		release, ok := r.options.MultiIndexer.TryRepositoryMutationLanesFor(OutputEntryContractRepair, []string{state.repo})
 		if ok {
 			defer release()
+			mi := r.options.MultiIndexer
+			mi.mu.RLock()
+			batchActive := mi.deferGlobalPasses
+			mi.mu.RUnlock()
+			if batchActive {
+				// This lane also holds batch admission. Repair is optional
+				// here: taking it now would make warm-up's End/ResetBatch
+				// wait for a restart reindex. Leave the scan/suspects queued.
+				return
+			}
 			r.noteLaneTaken(state)
 			break
 		}
@@ -453,14 +470,14 @@ func (r *ContractStuckRepair) pass(state *contractRepoRepair) {
 }
 
 // repairHeld repairs a repository under its held lane, in order: the stuck
-// paths re-checked, one forced reindex of every stuck path with attempts
-// left, the paths still stuck re-scanned, a failure envelope for each path
+// paths re-checked, one forced reindex of a bounded set with attempts left,
+// the paths still stuck re-scanned, a failure envelope for each path
 // whose attempts ran out, and the namespace header last, only once no window
 // is left open.
 func (r *ContractStuckRepair) repairHeld(ctx context.Context, state *contractRepoRepair) {
 	defer func() {
 		r.mu.Lock()
-		state.retry = !r.closed && (len(state.attempts) > 0 || state.pendingKey != "" || state.rebuildBaseline)
+		state.retry = !r.closed && (len(state.queued) > 0 || len(state.attempts) > 0 || state.pendingKey != "" || state.rebuildBaseline)
 		r.mu.Unlock()
 	}()
 	repo := state.repo
@@ -486,12 +503,43 @@ func (r *ContractStuckRepair) repairHeld(ctx context.Context, state *contractRep
 	for path := range state.attempts {
 		candidates[path] = true
 	}
+	for _, path := range state.queued {
+		candidates[path] = true
+	}
 	if scan {
 		for _, path := range r.unacceptedRows(ctx, store, repo) {
 			candidates[path] = true
 		}
 	}
-	for path := range candidates {
+	for path := range stuck {
+		candidates[path] = true
+	}
+	ordered := slices.Sorted(maps.Keys(candidates))
+	if scan && len(ordered) > contractRepairBatchPaths {
+		r.options.Logger.Warn("contract repair: interrupted receipt recovery queued in batches",
+			zap.String("repo", repo), zap.Int("candidates", len(ordered)),
+			zap.Int("batch_paths", contractRepairBatchPaths))
+	}
+	n := min(len(ordered), contractRepairBatchPaths)
+	state.queued = ordered[n:]
+	for _, path := range state.queued {
+		delete(stuck, path)
+	}
+	if len(state.queued) > 0 {
+		r.mu.Lock()
+		for _, path := range state.queued {
+			if suspects[path] {
+				state.suspects[path] = true
+				delete(suspects, path)
+			}
+			if detected[path] {
+				state.detected[path] = true
+				delete(detected, path)
+			}
+		}
+		r.mu.Unlock()
+	}
+	for _, path := range ordered[:n] {
 		if !stuck[path] && (r.restartLeft(ctx, store, repo, path) || r.absentRow(ctx, store, repo, path) || r.driftedRow(ctx, store, repo, path)) {
 			stuck[path] = true
 		}
@@ -542,23 +590,28 @@ func (r *ContractStuckRepair) repairHeld(ctx context.Context, state *contractRep
 		sort.Strings(healed)
 		r.options.Logger.Info("contract stuck repair", zap.String("repo", repo), zap.String("outcome", "healed"), zap.Strings("paths", healed))
 	}
-	for path := range state.attempts {
+	for _, path := range ordered[:n] {
+		if _, attempted := state.attempts[path]; !attempted {
+			continue
+		}
 		if !stuck[path] && !r.inFlight(ctx, store, repo, path) {
 			// Complete again: a save, or a repair, accepted the path.
 			delete(state.attempts, path)
 		}
 	}
 	var reindex, envelope []string
-	for path := range stuck {
+	for _, path := range ordered[:n] {
+		if !stuck[path] {
+			continue
+		}
 		if state.attempts[path] >= contractRepairEnvelopeAfter {
 			envelope = append(envelope, path)
 		} else {
 			reindex = append(reindex, path)
 		}
 	}
-	sort.Strings(reindex)
 	if len(reindex) > 0 {
-		// One forced reindex for every stuck path of the repository.
+		// One forced reindex for this bounded set of stuck paths.
 		countContractRepair(viewmetrics.ContractRepairStuckReceipt)
 		err := r.reindexPaths(ctx, repo, reindex)
 		r.logRepair(repo, viewmetrics.ContractRepairStuckReceipt, reindex, err)
@@ -584,6 +637,10 @@ func (r *ContractStuckRepair) repairHeld(ctx context.Context, state *contractRep
 			delete(state.attempts, path)
 		}
 	}
+	if len(state.queued) > 0 {
+		// Do not certify the header while recovery candidates remain unchecked.
+		return
+	}
 	for _, window := range store.OpenContractCoreWindows(repo) {
 		if window.Checkout == "" {
 			// The header waits until no window is left: the baseline
@@ -607,7 +664,7 @@ func (r *ContractStuckRepair) logRepair(repo, kind string, paths []string, err e
 }
 
 // unacceptedRows lists the repository's unaccepted primary receipt rows.
-func (r *ContractStuckRepair) unacceptedRows(ctx context.Context, store *store_sqlite.Store, repo string) []string {
+func (r *ContractStuckRepair) unacceptedRows(ctx context.Context, store *store_turso.Store, repo string) []string {
 	stamps, err := store.ContractBoundaryReceiptStampsContext(ctx, repo, "", nil)
 	if err != nil {
 		return nil
@@ -624,7 +681,7 @@ func (r *ContractStuckRepair) unacceptedRows(ctx context.Context, store *store_s
 // inFlight reports whether path is still in flight: its primary core-write
 // window is open, whatever its age, or its row was left by an earlier
 // process.
-func (r *ContractStuckRepair) inFlight(ctx context.Context, store *store_sqlite.Store, repo, path string) bool {
+func (r *ContractStuckRepair) inFlight(ctx context.Context, store *store_turso.Store, repo, path string) bool {
 	if store.ContractReceiptWriteStates(repo, "", []string{path})[path].Writing {
 		return true
 	}
@@ -634,7 +691,7 @@ func (r *ContractStuckRepair) inFlight(ctx context.Context, store *store_sqlite.
 // restartLeft reports whether path's primary row is unaccepted and no
 // mutation of this process wrote it: an earlier process stopped mid-body or
 // mid-accept. A failure envelope is never stuck.
-func (r *ContractStuckRepair) restartLeft(ctx context.Context, store *store_sqlite.Store, repo, path string) bool {
+func (r *ContractStuckRepair) restartLeft(ctx context.Context, store *store_turso.Store, repo, path string) bool {
 	row, _, err := store.ContractBoundaryReceiptContext(ctx, repo, "", path)
 	if err != nil || row == nil || row.Accepted || contractReceiptIsFailureEnvelope(row) {
 		return false
@@ -651,7 +708,7 @@ func (r *ContractStuckRepair) restartLeft(ctx context.Context, store *store_sqli
 // baseline, is the baseline rebuild's to replace, not a forced reindex's. A
 // file gone from disk needs no row: its deletion, once indexed, takes it out
 // of the census.
-func (r *ContractStuckRepair) absentRow(ctx context.Context, store *store_sqlite.Store, repo, path string) bool {
+func (r *ContractStuckRepair) absentRow(ctx context.Context, store *store_turso.Store, repo, path string) bool {
 	row, known, err := store.ContractBoundaryReceiptForVersionContext(ctx, repo, "", path, contractBoundaryReceiptVersion)
 	if err != nil || row != nil || !known {
 		return false
@@ -671,7 +728,7 @@ func contractCensusFileOnDisk(root, repo, path string) bool {
 
 // unrepaired reports whether a repair left path in flight or still without a
 // row, so its attempts keep counting toward the envelope.
-func (r *ContractStuckRepair) unrepaired(ctx context.Context, store *store_sqlite.Store, repo, path string) bool {
+func (r *ContractStuckRepair) unrepaired(ctx context.Context, store *store_turso.Store, repo, path string) bool {
 	return r.inFlight(ctx, store, repo, path) || r.absentRow(ctx, store, repo, path) || r.driftedRow(ctx, store, repo, path)
 }
 
@@ -684,7 +741,7 @@ func (r *ContractStuckRepair) unrepaired(ctx context.Context, store *store_sqlit
 // The bytes are compared after the indexer's own source transforms, the
 // pipeline the forced reindex writes the row with, so a reindex always
 // clears what this reports. A file whose save is writing is left to it.
-func (r *ContractStuckRepair) driftedRow(ctx context.Context, store *store_sqlite.Store, repo, path string) bool {
+func (r *ContractStuckRepair) driftedRow(ctx context.Context, store *store_turso.Store, repo, path string) bool {
 	if repo == "" || store.ContractReceiptWriteStates(repo, "", []string{path})[path].Writing {
 		return false
 	}

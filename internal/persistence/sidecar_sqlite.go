@@ -10,7 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gofrs/flock"
 	"github.com/zzet/gortex/internal/sqliteconn"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // SidecarStore is the SQLite-backed side-store for the agent's
@@ -69,7 +71,7 @@ CREATE TABLE IF NOT EXISTS notes (
 	created_at    INTEGER NOT NULL DEFAULT 0,
 	updated_at    INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, id)
-) WITHOUT ROWID;
+);
 CREATE INDEX IF NOT EXISTS idx_notes_session   ON notes (repo_key, session_id);
 CREATE INDEX IF NOT EXISTS idx_notes_workspace ON notes (repo_key, workspace_id, project_id);
 CREATE INDEX IF NOT EXISTS idx_notes_updated   ON notes (repo_key, updated_at DESC);
@@ -98,7 +100,7 @@ CREATE TABLE IF NOT EXISTS memories (
 	created_at    INTEGER NOT NULL DEFAULT 0,
 	updated_at    INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, id)
-) WITHOUT ROWID;
+);
 CREATE INDEX IF NOT EXISTS idx_memories_workspace ON memories (repo_key, workspace_id, project_id);
 CREATE INDEX IF NOT EXISTS idx_memories_updated   ON memories (repo_key, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_memories_kind      ON memories (repo_key, kind);
@@ -108,7 +110,7 @@ CREATE TABLE IF NOT EXISTS scopes (
 	description TEXT NOT NULL DEFAULT '',
 	repos       TEXT NOT NULL DEFAULT '[]',
 	paths       TEXT NOT NULL DEFAULT '[]'
-) WITHOUT ROWID;
+);
 
 CREATE TABLE IF NOT EXISTS notebooks (
 	id          TEXT NOT NULL,
@@ -122,7 +124,7 @@ CREATE TABLE IF NOT EXISTS notebooks (
 	created_at  INTEGER NOT NULL DEFAULT 0,
 	updated_at  INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, id)
-) WITHOUT ROWID;
+);
 CREATE INDEX IF NOT EXISTS idx_notebooks_updated ON notebooks (repo_key, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS migration_marks (
@@ -130,7 +132,7 @@ CREATE TABLE IF NOT EXISTS migration_marks (
 	kind     TEXT NOT NULL,
 	done_at  INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, kind)
-) WITHOUT ROWID;
+);
 
 CREATE TABLE IF NOT EXISTS suppressions (
 	repo_key     TEXT NOT NULL,
@@ -145,7 +147,7 @@ CREATE TABLE IF NOT EXISTS suppressions (
 	created_at   INTEGER NOT NULL DEFAULT 0,
 	last_hit     INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, identity_key)
-) WITHOUT ROWID;
+);
 CREATE INDEX IF NOT EXISTS idx_supp_updated ON suppressions (repo_key, last_hit DESC);
 
 CREATE TABLE IF NOT EXISTS savings_events (
@@ -174,12 +176,12 @@ CREATE TABLE IF NOT EXISTS savings_totals (
 	saved    INTEGER NOT NULL DEFAULT 0,
 	returned INTEGER NOT NULL DEFAULT 0,
 	calls    INTEGER NOT NULL DEFAULT 0
-) WITHOUT ROWID;
+);
 
 CREATE TABLE IF NOT EXISTS savings_meta (
 	key   TEXT NOT NULL PRIMARY KEY,
 	value INTEGER NOT NULL DEFAULT 0
-) WITHOUT ROWID;
+);
 
 CREATE TABLE IF NOT EXISTS cli_events (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -199,12 +201,12 @@ CREATE TABLE IF NOT EXISTS promoted_tools (
 	use_count       INTEGER NOT NULL DEFAULT 0,
 	updated_at      INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo_key, tool)
-) WITHOUT ROWID;
+);
 
 CREATE TABLE IF NOT EXISTS tool_surface_meta (
 	repo_key      TEXT NOT NULL PRIMARY KEY,
 	session_epoch INTEGER NOT NULL DEFAULT 0
-) WITHOUT ROWID;
+);
 `
 
 // DefaultSidecarPath is the canonical location of the side-store DB:
@@ -257,7 +259,7 @@ func OpenSidecar(path string) (*SidecarStore, error) {
 	}
 
 	// Same WAL + synchronous=NORMAL + busy_timeout tradeoff the graph
-	// store_sqlite backend uses for write-heavy embedded workloads.
+	// store_turso backend uses for write-heavy embedded workloads.
 	// journal_size_limit caps the -wal high-water mark so it can't ratchet
 	// up unbounded under steady writes with ever-present readers (same WAL
 	// growth class the graph store guards against).
@@ -291,14 +293,22 @@ func OpenSidecar(path string) (*SidecarStore, error) {
 	// bumped version and skips cleanly. Harmless for the savings write
 	// transactions (already serialised in-process by writeMu); only changes
 	// when their write lock is taken, not whether.
-	dsn := abs + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(OFF)&_pragma=journal_size_limit(67108864)&_txlock=immediate"
-	// Apply the policy to every physical connection, including replacements.
-	// A late implicit checkpoint in db.Close would otherwise outlive the
-	// graph backend's close. Committed WAL is recovered on the next open.
+	// Serialize multi-process schema bootstrap and migration via a short-lived
+	// cross-process flock so concurrent openers never race on Turso's schema
+	// cookie before opening their database handle.
+	schemaLock := flock.New(abs + ".schema.lock")
+	if err := schemaLock.Lock(); err != nil {
+		return nil, fmt.Errorf("persistence: lock sidecar schema: %w", err)
+	}
+	defer func() { _ = schemaLock.Unlock() }()
+
+	dsn := tursonative.DSN(abs, "index_method,multiprocess_wal")
 	db, err := sqliteconn.Open(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("persistence: open sidecar: %w", err)
 	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
 	// busy_timeout does not cover the rollback->WAL conversion the first opener
 	// performs, so wrap the lock-taking schema + migration steps in a bounded
 	// BUSY/LOCKED retry (see withSidecarBusyRetry). Both steps are idempotent.

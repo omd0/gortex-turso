@@ -11,7 +11,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -29,7 +29,7 @@ func TestRemainingRegisteredReadersKeepCurrentRangesOnCOWLoss(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "main.go")
 			require.NoError(t, os.WriteFile(path, []byte("package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"), 0600))
-			sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "cow.sqlite"))
+			sql, err := store_turso.Open(filepath.Join(t.TempDir(), "cow.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sql.Close()) })
 			backend := sql

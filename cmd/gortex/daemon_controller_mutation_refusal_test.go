@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -27,10 +27,10 @@ func TestFileCoveragePreRouteFailureIsNotAnObservedMutationRefusal(t *testing.T)
 	}
 	advance := func() {
 		t.Helper()
-		if err := f.catalog.FlipCheckoutRoute(t.Context(), store_sqlite.FlipCheckoutRouteRequest{
+		if err := f.catalog.FlipCheckoutRoute(t.Context(), store_turso.FlipCheckoutRouteRequest{
 			CheckoutID: route.CheckoutID, ExpectedRouteEpoch: route.RouteEpoch,
 			GraphID: route.GraphID, CommitGenerationID: route.CommitGenerationID,
-			DirtyGenerationID: route.DirtyGenerationID, State: store_sqlite.RouteActive,
+			DirtyGenerationID: route.DirtyGenerationID, State: store_turso.RouteActive,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -104,14 +104,14 @@ func TestFileCoverageObservedStaleRefusalAndSuccessfulAdmission(t *testing.T) {
 	require.True(t, binding.Matched)
 	require.NotEmpty(t, binding.CheckoutID)
 	require.True(t, c.lifecycle.ActivateCheckout(binding.CheckoutID, "coverage refusal test"))
-	var route store_sqlite.CheckoutRoute
+	var route store_turso.CheckoutRoute
 	require.Eventually(t, func() bool {
 		var found bool
 		var routeErr error
 		route, found, routeErr = catalog.GetCheckoutRoute(ctx, binding.CheckoutID)
-		return routeErr == nil && found && route.State == store_sqlite.RouteActive && route.CommitGenerationID > 0 && route.DirtyGenerationID > 0
+		return routeErr == nil && found && route.State == store_turso.RouteActive && route.CommitGenerationID > 0 && route.DirtyGenerationID > 0
 	}, 20*time.Second, 10*time.Millisecond)
-	store := c.graph.(*store_sqlite.Store)
+	store := c.graph.(*store_turso.Store)
 	c.viewMaterializer = &graphview.Materializer{Store: store, Catalog: catalog, Leases: c.lifecycle.ViewLeases()}
 	release, err := gate.Acquire(ctx, indexer.ViewBuildInteractive)
 	require.NoError(t, err)

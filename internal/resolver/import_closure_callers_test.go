@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // importClosureFixture builds a random graph of files in a handful of
@@ -79,7 +79,7 @@ func TestImportClosureForCallerFilesMatchesTheWholeGraphEntries(t *testing.T) {
 		var files []string
 		if seed%2 == 0 {
 			// The production store answers the scoped projections in SQL.
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "closure.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "closure.sqlite"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -144,7 +144,7 @@ func normalizeClosure(c map[string]map[string]struct{}) map[string][]string {
 // store answers the file projection from provenance when it is canonical for
 // the requested files, so the scoped build must attribute by source node.
 func TestImportClosureForCallerFilesAttributesBySourceNode(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "provenance.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "provenance.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestImportClosureForCallerFilesAttributesBySourceNode(t *testing.T) {
 
 // scopedEdgeCountingStore counts the file-scoped import edge reads.
 type scopedEdgeCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	importReads int
 }
 
@@ -189,7 +189,7 @@ func (s *scopedEdgeCountingStore) EdgesInScopeSeq(repoPrefixes, filePaths []stri
 // from that projection (kept per stack by a delta), never from the
 // file-scoped edge read.
 func TestImportClosureForCallerFilesReadsTheImportProjection(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "projection.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

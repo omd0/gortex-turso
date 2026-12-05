@@ -16,17 +16,18 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/progress"
 	"github.com/zzet/gortex/internal/search"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // Embed the real store so the shadow and its optional persistence capabilities
 // stay intact. Only the drain boundaries are intercepted.
 type firstIndexBulkProbe struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	duringDrain func()
 	begins      int
 	flushes     int
@@ -69,16 +70,16 @@ func newFirstIndexBulkFixture(t *testing.T) (*firstIndexBulkProbe, *sql.DB) {
 
 // newFirstIndexStore opens a fresh on-disk store for the shadow route with a
 // read-only pool beside it for schema probes.
-func newFirstIndexStore(t *testing.T) (*store_sqlite.Store, *sql.DB) {
+func newFirstIndexStore(t *testing.T) (*store_turso.Store, *sql.DB) {
 	t.Helper()
 	t.Setenv("GORTEX_SHADOW_MAX_FILES", "1000000")
 	t.Setenv("GORTEX_SHADOW_MAX_BYTES", "1073741824")
 	t.Setenv("GORTEX_STREAMING_FLUSH", "0")
 	path := filepath.Join(t.TempDir(), "store.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=synchronous(NORMAL)")
+	db, err := tursotest.Open("file:" + filepath.ToSlash(path) + "?mode=ro&_pragma=synchronous(NORMAL)")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	return store, db
@@ -87,7 +88,7 @@ func newFirstIndexStore(t *testing.T) (*store_sqlite.Store, *sql.DB) {
 // firstIndexWriterSynchronous reads PRAGMA synchronous off the store's writer
 // connection. It takes the write gate under a deadline, so it also fails,
 // rather than hangs, when a failure path leaked the gate.
-func firstIndexWriterSynchronous(t *testing.T, store *store_sqlite.Store) int64 {
+func firstIndexWriterSynchronous(t *testing.T, store *store_turso.Store) int64 {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -115,7 +116,7 @@ func newFirstIndexBulkIndexer(t *testing.T, store graph.Store, prefix string) *I
 	return idx
 }
 
-func firstIndexBulkActive(t *testing.T, store *store_sqlite.Store) bool {
+func firstIndexBulkActive(t *testing.T, store *store_turso.Store) bool {
 	t.Helper()
 	health, err := store.PlannerStatsHealth(context.Background())
 	require.NoError(t, err)
@@ -137,7 +138,7 @@ func firstIndexSchemaIndexes(t *testing.T, db *sql.DB) []string {
 	return names
 }
 
-func assertFirstIndexNoReceipts(t *testing.T, store *store_sqlite.Store, prefix string) {
+func assertFirstIndexNoReceipts(t *testing.T, store *store_turso.Store, prefix string) {
 	t.Helper()
 	_, found, err := store.GetRepoIndexState(prefix)
 	assert.NoError(t, err)
@@ -145,7 +146,7 @@ func assertFirstIndexNoReceipts(t *testing.T, store *store_sqlite.Store, prefix 
 	assert.Empty(t, store.LoadFileMtimes(prefix), "mtimes must not precede successful drain")
 }
 
-func assertFirstIndexRestored(t *testing.T, store *store_sqlite.Store, db *sql.DB, indexes []string) {
+func assertFirstIndexRestored(t *testing.T, store *store_turso.Store, db *sql.DB, indexes []string) {
 	t.Helper()
 	require.False(t, firstIndexBulkActive(t, store), "standalone window must be closed before restoration probes")
 	assert.Equal(t, indexes, firstIndexSchemaIndexes(t, db))
@@ -158,7 +159,7 @@ func assertFirstIndexRestored(t *testing.T, store *store_sqlite.Store, db *sql.D
 // store the exact error a full volume produces without filling a disk.
 func sqliteFullError(t *testing.T) error {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
+	db, err := tursotest.Open(":memory:")
 	require.NoError(t, err)
 	defer func() { require.NoError(t, db.Close()) }()
 	db.SetMaxOpenConns(1)
@@ -184,7 +185,7 @@ func TestDrainAddBatchReturnsStorageFailure(t *testing.T) {
 		{"initial claimed", withInitialDrainCooperation(context.Background(), func() bool { return false })},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			defer store.SetBatchWriteHookForTest(func(int, int) error { return full })()
@@ -195,9 +196,9 @@ func TestDrainAddBatchReturnsStorageFailure(t *testing.T) {
 
 			var drainErr error
 			require.NotPanics(t, func() { drainErr = drainAddBatch(tc.ctx, store, nodes, nil) })
-			var storageErr *store_sqlite.StorageError
+			var storageErr *store_turso.StorageError
 			require.ErrorAs(t, drainErr, &storageErr)
-			assert.Contains(t, store_sqlite.SafeStorageFailureReason(drainErr), "SQLite code 13")
+			assert.Contains(t, store_turso.SafeStorageFailureReason(drainErr), "SQLite code 13")
 			assert.Contains(t, drainBatchError(tc.ctx, drainErr).Error(), "indexer: persist bulk graph batch:")
 			assert.Zero(t, store.NodeCount(), "the refused chunk must roll back")
 		})
@@ -214,7 +215,7 @@ type firstIndexWindowWitness struct {
 	fail                       func(edgeRows int) error
 }
 
-func watchFirstIndexWindow(t *testing.T, store *store_sqlite.Store, db *sql.DB, indexes []string) *firstIndexWindowWitness {
+func watchFirstIndexWindow(t *testing.T, store *store_turso.Store, db *sql.DB, indexes []string) *firstIndexWindowWitness {
 	t.Helper()
 	w := &firstIndexWindowWitness{seals: map[string]int{}}
 	t.Cleanup(store.SetBulkSealHookForTest(func(index string) error {
@@ -256,7 +257,7 @@ func (w *firstIndexWindowWitness) assertEngaged(t *testing.T) {
 	}
 }
 
-func assertFirstIndexReceipts(t *testing.T, store *store_sqlite.Store, result *IndexResult) {
+func assertFirstIndexReceipts(t *testing.T, store *store_turso.Store, result *IndexResult) {
 	t.Helper()
 	state, found, err := store.GetRepoIndexState("repo")
 	require.NoError(t, err)
@@ -399,9 +400,9 @@ func (firstIndexPanicReporter) Report(stage string, _, _ int) {
 
 // firstIndexDrainFTSTrigger makes every symbol FTS append on store fail, the
 // way a storage error inside the drain's FTS writes would.
-func firstIndexDrainFTSTrigger(t *testing.T, store *store_sqlite.Store) {
+func firstIndexDrainFTSTrigger(t *testing.T, store *store_turso.Store) {
 	t.Helper()
-	writer, err := sql.Open("sqlite", "file:"+filepath.ToSlash(store.Path()))
+	writer, err := tursotest.Open("file:" + filepath.ToSlash(store.Path()))
 	require.NoError(t, err)
 	_, err = writer.Exec(`CREATE TRIGGER fail_first_index_fts BEFORE INSERT ON symbol_fts_rowid
 BEGIN SELECT RAISE(ABORT, 'injected drain FTS error'); END`)
@@ -493,9 +494,9 @@ func TestFirstIndexFailureRestoresStore(t *testing.T) {
 				require.ErrorContains(t, err, "injected drain FTS error")
 			case "storage full":
 				_, err := idx.IndexCtx(ctx, dir)
-				var storageErr *store_sqlite.StorageError
+				var storageErr *store_turso.StorageError
 				require.ErrorAs(t, err, &storageErr)
-				assert.Contains(t, store_sqlite.SafeStorageFailureReason(err), "SQLite code 13")
+				assert.Contains(t, store_turso.SafeStorageFailureReason(err), "SQLite code 13")
 				assert.Equal(t, 1, batches, "a refused write must be the drain's last")
 			case "seal error":
 				_, err := idx.IndexCtx(ctx, dir)

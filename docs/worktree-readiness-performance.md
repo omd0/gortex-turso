@@ -91,9 +91,9 @@ not reported as zero I/O or proof of production-scale behavior. The fixture uses
 an accelerated five-second janitor interval and an 8 MiB write-budget assertion.
 
 ```sh
-go test ./internal/graph/store_sqlite -run '^TestCapabilityGeneration' -count=3
+go test ./internal/graph/store_turso -run '^TestCapabilityGeneration' -count=3
 go test -race ./internal/indexer -run '^Test(ViewBuildGate|CheckoutSelection)' -count=10
-go test ./internal/graph/store_sqlite -run '^$' -bench CapabilityGeneration -benchmem
+go test ./internal/graph/store_turso -run '^$' -bench CapabilityGeneration -benchmem
 go test ./internal/indexer -run '^$' -bench 'ViewBuildGate|CheckoutSelectionDemand' -benchmem
 
 go build -o /absolute/private/path/gortex ./cmd/gortex

@@ -8,6 +8,6 @@
   "groups": {
     "indexer": "/internal/indexer",
     "mcp": "/internal/mcp",
-    "store": "/internal/graph/store_sqlite"
+    "store": "/internal/graph/store_turso"
   }
 }

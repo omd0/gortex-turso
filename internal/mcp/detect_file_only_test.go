@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Any symbol join would consult the stale selected/base graph and incorrectly
@@ -42,7 +42,7 @@ func TestDetectChangesPendingCheckoutDoesNotReadGraph(t *testing.T) {
 
 	ctx := WithSessionCWD(WithSessionID(context.Background(), "detect-file-only"), stack.repoRoot)
 	ctx = withCheckoutControl(ctx, &checkoutControlScope{
-		Checkout: store_sqlite.Checkout{
+		Checkout: store_turso.Checkout{
 			CheckoutID: viewTestWorktree,
 			RootPath:   root,
 		},

@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 )
 
@@ -27,10 +27,10 @@ func TestCheckoutLifecycleSeedLogsStages(t *testing.T) {
 	ctx := context.Background()
 	identity, err := f.lc.recordCheckout(ctx, "seed-timing", root, TrackSourceConfig, true)
 	require.NoError(t, err)
-	generationID, err := f.catalog.CreateViewGeneration(ctx, store_sqlite.ViewGeneration{
+	generationID, err := f.catalog.CreateViewGeneration(ctx, store_turso.ViewGeneration{
 		OwnerKind: "dedicated_graph", GraphID: GraphIDFor("seed-timing"),
 		CheckoutID: identity.checkoutID, GenerationKind: "commit", TreeOID: "old-tree",
-		State: store_sqlite.ViewGenerationFailed, CreatedAt: f.clock.Now().Unix(),
+		State: store_turso.ViewGenerationFailed, CreatedAt: f.clock.Now().Unix(),
 	})
 	require.NoError(t, err)
 	require.NoError(t, f.lc.Seed(ctx))

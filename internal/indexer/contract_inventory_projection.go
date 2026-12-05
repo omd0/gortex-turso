@@ -9,7 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -28,9 +28,9 @@ type contractInventoryProjectionEntry struct {
 	trusted       bool
 	physicalReads int
 	core          graph.Reader
-	handles       []*store_sqlite.Store
-	revisions     []store_sqlite.PayloadInputRevision
-	composition   []store_sqlite.PayloadInputRevision
+	handles       []*store_turso.Store
+	revisions     []store_turso.PayloadInputRevision
+	composition   []store_turso.PayloadInputRevision
 	rows          map[string]graph.FileMetaRow
 	bytes         int64
 	retainedRows  int64
@@ -45,8 +45,8 @@ type contractInventoryValues struct {
 }
 
 type contractInventoryValueEntry struct {
-	revisions   []store_sqlite.PayloadInputRevision
-	composition []store_sqlite.PayloadInputRevision
+	revisions   []store_turso.PayloadInputRevision
+	composition []store_turso.PayloadInputRevision
 	rows        map[string]graph.FileMetaRow
 	bytes       int64
 	// Exact generic conservative charge of privately admitted immutable rows.
@@ -126,7 +126,7 @@ func (p *contractInventoryProjection) seed(values *contractInventoryValues) {
 	}
 }
 
-func newContractInventoryProjection(readers map[string]graph.Reader, handles map[string][]*store_sqlite.Store) *contractInventoryProjection {
+func newContractInventoryProjection(readers map[string]graph.Reader, handles map[string][]*store_turso.Store) *contractInventoryProjection {
 	p := &contractInventoryProjection{entries: make(map[string]*contractInventoryProjectionEntry, len(readers))}
 	for repo, reader := range readers {
 		p.entries[repo] = &contractInventoryProjectionEntry{core: reader, handles: slices.Clone(handles[repo]), trusted: contractInventoryCompositionCovered(reader, handles[repo])}
@@ -134,8 +134,8 @@ func newContractInventoryProjection(readers map[string]graph.Reader, handles map
 	return p
 }
 
-func contractInventoryRevisions(ctx context.Context, handles []*store_sqlite.Store) ([]store_sqlite.PayloadInputRevision, error) {
-	out := make([]store_sqlite.PayloadInputRevision, len(handles))
+func contractInventoryRevisions(ctx context.Context, handles []*store_turso.Store) ([]store_turso.PayloadInputRevision, error) {
+	out := make([]store_turso.PayloadInputRevision, len(handles))
 	for i, handle := range handles {
 		var err error
 		out[i], err = handle.PayloadInputRevisionContext(ctx)
@@ -190,7 +190,7 @@ func (p *contractInventoryProjection) readSnapshot(ctx context.Context, repo str
 		return nil, err
 	}
 	if entry.trusted && known && slices.Equal(before, after) {
-		charge := contractInventoryRowsCharge(rows) + contractDeltaAllocation(int64(cap(after)+cap(composition))*int64(unsafe.Sizeof(store_sqlite.PayloadInputRevision{})))
+		charge := contractInventoryRowsCharge(rows) + contractDeltaAllocation(int64(cap(after)+cap(composition))*int64(unsafe.Sizeof(store_turso.PayloadInputRevision{})))
 		if charge <= int64(contractFollowupCompactLimit)-p.bytes {
 			entry.rows = cloneContractInventoryRows(rows)
 			entry.retainedRows = contractRetainedSize(reflect.ValueOf(entry.rows))
@@ -228,8 +228,8 @@ func cloneContractInventoryRows(rows map[string]graph.FileMetaRow) map[string]gr
 // physical clocks. Never unwrap one merely because it exposes a borrowed core.
 // The actual built-in overlay composition must consist only of the supplied
 // physical stores and generation layers; an editor/memory layer falls back.
-func contractInventoryCompositionCovered(reader graph.Reader, handles []*store_sqlite.Store) bool {
-	covered := func(h *store_sqlite.Store) bool {
+func contractInventoryCompositionCovered(reader graph.Reader, handles []*store_turso.Store) bool {
+	covered := func(h *store_turso.Store) bool {
 		if h == nil {
 			return false
 		}
@@ -246,7 +246,7 @@ func contractInventoryCompositionCovered(reader graph.Reader, handles []*store_s
 			return false
 		}
 		switch v := r.(type) {
-		case *store_sqlite.Store:
+		case *store_turso.Store:
 			return covered(v)
 		case *graph.OverlaidView:
 			layer, ok := v.LayerReader().(*graphview.GenerationLayer)
@@ -260,16 +260,16 @@ func contractInventoryCompositionCovered(reader graph.Reader, handles []*store_s
 
 // The same physical handle set may serve a different overlay precedence.
 // Record the exact built-in leaf-to-layer chain without retaining its readers.
-func contractInventoryCompositionValues(reader graph.Reader, depth int) ([]store_sqlite.PayloadInputRevision, bool) {
+func contractInventoryCompositionValues(reader graph.Reader, depth int) ([]store_turso.PayloadInputRevision, bool) {
 	if depth > graphview.MaxGenerationAncestryDepth+graphview.MaxDirtyChainDepth {
 		return nil, false
 	}
 	switch r := reader.(type) {
-	case *store_sqlite.Store:
+	case *store_turso.Store:
 		if r == nil {
 			return nil, false
 		}
-		return []store_sqlite.PayloadInputRevision{r.PayloadInputRevision()}, true
+		return []store_turso.PayloadInputRevision{r.PayloadInputRevision()}, true
 	case *graph.OverlaidView:
 		layer, ok := r.LayerReader().(*graphview.GenerationLayer)
 		if !ok || layer == nil || layer.ProjectionHandle() == nil || layer.ProjectionRevision() != layer.ProjectionHandle().PayloadInputRevision() {

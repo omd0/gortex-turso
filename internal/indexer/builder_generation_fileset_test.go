@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 )
@@ -464,9 +464,9 @@ func (fileSetTestExtractor) Extract(filePath string, body []byte) (*parser.Extra
 type fileSetGraphSnapshot struct {
 	Nodes               []graph.Node
 	Edges               []graph.Edge
-	FileMasks           []store_sqlite.FileMask
+	FileMasks           []store_turso.FileMask
 	NodeTombstones      []string
-	EdgeSourceMasks     []store_sqlite.EdgeSourceMask
+	EdgeSourceMasks     []store_turso.EdgeSourceMask
 	ReplaceMaskCount    int
 	DeleteMaskCount     int
 	NodeTombstoneCount  int
@@ -520,12 +520,12 @@ func indexFileSetSnapshot(
 	keep []string,
 ) fileSetGraphSnapshot {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "test", GraphID: "test-graph", LayerID: "test-layer",
 		GenerationKind: "dirty", LowerViewFingerprint: "base", TreeOID: "tree",
 		ConfigHash: "config", ExtractorVersions: "extractor-v1", ResolverVersion: "resolver-v1",

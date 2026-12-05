@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A release names what it may have freed, and only that is unparked; a
@@ -46,11 +46,11 @@ func TestRetirementReleaseUnparksOnlyTheNamedGeneration(t *testing.T) {
 // work keeps its debt age aside.
 func TestRetiringAChildUnparksOnlyItsParent(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	parent := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	first := f.base(store_sqlite.ViewGenerationSuperseded, parent)
-	second := f.base(store_sqlite.ViewGenerationSuperseded, parent)
-	unrelated := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	live := f.base(store_sqlite.ViewGenerationReady, unrelated)
+	parent := f.base(store_turso.ViewGenerationSuperseded, 0)
+	first := f.base(store_turso.ViewGenerationSuperseded, parent)
+	second := f.base(store_turso.ViewGenerationSuperseded, parent)
+	unrelated := f.base(store_turso.ViewGenerationSuperseded, 0)
+	live := f.base(store_turso.ViewGenerationReady, unrelated)
 	f.activate(live)
 	l := f.lifecycle(-1)
 	gate := NewViewBuildGate()
@@ -67,7 +67,7 @@ func TestRetiringAChildUnparksOnlyItsParent(t *testing.T) {
 
 	var mu sync.Mutex
 	offers := map[int64]int{}
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		mu.Lock()
 		offers[id]++
 		mu.Unlock()
@@ -103,10 +103,10 @@ func TestRetiringAChildUnparksOnlyItsParent(t *testing.T) {
 // re-offered at once instead of at the recheck floor, and nothing else is.
 func TestAnInlineRetirementUnparksItsBase(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	parent := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	child := f.base(store_sqlite.ViewGenerationSuperseded, parent)
-	unrelated := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	f.activate(f.base(store_sqlite.ViewGenerationReady, unrelated))
+	parent := f.base(store_turso.ViewGenerationSuperseded, 0)
+	child := f.base(store_turso.ViewGenerationSuperseded, parent)
+	unrelated := f.base(store_turso.ViewGenerationSuperseded, 0)
+	f.activate(f.base(store_turso.ViewGenerationReady, unrelated))
 	l := f.lifecycle(-1)
 	now := time.Now()
 	seq := retirementReleaseSeq()
@@ -122,7 +122,7 @@ func TestAnInlineRetirementUnparksItsBase(t *testing.T) {
 // "aged" for the life of the process, which skipped every later stand-down.
 func TestAJanitorRetirementForgetsItsParkAndStopsTheDebtClock(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	parent := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	parent := f.base(store_turso.ViewGenerationSuperseded, 0)
 	l := f.lifecycle(-1)
 	gate := NewViewBuildGate()
 	gate.Open()
@@ -157,8 +157,8 @@ func TestAJanitorRetirementForgetsItsParkAndStopsTheDebtClock(t *testing.T) {
 // resumes the age it had.
 func TestDebtAfterAnIdleDrainStartsItsOwnClockBesideParkedWork(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	pinned := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	f.activate(f.base(store_sqlite.ViewGenerationReady, pinned))
+	pinned := f.base(store_turso.ViewGenerationSuperseded, 0)
+	f.activate(f.base(store_turso.ViewGenerationReady, pinned))
 	l := f.lifecycle(-1)
 	gate := NewViewBuildGate()
 	gate.Open()
@@ -187,7 +187,7 @@ func TestDebtAfterAnIdleDrainStartsItsOwnClockBesideParkedWork(t *testing.T) {
 	require.True(t, aside >= 10*time.Minute && aside < 11*time.Minute, "the age set aside is %s, want the 10 minutes the debt waited", aside)
 
 	// New debt while a refresh ticket is in flight: young, so it waits.
-	fresh := f.base(store_sqlite.ViewGenerationSuperseded, 0)
+	fresh := f.base(store_turso.ViewGenerationSuperseded, 0)
 	l.foregroundWork = func() (string, time.Time) { return "refresh_ticket", time.Now() }
 	_, _, err := l.SweepDeferredRetirements(t.Context())
 	require.NoError(t, err)
@@ -207,7 +207,7 @@ func TestDebtAfterAnIdleDrainStartsItsOwnClockBesideParkedWork(t *testing.T) {
 
 // basedRefusal is a refusal held by nothing but generations built on the
 // generation.
-var basedRefusal = &store_sqlite.GenerationReferencedError{Refs: store_sqlite.ViewGenerationReferences{Based: true}}
+var basedRefusal = &store_turso.GenerationReferencedError{Refs: store_turso.ViewGenerationReferences{Based: true}}
 
 // A generation refused for a reference no write may name — a route slot, a
 // contract attachment, a refusal that did not say — is offered again on any
@@ -218,9 +218,9 @@ func TestAParkOnAnUnnamedReferenceUnparksOnAnyRelease(t *testing.T) {
 	l := &CheckoutLifecycle{}
 	now := time.Now()
 	refusals := map[int64]error{
-		501: &store_sqlite.GenerationReferencedError{GenerationID: 501, Refs: store_sqlite.ViewGenerationReferences{Routed: true}},
-		502: &store_sqlite.GenerationReferencedError{GenerationID: 502, Refs: store_sqlite.ViewGenerationReferences{Based: true, ContractAttached: true}},
-		503: fmt.Errorf("%w: generation 503", store_sqlite.ErrCatalogGenerationReferenced),
+		501: &store_turso.GenerationReferencedError{GenerationID: 501, Refs: store_turso.ViewGenerationReferences{Routed: true}},
+		502: &store_turso.GenerationReferencedError{GenerationID: 502, Refs: store_turso.ViewGenerationReferences{Based: true, ContractAttached: true}},
+		503: fmt.Errorf("%w: generation 503", store_turso.ErrCatalogGenerationReferenced),
 	}
 	seq := retirementReleaseSeq()
 	for id, refusal := range refusals {
@@ -230,7 +230,7 @@ func TestAParkOnAnUnnamedReferenceUnparksOnAnyRelease(t *testing.T) {
 	for id := range refusals {
 		require.True(t, l.retirementParkedNow(id, now), "generation %d unparked with no release", id)
 	}
-	noteRetirementStoreRelease(store_sqlite.GenerationReferenceRelease{Removed: 999})
+	noteRetirementStoreRelease(store_turso.GenerationReferenceRelease{Removed: 999})
 	for id := range refusals {
 		require.False(t, l.retirementParkedNow(id, now), "a removal did not re-offer generation %d", id)
 	}
@@ -267,9 +267,9 @@ func TestReleasedParkedDebtResumesOnlyTheAgeItWaitedEligible(t *testing.T) {
 // eligible generation aged on its first sighting.
 func TestAReleasedParkAgesOnlyItselfBesideYoungDebt(t *testing.T) {
 	f := newDedicatedChainFixture(t)
-	released := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	young := f.base(store_sqlite.ViewGenerationSuperseded, 0)
-	f.activate(f.base(store_sqlite.ViewGenerationReady, 0))
+	released := f.base(store_turso.ViewGenerationSuperseded, 0)
+	young := f.base(store_turso.ViewGenerationSuperseded, 0)
+	f.activate(f.base(store_turso.ViewGenerationReady, 0))
 	l := f.lifecycle(-1)
 	gate := NewViewBuildGate()
 	gate.Open()
@@ -289,7 +289,7 @@ func TestAReleasedParkAgesOnlyItselfBesideYoungDebt(t *testing.T) {
 	noteRetirementReferencesReleased(released)
 	var mu sync.Mutex
 	offers := map[int64]int{}
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		mu.Lock()
 		offers[id]++
 		mu.Unlock()
@@ -324,6 +324,6 @@ func TestAReleasedParkAgesOnlyItselfBesideYoungDebt(t *testing.T) {
 	row, found, err := f.catalog.GetViewGeneration(t.Context(), young)
 	require.NoError(t, err)
 	require.True(t, found, "young debt was retired")
-	require.Equal(t, store_sqlite.ViewGenerationSuperseded, row.State, "young debt was fenced")
+	require.Equal(t, store_turso.ViewGenerationSuperseded, row.State, "young debt was fenced")
 	require.False(t, l.retirementDebtAged(time.Now()), "the released park aged the shared clock")
 }

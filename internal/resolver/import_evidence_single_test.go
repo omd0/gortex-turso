@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestImportEvidence_SingleCandidate(t *testing.T) {
@@ -60,7 +60,7 @@ func TestImportEvidence_RenamedImportOnSQLite(t *testing.T) {
 		"b/two.js":    "export function work() { return 2 }",
 		"app/main.js": "import { work } from '../a/one'; import { work as spare } from '../b/two'; export function run() { return work() }",
 	})
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
 	store.AddBatch(g.AllNodes(), g.AllEdges())

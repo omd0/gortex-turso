@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func dedicatedRootFileNode(file string) *graph.Node {
@@ -18,9 +18,9 @@ func dedicatedRootSymbol(file, name string, line int) *graph.Node {
 	return stackSymbol(file+"::"+name, name, graph.KindFunction, file, line)
 }
 
-func writeDedicatedRootGeneration(t testing.TB, store *store_sqlite.Store, layer string, parent int64, nodes []*graph.Node, masks []store_sqlite.FileMask) int64 {
+func writeDedicatedRootGeneration(t testing.TB, store *store_turso.Store, layer string, parent int64, nodes []*graph.Node, masks []store_turso.FileMask) int64 {
 	t.Helper()
-	return writeDedicatedRootRequest(t, store, store_sqlite.PayloadGenerationRequest{
+	return writeDedicatedRootRequest(t, store, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          layer,
@@ -32,7 +32,7 @@ func writeDedicatedRootGeneration(t testing.TB, store *store_sqlite.Store, layer
 	}, nodes, masks)
 }
 
-func writeDedicatedRootRequest(t testing.TB, store *store_sqlite.Store, req store_sqlite.PayloadGenerationRequest, nodes []*graph.Node, masks []store_sqlite.FileMask) int64 {
+func writeDedicatedRootRequest(t testing.TB, store *store_turso.Store, req store_turso.PayloadGenerationRequest, nodes []*graph.Node, masks []store_turso.FileMask) int64 {
 	t.Helper()
 	ctx := context.Background()
 	id, handle, err := store.BeginPayloadGeneration(ctx, req)
@@ -61,21 +61,21 @@ func testDedicatedRootAssemblyGuards(t *testing.T, inherited bool) {
 	t.Helper()
 	for _, tc := range []struct {
 		name          string
-		change        func(*store_sqlite.PayloadGenerationRequest)
+		change        func(*store_turso.PayloadGenerationRequest)
 		omitBinding   bool
 		requestedRepo string
 	}{
-		{name: "wrong_owner_kind", change: func(r *store_sqlite.PayloadGenerationRequest) { r.OwnerKind = "ref_view" }},
-		{name: "wrong_graph_owner", change: func(r *store_sqlite.PayloadGenerationRequest) { r.GraphID = "graph-other" }},
-		{name: "wrong_checkout_owner", change: func(r *store_sqlite.PayloadGenerationRequest) { r.CheckoutID = "checkout-other" }},
-		{name: "empty_committed_tree", change: func(r *store_sqlite.PayloadGenerationRequest) { r.TreeOID = "" }},
+		{name: "wrong_owner_kind", change: func(r *store_turso.PayloadGenerationRequest) { r.OwnerKind = "ref_view" }},
+		{name: "wrong_graph_owner", change: func(r *store_turso.PayloadGenerationRequest) { r.GraphID = "graph-other" }},
+		{name: "wrong_checkout_owner", change: func(r *store_turso.PayloadGenerationRequest) { r.CheckoutID = "checkout-other" }},
+		{name: "empty_committed_tree", change: func(r *store_turso.PayloadGenerationRequest) { r.TreeOID = "" }},
 		{name: "missing_graph_binding", omitBinding: true},
 		{name: "wrong_repo_binding", requestedRepo: "other-repo"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := openStackStore(t, "private-root-guard-"+tc.name)
 			file := stackRepo + "/committed.go"
-			req := store_sqlite.PayloadGenerationRequest{
+			req := store_turso.PayloadGenerationRequest{
 				OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "guard-" + tc.name,
 				CheckoutID: testCheckoutID, GenerationKind: "dedicated", TreeOID: "committed-tree", CreatedAt: 500,
 			}
@@ -84,18 +84,18 @@ func testDedicatedRootAssemblyGuards(t *testing.T, inherited bool) {
 			}
 			root := writeDedicatedRootRequest(t, store, req,
 				[]*graph.Node{dedicatedRootFileNode(file), dedicatedRootSymbol(file, "Committed", 7)},
-				[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_sqlite.OwnershipReplace}})
+				[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_turso.OwnershipReplace}})
 			selected := root
 			if inherited {
 				// A valid committed child must not launder a malformed inherited
 				// dedicated root. Request only the child so routedStart is positive.
 				childFile := stackRepo + "/child.go"
-				selected = writeDedicatedRootRequest(t, store, store_sqlite.PayloadGenerationRequest{
+				selected = writeDedicatedRootRequest(t, store, store_turso.PayloadGenerationRequest{
 					OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "guard-child-" + tc.name,
 					CheckoutID: testCheckoutID, GenerationKind: "commit", BaseGenerationID: root,
 					TreeOID: "child-committed-tree", CreatedAt: 600,
 				}, []*graph.Node{dedicatedRootFileNode(childFile), dedicatedRootSymbol(childFile, "Child", 9)},
-					[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: childFile, Mode: store_sqlite.OwnershipReplace}})
+					[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: childFile, Mode: store_turso.OwnershipReplace}})
 			}
 			if !tc.omitBinding {
 				seedStackControlPlane(t, store, selected)
@@ -127,7 +127,7 @@ func TestDedicatedGenerationAssembly(t *testing.T) {
 		store.AddBatch([]*graph.Node{dedicatedRootFileNode(dirtyFile), dirty}, nil)
 		root := writeDedicatedRootGeneration(t, store, "sole-root", 0,
 			[]*graph.Node{dedicatedRootFileNode(committedFile), committed},
-			[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: committedFile, Mode: store_sqlite.OwnershipReplace}})
+			[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: committedFile, Mode: store_turso.OwnershipReplace}})
 		seedStackControlPlane(t, store, root)
 
 		view, err := newTestMaterializer(store).assemble(context.Background(), testGraphID, stackRepo, []int64{root}, nil)
@@ -163,24 +163,24 @@ func TestDedicatedGenerationAssembly(t *testing.T) {
 		store.AddBatch([]*graph.Node{dedicatedRootFileNode(dirtyFile), dirty}, nil)
 		root := writeDedicatedRootGeneration(t, store, "chain-root", 0,
 			[]*graph.Node{dedicatedRootFileNode(keepFile), keep, dedicatedRootFileNode(editFile), old, sharedOld, dedicatedRootFileNode(goneFile), gone},
-			[]store_sqlite.FileMask{
-				{RepoPrefix: stackRepo, FilePath: keepFile, Mode: store_sqlite.OwnershipReplace},
-				{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_sqlite.OwnershipReplace},
-				{RepoPrefix: stackRepo, FilePath: goneFile, Mode: store_sqlite.OwnershipReplace},
+			[]store_turso.FileMask{
+				{RepoPrefix: stackRepo, FilePath: keepFile, Mode: store_turso.OwnershipReplace},
+				{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_turso.OwnershipReplace},
+				{RepoPrefix: stackRepo, FilePath: goneFile, Mode: store_turso.OwnershipReplace},
 			})
 		middle := dedicatedRootSymbol(editFile, "Middle", 20)
 		sharedMiddle := dedicatedRootSymbol(editFile, "Shared", 20)
 		delta := writeDedicatedRootGeneration(t, store, "chain-middle", root,
 			[]*graph.Node{dedicatedRootFileNode(editFile), middle, sharedMiddle},
-			[]store_sqlite.FileMask{
-				{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_sqlite.OwnershipReplace},
-				{RepoPrefix: stackRepo, FilePath: goneFile, Mode: store_sqlite.OwnershipDelete},
+			[]store_turso.FileMask{
+				{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_turso.OwnershipReplace},
+				{RepoPrefix: stackRepo, FilePath: goneFile, Mode: store_turso.OwnershipDelete},
 			})
 		latest := dedicatedRootSymbol(editFile, "Latest", 30)
 		sharedLatest := dedicatedRootSymbol(editFile, "Shared", 30)
 		tip := writeDedicatedRootGeneration(t, store, "chain-tip", delta,
 			[]*graph.Node{dedicatedRootFileNode(editFile), latest, sharedLatest},
-			[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_sqlite.OwnershipReplace}})
+			[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: editFile, Mode: store_turso.OwnershipReplace}})
 		seedStackControlPlane(t, store, tip)
 
 		view, err := newTestMaterializer(store).assemble(context.Background(), testGraphID, stackRepo, []int64{tip}, nil)
@@ -226,36 +226,36 @@ func TestDedicatedGenerationAssembly(t *testing.T) {
 }
 
 func TestDedicatedFullRootValidation(t *testing.T) {
-	validRow := store_sqlite.ViewGeneration{
+	validRow := store_turso.ViewGeneration{
 		GenerationID: 1, BaseGenerationID: 0, OwnerKind: "dedicated_graph", GenerationKind: "dedicated",
-		GraphID: "graph-1", CheckoutID: "checkout-1", TreeOID: "committed-tree", State: store_sqlite.ViewGenerationReady,
+		GraphID: "graph-1", CheckoutID: "checkout-1", TreeOID: "committed-tree", State: store_turso.ViewGenerationReady,
 	}
-	validBinding := store_sqlite.DedicatedGraph{GraphID: "graph-1", OwnerCheckoutID: "checkout-1", RepoPrefix: "repo"}
+	validBinding := store_turso.DedicatedGraph{GraphID: "graph-1", OwnerCheckoutID: "checkout-1", RepoPrefix: "repo"}
 	for _, tc := range []struct {
 		name   string
-		change func(*store_sqlite.ViewGeneration, *store_sqlite.DedicatedGraph)
+		change func(*store_turso.ViewGeneration, *store_turso.DedicatedGraph)
 		valid  bool
 	}{
 		{name: "ready_full_root", valid: true},
-		{name: "superseded_full_root", valid: true, change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) {
-			r.State = store_sqlite.ViewGenerationSuperseded
+		{name: "superseded_full_root", valid: true, change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) {
+			r.State = store_turso.ViewGenerationSuperseded
 		}},
-		{name: "generation_zero", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.GenerationID = 0 }},
-		{name: "negative_generation", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.GenerationID = -1 }},
-		{name: "positive_parent_not_full_root", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.BaseGenerationID = 2 }},
-		{name: "wrong_owner_kind", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.OwnerKind = "ref_view" }},
-		{name: "ordinary_commit_is_not_dedicated_root", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.GenerationKind = "commit" }},
-		{name: "wrong_generation_graph", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.GraphID = "graph-other" }},
-		{name: "wrong_binding_graph", change: func(_ *store_sqlite.ViewGeneration, g *store_sqlite.DedicatedGraph) { g.GraphID = "graph-other" }},
-		{name: "wrong_checkout_owner", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.CheckoutID = "checkout-other" }},
-		{name: "empty_checkout_owner", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.CheckoutID = "" }},
-		{name: "wrong_prefix_binding", change: func(_ *store_sqlite.ViewGeneration, g *store_sqlite.DedicatedGraph) { g.RepoPrefix = "other-repo" }},
-		{name: "empty_tree", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) { r.TreeOID = "" }},
-		{name: "building_root", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) {
-			r.State = store_sqlite.ViewGenerationBuilding
+		{name: "generation_zero", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.GenerationID = 0 }},
+		{name: "negative_generation", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.GenerationID = -1 }},
+		{name: "positive_parent_not_full_root", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.BaseGenerationID = 2 }},
+		{name: "wrong_owner_kind", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.OwnerKind = "ref_view" }},
+		{name: "ordinary_commit_is_not_dedicated_root", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.GenerationKind = "commit" }},
+		{name: "wrong_generation_graph", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.GraphID = "graph-other" }},
+		{name: "wrong_binding_graph", change: func(_ *store_turso.ViewGeneration, g *store_turso.DedicatedGraph) { g.GraphID = "graph-other" }},
+		{name: "wrong_checkout_owner", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.CheckoutID = "checkout-other" }},
+		{name: "empty_checkout_owner", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.CheckoutID = "" }},
+		{name: "wrong_prefix_binding", change: func(_ *store_turso.ViewGeneration, g *store_turso.DedicatedGraph) { g.RepoPrefix = "other-repo" }},
+		{name: "empty_tree", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) { r.TreeOID = "" }},
+		{name: "building_root", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) {
+			r.State = store_turso.ViewGenerationBuilding
 		}},
-		{name: "failed_root", change: func(r *store_sqlite.ViewGeneration, _ *store_sqlite.DedicatedGraph) {
-			r.State = store_sqlite.ViewGenerationFailed
+		{name: "failed_root", change: func(r *store_turso.ViewGeneration, _ *store_turso.DedicatedGraph) {
+			r.State = store_turso.ViewGenerationFailed
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -307,13 +307,13 @@ func TestDedicatedRootRefFailureReleasesLeases(t *testing.T) {
 			if got := pins(); len(got) != 0 {
 				t.Fatalf("valid ref close left pins: %v", got)
 			}
-			badRoot := writeDedicatedRootRequest(t, store, store_sqlite.PayloadGenerationRequest{
+			badRoot := writeDedicatedRootRequest(t, store, store_turso.PayloadGenerationRequest{
 				OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "lease-bad-root",
 				CheckoutID: "wrong-checkout", GenerationKind: "dedicated", TreeOID: "committed-tree", CreatedAt: 500,
 			}, []*graph.Node{dedicatedRootFileNode(file)}, nil)
 			selected := badRoot
 			if inherited {
-				selected = writeDedicatedRootRequest(t, store, store_sqlite.PayloadGenerationRequest{
+				selected = writeDedicatedRootRequest(t, store, store_turso.PayloadGenerationRequest{
 					OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "lease-valid-child",
 					CheckoutID: testCheckoutID, GenerationKind: "commit", BaseGenerationID: badRoot,
 					TreeOID: "child-tree", CreatedAt: 600,
@@ -336,7 +336,7 @@ func TestDedicatedRootRefFailureReleasesLeases(t *testing.T) {
 func BenchmarkDedicatedRootMaterialization(b *testing.B) {
 	for _, kind := range []string{"legacy_commit", "standalone_dedicated", "inherited_dedicated"} {
 		b.Run(kind, func(b *testing.B) {
-			store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "materialize.sqlite"))
+			store, err := store_turso.Open(filepath.Join(b.TempDir(), "materialize.sqlite"))
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -347,19 +347,19 @@ func BenchmarkDedicatedRootMaterialization(b *testing.B) {
 			})
 			ctx := context.Background()
 			catalog := store.Catalog()
-			if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+			if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 				FamilyID: "bench-family", CommonDirIdentity: "bench-common", State: "family_ready",
 			}); err != nil {
 				b.Fatal(err)
 			}
-			if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+			if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 				CheckoutID: testCheckoutID, Incarnation: "bench-incarnation", FamilyID: "bench-family",
-				State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated,
-				EffectiveMode: store_sqlite.CheckoutModeDedicated,
+				State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated,
+				EffectiveMode: store_turso.CheckoutModeDedicated,
 			}); err != nil {
 				b.Fatal(err)
 			}
-			if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+			if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 				GraphID: testGraphID, RepoPrefix: stackRepo, FamilyID: "bench-family",
 				OwnerCheckoutID: testCheckoutID, State: "graph_ready",
 			}); err != nil {
@@ -371,13 +371,13 @@ func BenchmarkDedicatedRootMaterialization(b *testing.B) {
 			if kind == "legacy_commit" {
 				kindName = "commit"
 			}
-			selected := writeDedicatedRootRequest(b, store, store_sqlite.PayloadGenerationRequest{
+			selected := writeDedicatedRootRequest(b, store, store_turso.PayloadGenerationRequest{
 				OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "bench-root",
 				CheckoutID: testCheckoutID, GenerationKind: kindName, TreeOID: "bench-root-tree", CreatedAt: 500,
 			}, []*graph.Node{dedicatedRootFileNode(file), node},
-				[]store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_sqlite.OwnershipReplace}})
+				[]store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: file, Mode: store_turso.OwnershipReplace}})
 			if kind == "inherited_dedicated" {
-				selected = writeDedicatedRootRequest(b, store, store_sqlite.PayloadGenerationRequest{
+				selected = writeDedicatedRootRequest(b, store, store_turso.PayloadGenerationRequest{
 					OwnerKind: "dedicated_graph", GraphID: testGraphID, LayerID: "bench-child",
 					CheckoutID: testCheckoutID, GenerationKind: "commit", BaseGenerationID: selected,
 					TreeOID: "bench-child-tree", CreatedAt: 600,

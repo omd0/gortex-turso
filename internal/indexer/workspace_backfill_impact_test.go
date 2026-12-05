@@ -8,7 +8,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 const workspaceBackfillTestPrefix = "repo"
@@ -28,7 +28,7 @@ func workspaceBackfillStoreFactories() []workspaceBackfillStoreFactory {
 			name: "sqlite",
 			open: func(t *testing.T) graph.Store {
 				t.Helper()
-				store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+				store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 				if err != nil {
 					t.Fatalf("open SQLite graph: %v", err)
 				}

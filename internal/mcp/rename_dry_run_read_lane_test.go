@@ -11,21 +11,21 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
 
 // renameLaneFixture indexes target.go and caller.go into a SQLite store, so a
 // rename that writes leaves bytes on disk, a mutation receipt and WAL frames.
-func renameLaneFixture(t *testing.T, facade bool) (*Server, *store_sqlite.Store, context.Context, string) {
+func renameLaneFixture(t *testing.T, facade bool) (*Server, *store_turso.Store, context.Context, string) {
 	t.Helper()
 	selectedProjectionRegistry(t)
 	t.Setenv("GORTEX_TOOLS", "full")
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "target.go"), []byte(renameTargetSrc), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "caller.go"), []byte(renameCallerSrc), 0o644))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "rename-lane.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "rename-lane.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, testRegistry(), config.Default().Index, zap.NewNop())
@@ -112,7 +112,7 @@ func TestDryRunRenameIsAdmittedAsAReadAndWritesNothing(t *testing.T) {
 			require.False(t, result.IsError, resultText(result))
 			body := extractTextResult(t, result)
 
-			wal := store_sqlite.WALWrittenBetween(walBefore, store.WALWriteMark())
+			wal := store_turso.WALWrittenBetween(walBefore, store.WALWriteMark())
 			require.True(t, wal.Valid)
 			targetBytes, err := os.ReadFile(filepath.Join(root, "target.go"))
 			require.NoError(t, err)

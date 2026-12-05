@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -58,7 +58,7 @@ func TestMeasureStandaloneFirstIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer output.Close()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fresh.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fresh.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

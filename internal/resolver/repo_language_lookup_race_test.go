@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // ResolveAllContext's workers call cachedFindNodesByNameInRepoForEdge in
@@ -18,7 +18,7 @@ import (
 // -race it can die with "concurrent map read and map write", as a private
 // daemon once did.
 func TestCachedNameMissIsSafeAcrossWorkers(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

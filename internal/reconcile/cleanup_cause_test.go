@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestLegacyJournalCauseInference(t *testing.T) {
@@ -20,10 +20,10 @@ func TestLegacyJournalCauseInference(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, Default())
-			f.seedCheckout("owner", "inc", "work", store_sqlite.CheckoutModeDedicated)
+			f.seedCheckout("owner", "inc", "work", store_turso.CheckoutModeDedicated)
 			f.seedOwnedGraph("owned", "owner")
 			epoch := f.promoteToPrimary("owned")
-			intent := store_sqlite.TrackingIntent{IntentID: "explicit", CheckoutID: "owner", SourceKind: store_sqlite.IntentSourceCLITrack, SourceLocator: "cli", Active: !revoked}
+			intent := store_turso.TrackingIntent{IntentID: "explicit", CheckoutID: "owner", SourceKind: store_turso.IntentSourceCLITrack, SourceLocator: "cli", Active: !revoked}
 			if revoked {
 				intent.RevokedAt = time.Now().Unix()
 			}
@@ -34,7 +34,7 @@ func TestLegacyJournalCauseInference(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := f.catalog.UpsertCleanupEntry(context.Background(), store_sqlite.CleanupEntry{CleanupID: "retire-primary-closure:owned", OpaqueTargetIDs: string(payload), Reason: "retire_primary_closure", Phase: store_sqlite.CleanupPhasePending}); err != nil {
+			if err := f.catalog.UpsertCleanupEntry(context.Background(), store_turso.CleanupEntry{CleanupID: "retire-primary-closure:owned", OpaqueTargetIDs: string(payload), Reason: "retire_primary_closure", Phase: store_turso.CleanupPhasePending}); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.rec.Resume(context.Background()); err != nil {
@@ -51,7 +51,7 @@ func TestLegacyJournalCauseInference(t *testing.T) {
 
 func TestCauseReachesReleaseGraphAcrossRestart(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("owner", "inc", "work", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("owner", "inc", "work", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("owned", "owner")
 	f.hooks.failRelease = 1
 	if err := f.rec.ForgetCheckout(context.Background(), "owner", "inc"); err == nil {
@@ -87,7 +87,7 @@ func TestCauseReachesReleaseGraphAcrossRestart(t *testing.T) {
 		}
 	}
 	migrations := 0
-	reopened, err := store_sqlite.Open(copyPath, store_sqlite.WithUpgradeBackup(), store_sqlite.WithMigrationObserver(func(store_sqlite.MigrationProgress) { migrations++ }))
+	reopened, err := store_turso.Open(copyPath, store_turso.WithUpgradeBackup(), store_turso.WithMigrationObserver(func(store_turso.MigrationProgress) { migrations++ }))
 	if migrations != 0 {
 		t.Fatalf("cause recovery unexpectedly migrated unchanged schema: %d callbacks", migrations)
 	}
@@ -112,14 +112,14 @@ func TestCauseReachesReleaseGraphAcrossRestart(t *testing.T) {
 
 func testLegacyExplicitGraphCleanupInfersDemotion(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("owner", "inc", "work", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("owner", "inc", "work", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("owned", "owner")
 	target := sagaTarget{Kind: sagaRetireGraph, GraphID: "owned", CheckoutID: "owner", FamilyID: f.familyID}
 	payload, err := json.Marshal(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.catalog.UpsertCleanupEntry(context.Background(), store_sqlite.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_sqlite.CleanupPhasePending}); err != nil {
+	if err := f.catalog.UpsertCleanupEntry(context.Background(), store_turso.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_turso.CleanupPhasePending}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.rec.Resume(context.Background()); err != nil {
@@ -134,9 +134,9 @@ func testLegacyExplicitGraphCleanupInfersDemotion(t *testing.T) {
 
 func TestLegacyAutomaticForgetRetainsActiveIntent(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("owner", "inc", "work", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("owner", "inc", "work", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("owned", "owner")
-	if err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{IntentID: "wanted", CheckoutID: "owner", SourceKind: store_sqlite.IntentSourceManualConfig, SourceLocator: "config", Active: true}); err != nil {
+	if err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{IntentID: "wanted", CheckoutID: "owner", SourceKind: store_turso.IntentSourceManualConfig, SourceLocator: "config", Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	target := sagaTarget{Kind: sagaForgetCheckout, CheckoutID: "owner", Incarnation: "inc", FamilyID: f.familyID, GraphID: "owned"}
@@ -144,14 +144,14 @@ func TestLegacyAutomaticForgetRetainsActiveIntent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.catalog.UpsertCleanupEntry(context.Background(), store_sqlite.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_sqlite.CleanupPhasePending}); err != nil {
+	if err := f.catalog.UpsertCleanupEntry(context.Background(), store_turso.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_turso.CleanupPhasePending}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.rec.Resume(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	owner, found, err := f.catalog.GetCheckout(context.Background(), "owner")
-	if err != nil || !found || owner.State != store_sqlite.CheckoutStateUnavailable {
+	if err != nil || !found || owner.State != store_turso.CheckoutStateUnavailable {
 		t.Fatalf("legacy automatic forget lost intended identity: %+v found=%v err=%v", owner, found, err)
 	}
 	if !f.graphExists("owned") {
@@ -161,9 +161,9 @@ func TestLegacyAutomaticForgetRetainsActiveIntent(t *testing.T) {
 
 func TestExplicitUntrackDoesNotAdoptAutomaticCleanupCause(t *testing.T) {
 	f := newFixture(t, Default())
-	f.seedCheckout("owner", "inc", "work", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("owner", "inc", "work", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("owned", "owner")
-	if err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{IntentID: "wanted", CheckoutID: "owner", SourceKind: store_sqlite.IntentSourceCLITrack, SourceLocator: "cli", Active: true}); err != nil {
+	if err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{IntentID: "wanted", CheckoutID: "owner", SourceKind: store_turso.IntentSourceCLITrack, SourceLocator: "cli", Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	target := sagaTarget{Kind: sagaForgetCheckout, CheckoutID: "owner", Incarnation: "inc", FamilyID: f.familyID, GraphID: "owned", Cause: CauseReconcileRemoval}
@@ -171,11 +171,11 @@ func TestExplicitUntrackDoesNotAdoptAutomaticCleanupCause(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := store_sqlite.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_sqlite.CleanupPhasePending}
+	entry := store_turso.CleanupEntry{CleanupID: target.cleanupID(), OpaqueTargetIDs: string(payload), Reason: string(target.Kind), Phase: store_turso.CleanupPhasePending}
 	if err := f.catalog.UpsertCleanupEntry(context.Background(), entry); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.rec.ForgetCheckoutExplicit(context.Background(), "owner", "inc", f.familyID, "owned"); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, err := f.rec.ForgetCheckoutExplicit(context.Background(), "owner", "inc", f.familyID, "owned"); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("explicit request adopted automatic work without authorization: %v", err)
 	}
 	graph, found, err := f.catalog.GetDedicatedGraph(context.Background(), "owned")

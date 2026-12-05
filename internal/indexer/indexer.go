@@ -29,7 +29,7 @@ import (
 	"github.com/zzet/gortex/internal/excludes"
 	"github.com/zzet/gortex/internal/fixtures"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/intern"
 	"github.com/zzet/gortex/internal/licenses"
 	"github.com/zzet/gortex/internal/modules"
@@ -377,7 +377,7 @@ type Indexer struct {
 	contractSharedInputsChanged    bool
 	contractProjectionContext      context.Context
 	contractRestatementErr         error
-	contractInputWitness           *store_sqlite.PayloadInputWitness
+	contractInputWitness           *store_turso.PayloadInputWitness
 	contractProjectionNeedsWitness bool
 	contractUnchangedFiles         int
 	contractProofUsed              bool
@@ -725,11 +725,11 @@ type Indexer struct {
 	// applyLaps times one structural graph apply (incremental_apply_laps.go).
 	applyLaps *applyLaps
 	// storeWaits, when set, reads the store's cumulative waits
-	// (store_sqlite.ReaderWaitMark: the read gate and pools, SQLite's own
+	// (store_turso.ReaderWaitMark: the read gate and pools, SQLite's own
 	// busy and WAL-retry sleeps, read-transaction time) for the apply steps'
 	// split.
-	storeWaits    func() store_sqlite.ReaderWaitMark
-	writeCounters func() store_sqlite.VFSIOMark
+	storeWaits    func() store_turso.ReaderWaitMark
+	writeCounters func() store_turso.VFSIOMark
 }
 
 // contractCacheEntry is a cached contract-extraction result for one file.
@@ -761,7 +761,7 @@ func New(g graph.Store, reg *parser.Registry, cfg config.IndexConfig, logger *za
 		//
 		// initialSearchBackend picks the text side: the store's own FTS
 		// when it implements graph.SymbolSearcher (today only
-		// store_sqlite), otherwise the null backend. Neither holds a
+		// store_turso), otherwise the null backend. Neither holds a
 		// corpus in this process, so search costs no heap beyond what the
 		// store already spends on the graph itself.
 		search:        search.NewSwappable(initialSearchBackend(g)),
@@ -772,7 +772,7 @@ func New(g graph.Store, reg *parser.Registry, cfg config.IndexConfig, logger *za
 		contractCache: make(map[string]*contractCacheEntry),
 		cloneIndex:    newIncrementalCloneIndex(),
 	}
-	if store, ok := g.(*store_sqlite.Store); ok {
+	if store, ok := g.(*store_turso.Store); ok {
 		idx.primaryWatcherWriteIntent = store.AnnounceWrite
 		idx.writeCounters = store.WriteMark
 		idx.resolver.SetWriteCounterSource(store.WriteMark)
@@ -1005,7 +1005,7 @@ func (d *vectorSearcherDelegate) SimilarTo(vec []float32, limit int) ([]graph.Ve
 
 // initialSearchBackend picks the search.Backend the indexer wraps
 // in its Swappable on construction. When the underlying store
-// implements graph.SymbolSearcher (today only store_sqlite), a
+// implements graph.SymbolSearcher (today only store_turso), a
 // thin adapter routes Search calls through the store's native FTS.
 // Every other store gets the null backend: it indexes nothing and
 // reports an empty corpus, so the query engine answers from its own
@@ -1485,7 +1485,7 @@ func (idx *Indexer) runDeferredEnrich() {
 				// starts from the first page. Consuming the latch here is safe
 				// only because every repo-scoped eviction a whole-repo
 				// re-parse goes through deletes the repo's enrichment_resume
-				// rows itself (store_sqlite file_batch_evict.go, in the
+				// rows itself (store_turso file_batch_evict.go, in the
 				// eviction transaction; shadow_repo_evict.go, in a step that
 				// completes before the replacement rows are written): no
 				// point from before the re-parse survives for a later pass in
@@ -3469,7 +3469,7 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 			}
 			drainPressure := newShadowDrainPressure(shadowEstimate, idx.RepoPrefix(), idx.logger)
 			drainViewGeneration := int64(-1)
-			if sqlite, ok := diskTarget.(*store_sqlite.Store); ok {
+			if sqlite, ok := diskTarget.(*store_turso.Store); ok {
 				drainViewGeneration = sqlite.ViewGeneration()
 			}
 			idx.logger.Info("indexer: drain start (shadow → disk)",
@@ -3491,7 +3491,7 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 				restubGoModuleRepoIncoming(diskTarget, idx.RepoPrefix())
 			}
 			var evictedNodes, evictedEdges int
-			sqliteTarget, isSQLite := diskTarget.(*store_sqlite.Store)
+			sqliteTarget, isSQLite := diskTarget.(*store_turso.Store)
 			retirement := isSQLite && sqliteTarget.SupportsShadowReplacementRetirement()
 			if shadowEvictionBranchHook != nil {
 				shadowEvictionBranchHook(retirement)
@@ -3582,32 +3582,68 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 			// the re-assert below. See restampedBuiltins.
 			var restampedBuiltins []*graph.Node
 			nodeDrainStopped := false
-			for nodes := range inMemShadow.DrainNodeBatches(persistChunkRows, persistChunkBytes) {
+			drainWorkers := 1
+			if cw, ok := diskTarget.(graph.ConcurrentWriter); ok {
+				if limit := cw.ConcurrentWriterLimit(); limit > 1 {
+					drainWorkers = min(limit, 4)
+				}
+			}
+			processNodeBatch := func(nodes []*graph.Node, mu *sync.Mutex) bool {
+				var localBuiltins []*graph.Node
 				for _, node := range nodes {
 					if node != nil && graph.IsBuiltinStub(node.ID) {
 						copied := *node
-						restampedBuiltins = append(restampedBuiltins, &copied)
+						localBuiltins = append(localBuiltins, &copied)
+					}
+				}
+				if len(localBuiltins) > 0 {
+					if mu != nil {
+						mu.Lock()
+					}
+					restampedBuiltins = append(restampedBuiltins, localBuiltins...)
+					if mu != nil {
+						mu.Unlock()
 					}
 				}
 				if err := drainAddBatch(ctx, diskTarget, nodes, nil); err != nil {
 					// A refused write fails every later batch the same way, and
 					// a cooperative stop is final; either ends the drain, so the
 					// edge drain below writes nothing for this failed build.
+					if mu != nil {
+						mu.Lock()
+					}
 					if retErr == nil {
 						retErr = drainBatchError(ctx, err)
 					}
 					nodeDrainStopped = true
-					break
+					if mu != nil {
+						mu.Unlock()
+					}
+					return false
+				}
+				if mu != nil {
+					mu.Lock()
 				}
 				sampleDrainWAL()
-				if retErr != nil && drainChecksCancellation(ctx) && ctx.Err() != nil {
-					break
+				shouldSkipFTS := !ftsReady || retErr != nil
+				stopCancel := retErr != nil && drainChecksCancellation(ctx) && ctx.Err() != nil
+				if mu != nil {
+					mu.Unlock()
 				}
-				if !ftsReady || retErr != nil {
+				if stopCancel {
+					return false
+				}
+				if shouldSkipFTS {
 					nodeRows := len(nodes)
 					nodes = nil
+					if mu != nil {
+						mu.Lock()
+					}
 					drainPressure.afterNodeBatch(nodeRows)
-					continue
+					if mu != nil {
+						mu.Unlock()
+					}
+					return true
 				}
 				ftsItems := make([]graph.SymbolFTSItem, 0, min(len(nodes), persistFTSChunkRows))
 				var ftsBytes uint64
@@ -3616,12 +3652,26 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 						return true
 					}
 					if err := ftsBatcher.BatchUpsertSymbolFTS(ftsItems); err != nil {
-						retErr = fmt.Errorf("indexer: append symbol FTS batch: %w", err)
+						if mu != nil {
+							mu.Lock()
+						}
+						if retErr == nil {
+							retErr = fmt.Errorf("indexer: append symbol FTS batch: %w", err)
+						}
 						ftsReady = false
+						if mu != nil {
+							mu.Unlock()
+						}
 						return false
+					}
+					if mu != nil {
+						mu.Lock()
 					}
 					sampleDrainWAL()
 					ftsItemCount += len(ftsItems)
+					if mu != nil {
+						mu.Unlock()
+					}
 					ftsItems = make([]graph.SymbolFTSItem, 0, min(len(nodes), persistFTSChunkRows))
 					ftsBytes = 0
 					return true
@@ -3645,32 +3695,143 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 						}
 					}
 				}
-				if ftsReady {
+				if mu != nil {
+					mu.Lock()
+				}
+				stillFTSReady := ftsReady
+				if mu != nil {
+					mu.Unlock()
+				}
+				if stillFTSReady {
 					flushFTS()
 				}
 				nodeRows := len(nodes)
 				nodes = nil
-				drainPressure.afterNodeBatch(nodeRows)
-			}
-			for edges := range inMemShadow.DrainEdgeBatches(persistChunkRows, persistChunkBytes) {
-				if nodeDrainStopped {
-					break
+				if mu != nil {
+					mu.Lock()
 				}
+				drainPressure.afterNodeBatch(nodeRows)
+				if mu != nil {
+					mu.Unlock()
+				}
+				return true
+			}
+			if drainWorkers <= 1 {
+				for nodes := range inMemShadow.DrainNodeBatches(persistChunkRows, persistChunkBytes) {
+					if !processNodeBatch(nodes, nil) {
+						break
+					}
+				}
+			} else {
+				var drainMu sync.Mutex
+				nodeCh := make(chan []*graph.Node, drainWorkers)
+				var nodeWG sync.WaitGroup
+				for w := 0; w < drainWorkers; w++ {
+					nodeWG.Add(1)
+					go func() {
+						defer nodeWG.Done()
+						for nodes := range nodeCh {
+							drainMu.Lock()
+							stopped := nodeDrainStopped || (retErr != nil && drainChecksCancellation(ctx) && ctx.Err() != nil)
+							drainMu.Unlock()
+							if stopped {
+								continue
+							}
+							processNodeBatch(nodes, &drainMu)
+						}
+					}()
+				}
+				for nodes := range inMemShadow.DrainNodeBatches(persistChunkRows, persistChunkBytes) {
+					drainMu.Lock()
+					stopped := nodeDrainStopped || (retErr != nil && drainChecksCancellation(ctx) && ctx.Err() != nil)
+					drainMu.Unlock()
+					if stopped {
+						break
+					}
+					nodeCh <- nodes
+				}
+				close(nodeCh)
+				nodeWG.Wait()
+			}
+			processEdgeBatch := func(edges []*graph.Edge, mu *sync.Mutex) bool {
 				if drainChecksCancellation(ctx) && ctx.Err() != nil {
+					if mu != nil {
+						mu.Lock()
+					}
 					if retErr == nil {
 						retErr = fmt.Errorf("indexer: cooperative drain stopped: %w", ctx.Err())
 					}
-					break
+					if mu != nil {
+						mu.Unlock()
+					}
+					return false
 				}
 				if err := drainAddBatch(ctx, diskTarget, nil, edges); err != nil {
+					if mu != nil {
+						mu.Lock()
+					}
 					if retErr == nil {
 						retErr = drainBatchError(ctx, err)
 					}
-					break
+					if mu != nil {
+						mu.Unlock()
+					}
+					return false
+				}
+				edgeRows := len(edges)
+				if mu != nil {
+					mu.Lock()
 				}
 				sampleDrainWAL()
-				edgeRows := len(edges)
 				drainPressure.afterEdgeBatch(edgeRows)
+				if mu != nil {
+					mu.Unlock()
+				}
+				return true
+			}
+			if !nodeDrainStopped {
+				if drainWorkers <= 1 {
+					for edges := range inMemShadow.DrainEdgeBatches(persistChunkRows, persistChunkBytes) {
+						if !processEdgeBatch(edges, nil) {
+							break
+						}
+					}
+				} else {
+					var drainMu sync.Mutex
+					edgeStop := false
+					edgeCh := make(chan []*graph.Edge, drainWorkers)
+					var edgeWG sync.WaitGroup
+					for w := 0; w < drainWorkers; w++ {
+						edgeWG.Add(1)
+						go func() {
+							defer edgeWG.Done()
+							for edges := range edgeCh {
+								drainMu.Lock()
+								stopped := edgeStop
+								drainMu.Unlock()
+								if stopped {
+									continue
+								}
+								if !processEdgeBatch(edges, &drainMu) {
+									drainMu.Lock()
+									edgeStop = true
+									drainMu.Unlock()
+								}
+							}
+						}()
+					}
+					for edges := range inMemShadow.DrainEdgeBatches(persistChunkRows, persistChunkBytes) {
+						drainMu.Lock()
+						stopped := edgeStop || (drainChecksCancellation(ctx) && ctx.Err() != nil)
+						drainMu.Unlock()
+						if stopped {
+							break
+						}
+						edgeCh <- edges
+					}
+					close(edgeCh)
+					edgeWG.Wait()
+				}
 			}
 			// Re-assert the builtin sentinels the edge drain just overwrote.
 			//
@@ -5000,7 +5161,7 @@ func recoverIndexCtxRawStoragePanic(result **IndexResult, retErr *error) {
 	if recovered == nil {
 		return
 	}
-	storageErr, ok := store_sqlite.StorageErrorFromPanic(recovered)
+	storageErr, ok := store_turso.StorageErrorFromPanic(recovered)
 	if !ok {
 		panic(recovered)
 	}
@@ -10551,8 +10712,8 @@ func (idx *Indexer) ChangedSinceMtimes(root string) (changed []string, deleted [
 // return or panic from a successful completion. Do not share timers between
 // goroutines.
 type reconcilePhaseTiming struct {
-	writes       store_sqlite.VFSIOMark
-	sampleWrites func() store_sqlite.VFSIOMark
+	writes       store_turso.VFSIOMark
+	sampleWrites func() store_turso.VFSIOMark
 	logger       *zap.Logger
 	fields       []zap.Field
 	started      time.Time
@@ -10560,9 +10721,9 @@ type reconcilePhaseTiming struct {
 }
 
 func startReconcilePhase(logger *zap.Logger, repo, phase string, fields ...zap.Field) *reconcilePhaseTiming {
-	return startReconcilePhaseWithWrites(store_sqlite.WriteMark, logger, repo, phase, fields...)
+	return startReconcilePhaseWithWrites(store_turso.WriteMark, logger, repo, phase, fields...)
 }
-func startReconcilePhaseWithWrites(sample func() store_sqlite.VFSIOMark, logger *zap.Logger, repo, phase string, fields ...zap.Field) *reconcilePhaseTiming {
+func startReconcilePhaseWithWrites(sample func() store_turso.VFSIOMark, logger *zap.Logger, repo, phase string, fields ...zap.Field) *reconcilePhaseTiming {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
@@ -10572,7 +10733,7 @@ func startReconcilePhaseWithWrites(sample func() store_sqlite.VFSIOMark, logger 
 		fields:  append([]zap.Field{zap.String("repo", repo), zap.String("phase", phase)}, fields...),
 		started: time.Now(),
 	}
-	logger.Info("indexer: reconcile phase started", append(append([]zap.Field(nil), timer.fields...), writeCounterFields("phase_", store_sqlite.VFSIOSplit{})...)...)
+	logger.Info("indexer: reconcile phase started", append(append([]zap.Field(nil), timer.fields...), writeCounterFields("phase_", store_turso.VFSIOSplit{})...)...)
 	return timer
 }
 

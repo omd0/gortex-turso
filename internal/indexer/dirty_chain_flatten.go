@@ -11,13 +11,13 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The copy-based chain compactor.
 //
 // A working-tree chain is folded into ONE generation over the chain's commit
-// generation by copying rows (store_sqlite.FlattenGenerationChain), never by
+// generation by copying rows (store_turso.FlattenGenerationChain), never by
 // re-parsing the working tree: the chain's rows already describe it. The
 // folded generation is checked against the chain's own composed view at every
 // path and identity the chain speaks for BEFORE it is published, and a fold
@@ -42,17 +42,17 @@ var errFlattenRefused = errors.New("indexer: working-tree chain not folded")
 // flattenDirtyChain folds the chain topped by top (rooted at commit) into one
 // generation over commit and publishes it. It does not route it.
 func (c *CheckoutCoordinator) flattenDirtyChain(
-	ctx context.Context, commit store_sqlite.ViewGeneration, top int64,
+	ctx context.Context, commit store_turso.ViewGeneration, top int64,
 ) (dirtyLayerBuild, error) {
 	return c.flattenDirtyChainOver(ctx, commit, commit, top, c.copyChainAtOnce)
 }
 
 // chainCopier copies a chain (oldest first) into the empty building
 // generation to. finish runs once the fold is published (ok) or abandoned.
-type chainCopier func(ctx context.Context, oldestFirst []int64, to int64) (counts store_sqlite.GenerationCopyCounts, finish func(ctx context.Context, ok bool), err error)
+type chainCopier func(ctx context.Context, oldestFirst []int64, to int64) (counts store_turso.GenerationCopyCounts, finish func(ctx context.Context, ok bool), err error)
 
 // copyChainAtOnce is the one-shot copy (one transaction per member).
-func (c *CheckoutCoordinator) copyChainAtOnce(ctx context.Context, oldestFirst []int64, to int64) (store_sqlite.GenerationCopyCounts, func(context.Context, bool), error) {
+func (c *CheckoutCoordinator) copyChainAtOnce(ctx context.Context, oldestFirst []int64, to int64) (store_turso.GenerationCopyCounts, func(context.Context, bool), error) {
 	counts, err := c.store.FlattenGenerationChain(ctx, oldestFirst, to)
 	return counts, func(context.Context, bool) {}, err
 }
@@ -64,7 +64,7 @@ func (c *CheckoutCoordinator) copyChainAtOnce(ctx context.Context, oldestFirst [
 // (the fold above a running fold). The folded generation carries the whole
 // chain's manifest, since it describes the whole working tree.
 func (c *CheckoutCoordinator) flattenDirtyChainOver(
-	ctx context.Context, commit, root store_sqlite.ViewGeneration, top int64, copy chainCopier,
+	ctx context.Context, commit, root store_turso.ViewGeneration, top int64, copy chainCopier,
 ) (dirtyLayerBuild, error) {
 	built, _, err := c.flattenDirtyChainChecked(ctx, commit, root, top, copy, c.verifyFlattenedChain)
 	return built, err
@@ -78,7 +78,7 @@ type foldVerifier func(ctx context.Context, root int64, oldestFirst []int64, fol
 // nil deliberately skips validation; production inline folds supply the exact
 // verifier. It also returns the folded members, oldest first.
 func (c *CheckoutCoordinator) flattenDirtyChainChecked(
-	ctx context.Context, commit, root store_sqlite.ViewGeneration, top int64, copy chainCopier, verify foldVerifier,
+	ctx context.Context, commit, root store_turso.ViewGeneration, top int64, copy chainCopier, verify foldVerifier,
 ) (dirtyLayerBuild, []int64, error) {
 	phases := inlineFoldPhasesFrom(ctx)
 	// A planning fold must reenter with ordinary interactive cancellation.
@@ -132,7 +132,7 @@ func (c *CheckoutCoordinator) flattenDirtyChainChecked(
 	}
 
 	phases.next("reservation")
-	generationID, handle, adopted, err := c.store.BeginPayloadGenerationWithStatus(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, adopted, err := c.store.BeginPayloadGenerationWithStatus(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: head.OwnerKind, GraphID: head.GraphID, LayerID: head.LayerID,
 		CheckoutID: head.CheckoutID, GenerationKind: head.GenerationKind,
 		BaseGenerationID:     root.GenerationID,
@@ -167,13 +167,13 @@ func (c *CheckoutCoordinator) flattenDirtyChainChecked(
 		return dirtyLayerBuild{}, nil, fmt.Errorf("indexer: fold working-tree chain %v: %w", oldestFirst, err)
 	}
 	phases.next("manifest_write")
-	entries := make([]store_sqlite.InputManifestEntry, 0, len(manifest.entries))
+	entries := make([]store_turso.InputManifestEntry, 0, len(manifest.entries))
 	for _, e := range manifest.entries {
 		entries = append(entries, e)
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].FilePath < entries[j].FilePath })
-	meta := store_sqlite.InputManifestMeta{
-		ManifestVersion: store_sqlite.InputManifestVersion,
+	meta := store_turso.InputManifestMeta{
+		ManifestVersion: store_turso.InputManifestVersion,
 		IsFull:          true,
 		EntryCount:      len(entries),
 		PolicyDigest:    manifest.policy,
@@ -220,7 +220,7 @@ func (c *CheckoutCoordinator) flattenDirtyChainChecked(
 // physical lane. The caller's immutable-ancestry fence and live admission still
 // precede every payload seal, validation and guarded publication.
 func publishCopiedGeneration(ctx context.Context, generationID int64, admission *importFoldPublication,
-	prepare func(context.Context, int64) (*store_sqlite.PreparedPayloadGenerationPublication, error),
+	prepare func(context.Context, int64) (*store_turso.PreparedPayloadGenerationPublication, error),
 ) error {
 	publication, err := prepare(ctx, generationID)
 	if err != nil {

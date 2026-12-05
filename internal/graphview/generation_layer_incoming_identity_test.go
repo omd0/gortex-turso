@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The same real positive lower owns the source edge in every case. Node
@@ -46,7 +46,7 @@ func TestGenerationLayerBoundedIncomingSourcesSeparatesIdentityAndOutgoing(t *te
 				}
 			}
 			if tc.outgoing {
-				if err := f.upper.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{{SourceID: f.id, Mode: store_sqlite.OwnershipReplace}}); err != nil {
+				if err := f.upper.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{{SourceID: f.id, Mode: store_turso.OwnershipReplace}}); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 	"io"
 	"net"
 	"net/http"
@@ -570,7 +571,7 @@ func (h *e2eViewsHTTP) resource(ctx context.Context, uri string) (any, error) {
 
 // e2eViewsRoute is one checkout's routed pair, read read-only from the private
 // store. The pair is the physical evidence a rebuild happened: generation ids
-// come from an AUTOINCREMENT sequence (store_sqlite/schema.go:671-672), so a
+// come from an AUTOINCREMENT sequence (store_turso/schema.go:671-672), so a
 // route whose pair is unchanged is a route nothing rebuilt.
 type e2eViewsRoute struct {
 	CheckoutID string
@@ -1349,7 +1350,7 @@ func TestE2EMatrixViewsStoreCensusReadsTheColumnsTheCatalogDeclares(t *testing.T
 // against a column rename: every column name the census SQL uses has to appear
 // in the catalog DDL the store actually creates.
 func TestE2EMatrixViewsCensusColumnsExistInTheCatalogSchema(t *testing.T) {
-	path := filepath.Join("..", "..", "internal", "graph", "store_sqlite", "schema.go")
+	path := filepath.Join("..", "..", "internal", "graph", "store_turso", "schema.go")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Skipf("catalog schema not readable from this working directory (%s): %v", path, err)
@@ -1404,7 +1405,7 @@ func execCommandForE2EViews(ctx context.Context, binary string, argv []string) (
 // per-connection, so a pool would hand the test an empty schema.
 func e2eViewsMemoryStore(t *testing.T, ddl string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
+	db, err := tursotest.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}

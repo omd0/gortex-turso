@@ -1,7 +1,7 @@
 package indexer
 
 import (
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -9,7 +9,7 @@ import (
 // These are process-interval activity counters, not exclusive per-edit costs.
 // Overlapping patches/background writers contribute to each enclosing interval;
 // nested phases must not be summed with their parent totals.
-func writeCounterFields(prefix string, d store_sqlite.VFSIOSplit) []zap.Field {
+func writeCounterFields(prefix string, d store_turso.VFSIOSplit) []zap.Field {
 	fields := []zap.Field{
 		zap.Int64(prefix+"wal_bytes", d.WALBytes()),
 		zap.Int64(prefix+"main_bytes", d.WriterMainWriteBytes+d.OtherMainWriteBytes),
@@ -37,7 +37,7 @@ func writeCounterFields(prefix string, d store_sqlite.VFSIOSplit) []zap.Field {
 	return fields
 }
 
-type patchWriteLog struct{ split store_sqlite.VFSIOSplit }
+type patchWriteLog struct{ split store_turso.VFSIOSplit }
 
 func (m patchWriteLog) MarshalLogObject(enc zapcore.ObjectEncoder) error {
 	for _, f := range writeCounterFields("", m.split) {
@@ -46,17 +46,17 @@ func (m patchWriteLog) MarshalLogObject(enc zapcore.ObjectEncoder) error {
 	return nil
 }
 
-func (idx *Indexer) writeCounterMark() store_sqlite.VFSIOMark {
+func (idx *Indexer) writeCounterMark() store_turso.VFSIOMark {
 	if idx.writeCounters != nil {
 		return idx.writeCounters()
 	}
-	return store_sqlite.WriteMark()
+	return store_turso.WriteMark()
 }
-func (mi *MultiIndexer) writeCounterMark() store_sqlite.VFSIOMark {
-	if source, ok := mi.graph.(interface{ WriteMark() store_sqlite.VFSIOMark }); ok {
+func (mi *MultiIndexer) writeCounterMark() store_turso.VFSIOMark {
+	if source, ok := mi.graph.(interface{ WriteMark() store_turso.VFSIOMark }); ok {
 		return source.WriteMark()
 	}
-	return store_sqlite.WriteMark()
+	return store_turso.WriteMark()
 }
 func (idx *Indexer) startReconcilePhase(logger *zap.Logger, repo, phase string, fields ...zap.Field) *reconcilePhaseTiming {
 	return startReconcilePhaseWithWrites(idx.writeCounterMark, logger, repo, phase, fields...)

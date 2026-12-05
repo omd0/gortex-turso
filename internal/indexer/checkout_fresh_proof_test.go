@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The fresh proof answers require_fresh on a route that already describes the
@@ -121,7 +121,7 @@ func TestCheckoutFreshProofRefusesARouteThatMovedDuringTheProof(t *testing.T) {
 	setFreshProofSampled(t, func() {
 		// Same generations, next epoch: a route that moved away and back is
 		// not the route the sample was compared with.
-		if err := f.catalog.FlipCheckoutRoute(context.Background(), store_sqlite.FlipCheckoutRouteRequest{
+		if err := f.catalog.FlipCheckoutRoute(context.Background(), store_turso.FlipCheckoutRouteRequest{
 			CheckoutID: f.checkoutID, GraphID: route.GraphID,
 			CommitGenerationID: route.CommitGenerationID, DirtyGenerationID: route.DirtyGenerationID,
 			State: route.State, ExpectedRouteEpoch: route.RouteEpoch,
@@ -144,12 +144,12 @@ func TestCheckoutFreshProofRefusesARouteThatMovedDuringTheProof(t *testing.T) {
 func TestCheckoutFreshProofRefusesAChangedCheckoutRow(t *testing.T) {
 	cases := []struct {
 		name   string
-		mutate func(t *testing.T, f *coordinatorFixture, row store_sqlite.Checkout)
+		mutate func(t *testing.T, f *coordinatorFixture, row store_turso.Checkout)
 		want   string
 	}{
 		{
 			name: "replaced_incarnation",
-			mutate: func(t *testing.T, f *coordinatorFixture, row store_sqlite.Checkout) {
+			mutate: func(t *testing.T, f *coordinatorFixture, row store_turso.Checkout) {
 				row.Incarnation = "incarnation-worktree-recreated"
 				if err := f.catalog.UpsertCheckout(context.Background(), row); err != nil {
 					t.Errorf("replace the incarnation: %v", err)
@@ -159,10 +159,10 @@ func TestCheckoutFreshProofRefusesAChangedCheckoutRow(t *testing.T) {
 		},
 		{
 			name: "left_ready",
-			mutate: func(t *testing.T, f *coordinatorFixture, row store_sqlite.Checkout) {
-				if err := f.catalog.UpdateCheckoutState(context.Background(), store_sqlite.UpdateCheckoutStateRequest{
+			mutate: func(t *testing.T, f *coordinatorFixture, row store_turso.Checkout) {
+				if err := f.catalog.UpdateCheckoutState(context.Background(), store_turso.UpdateCheckoutStateRequest{
 					CheckoutID: row.CheckoutID, Incarnation: row.Incarnation,
-					State:       store_sqlite.CheckoutStateAvailabilityGrace,
+					State:       store_turso.CheckoutStateAvailabilityGrace,
 					DesiredMode: row.DesiredMode, EffectiveMode: row.EffectiveMode,
 				}); err != nil {
 					t.Errorf("move the checkout out of ready: %v", err)
@@ -195,9 +195,9 @@ func TestCheckoutFreshProofRefusesAChangedCheckoutRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.catalog.UpdateCheckoutState(t.Context(), store_sqlite.UpdateCheckoutStateRequest{
+		if err := f.catalog.UpdateCheckoutState(t.Context(), store_turso.UpdateCheckoutStateRequest{
 			CheckoutID: row.CheckoutID, Incarnation: row.Incarnation,
-			State:       store_sqlite.CheckoutStateReconciling,
+			State:       store_turso.CheckoutStateReconciling,
 			DesiredMode: row.DesiredMode, EffectiveMode: row.EffectiveMode,
 		}); err != nil {
 			t.Fatal(err)

@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestTornBuildNeverBecomesAChainParent pins the parent rule for a torn build: a
@@ -29,7 +29,7 @@ func TestTornBuildNeverBecomesAChainParent(t *testing.T) {
 			}
 			once.Do(func() {
 				for _, row := range f.generations() {
-					if row.State == store_sqlite.ViewGenerationBuilding {
+					if row.State == store_turso.ViewGenerationBuilding {
 						torn = row.GenerationID
 					}
 				}
@@ -57,7 +57,7 @@ func TestTornBuildNeverBecomesAChainParent(t *testing.T) {
 	if !found {
 		t.Fatalf("torn generation %d vanished before the check", torn)
 	}
-	if row.State != store_sqlite.ViewGenerationFailed {
+	if row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("the torn build is %q, want failed", row.State)
 	}
 	if servableGeneration(row.State) {

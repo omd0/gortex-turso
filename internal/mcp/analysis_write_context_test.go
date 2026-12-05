@@ -9,11 +9,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestAnalysisAbortUsesFreshSameViewCleanupContext(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "abort.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "abort.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	selected := store.AtGeneration(19).ViewScopedAnalysis()
@@ -35,7 +35,7 @@ func TestAnalysisAbortUsesFreshSameViewCleanupContext(t *testing.T) {
 }
 
 func TestAnalysisAbortHeldGateRetainsCleanupDeadlineWithoutReleasingHolder(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "held-abort.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "held-abort.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	id, accepted, err := store.BeginAnalysisGeneration(store.AnalysisMutationRevision(), graph.AnalysisGenerationHeader{FormatVersion: 1})

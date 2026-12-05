@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/resolver"
 )
@@ -178,7 +178,7 @@ func (idx *Indexer) reindexIncrementalFilesBatched(
 		idx.logger.Debug("incremental reindex: failed to index file",
 			zap.String("file", filePath), zap.Error(idx.fileIndexFailureError(filePath)))
 	}
-	if errors.Is(idx.contractRestatementErr, store_sqlite.ErrWarmupWALPressure) {
+	if errors.Is(idx.contractRestatementErr, store_turso.ErrWarmupWALPressure) {
 		// The reconcile already fails with this error (its caller returns it
 		// before using the result). A retry pass would only meet the same
 		// refusal after a second full wait. The first pass's file-failure

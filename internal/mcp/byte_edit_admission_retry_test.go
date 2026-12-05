@@ -11,7 +11,7 @@ import (
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -150,7 +150,7 @@ func TestByteEditAdmissionRetryUsesCurrentRealCheckoutAndGuardedWrite(t *testing
 		if calls == 1 {
 			// Same payload, different epoch: neither an old route nor its pins
 			// may be promoted to authority for the second admission.
-			require.NoError(t, catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID, Slot: store_sqlite.RouteSlotDirty, GenerationID: old.DirtyGenerationID, ExpectedRouteEpoch: old.RouteEpoch, State: store_sqlite.RouteActive}))
+			require.NoError(t, catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{CheckoutID: f.checkoutID, Slot: store_turso.RouteSlotDirty, GenerationID: old.DirtyGenerationID, ExpectedRouteEpoch: old.RouteEpoch, State: store_turso.RouteActive}))
 			lease, moved, pinErr := f.srv.Materializer().PinCheckoutRoute(ctx, f.checkoutID, old)
 			require.Nil(t, lease)
 			require.True(t, moved)

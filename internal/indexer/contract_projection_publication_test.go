@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractFollowupLateSemanticMutationRefusesPublication(t *testing.T) {
@@ -27,7 +27,7 @@ func handler(http.ResponseWriter,*http.Request) {}
 	report, err := runFixtureContractJob(t, f.options, contractFixtureJob{layer: f.layers, hooks: hooks, epoch: f.epoch.Load, wait: f.waitPublished, adjust: func(s *ContractFollowupSnapshot) { s.projectionProofRequired = true }})
 	require.True(t, changed)
 	require.ErrorIs(t, err, graph.ErrContractProjectionStale)
-	require.True(t, errors.Is(err, store_sqlite.ErrPayloadInputChanged))
+	require.True(t, errors.Is(err, store_turso.ErrPayloadInputChanged))
 	require.False(t, report.Published, "no output or covered work may publish with pre-mutation proof")
 	actual, readErr := f.store.SemanticBindingTypes([]graph.SemanticBindingSite{site})
 	require.NoError(t, readErr)

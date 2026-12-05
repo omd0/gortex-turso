@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -184,7 +184,7 @@ func builderWriteTree(t testing.TB, dir string, tree map[string]string) {
 	}
 }
 
-func builderOpenStore(t testing.TB, name string) *store_sqlite.Store {
+func builderOpenStore(t testing.TB, name string) *store_turso.Store {
 	t.Helper()
 	store := builderOpenStoreAt(t, filepath.Join(t.TempDir(), name+".sqlite"))
 	t.Cleanup(func() { _ = store.Close() })
@@ -193,7 +193,7 @@ func builderOpenStore(t testing.TB, name string) *store_sqlite.Store {
 
 // builderOpenStoreAt opens a private, writable store, seeding only a new path.
 //
-// store_sqlite.Open on a path that does not exist yet has to run the whole
+// store_turso.Open on a path that does not exist yet has to run the whole
 // schema creation, which costs a few hundred milliseconds under -race, and
 // this package's fixtures do it hundreds of times for the same empty
 // database. builderStoreTemplate pays for that once and hands back the bytes;
@@ -204,7 +204,7 @@ func builderOpenStore(t testing.TB, name string) *store_sqlite.Store {
 //
 // The caller owns the returned store and must close it; builderOpenStore is
 // the variant that registers the close for you.
-func builderOpenStoreAt(t testing.TB, path string) *store_sqlite.Store {
+func builderOpenStoreAt(t testing.TB, path string) *store_turso.Store {
 	t.Helper()
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		if seed, err := builderStoreTemplate(); err == nil {
@@ -227,7 +227,7 @@ func builderOpenStoreAt(t testing.TB, path string) *store_sqlite.Store {
 	} else if err != nil {
 		t.Fatalf("lstat the store at %s: %v", path, err)
 	}
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatalf("open the store at %s: %v", path, err)
 	}
@@ -283,7 +283,7 @@ var (
 )
 
 // builderStoreTemplate returns the bytes of an empty database that has already
-// been through store_sqlite.Open. A failure is not fatal — builderOpenStoreAt
+// been through store_turso.Open. A failure is not fatal — builderOpenStoreAt
 // falls back to letting Open build the schema itself — so the helper degrades
 // into exactly the behaviour it replaced rather than failing a test.
 func builderStoreTemplate() ([]byte, error) {
@@ -295,7 +295,7 @@ func builderStoreTemplate() ([]byte, error) {
 		}
 		defer func() { _ = os.RemoveAll(dir) }()
 		path := filepath.Join(dir, "template.sqlite")
-		store, err := store_sqlite.Open(path)
+		store, err := store_turso.Open(path)
 		if err != nil {
 			builderStoreTemplateErr = err
 			return
@@ -337,7 +337,7 @@ func builderGoRegistry() *parser.Registry {
 
 // builderIndex runs one plain whole index of dir into store — the reference
 // half of every differential below.
-func builderIndex(t testing.TB, store *store_sqlite.Store, dir string) {
+func builderIndex(t testing.TB, store *store_turso.Store, dir string) {
 	t.Helper()
 	idx := New(store, builderRegistry(), config.Default().Index, zap.NewNop())
 	defer idx.Close()
@@ -349,7 +349,7 @@ func builderIndex(t testing.TB, store *store_sqlite.Store, dir string) {
 	}
 }
 
-func builderNewBuilder(store *store_sqlite.Store) *SparseGenerationBuilder {
+func builderNewBuilder(store *store_turso.Store) *SparseGenerationBuilder {
 	b := &SparseGenerationBuilder{
 		Store:    store,
 		Registry: builderRegistry(),
@@ -361,7 +361,7 @@ func builderNewBuilder(store *store_sqlite.Store) *SparseGenerationBuilder {
 
 // builderComposed stacks one published generation over the base corpus, the
 // same way MaterializeCheckout composes a checkout's commit generation.
-func builderComposed(t *testing.T, store *store_sqlite.Store, generationID int64) graph.Reader {
+func builderComposed(t *testing.T, store *store_turso.Store, generationID int64) graph.Reader {
 	t.Helper()
 	layer, err := graphview.NewGenerationLayer(store.AtGeneration(generationID))
 	if err != nil {
@@ -388,7 +388,7 @@ func builderComposed(t *testing.T, store *store_sqlite.Store, generationID int64
 // exactly the files-rows-or-node-paths set the validator probes, and refuses
 // payload at a deleted path — and nothing in this package would notice if
 // either the derivation or the store's publish-time guard stopped agreeing.
-func builderAssertMasksValidate(t *testing.T, store *store_sqlite.Store, generationID int64) {
+func builderAssertMasksValidate(t *testing.T, store *store_turso.Store, generationID int64) {
 	t.Helper()
 	if err := store.AtGeneration(generationID).ValidateGenerationMasks(); err != nil {
 		t.Errorf("generation %d carries payload its own masks do not speak for: %v", generationID, err)
@@ -1180,13 +1180,13 @@ func TestSparseGenerationReportsATruncatedClosure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProducerStates: %v", err)
 	}
-	var local store_sqlite.ProducerCompleteness
+	var local store_turso.ProducerCompleteness
 	for _, row := range states {
 		if row.Producer == string(graphview.CapResolutionLocal) {
 			local = row
 		}
 	}
-	if local.State != store_sqlite.ProducerStateIncomplete {
+	if local.State != store_turso.ProducerStateIncomplete {
 		t.Fatalf("local resolution is %q after a truncated closure, want incomplete", local.State)
 	}
 	if !strings.Contains(local.Reason, "truncated") {

@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestWarmRestart_PrunesDeletedFileMtimes_FastPath is the end-to-end
@@ -38,7 +38,7 @@ func TestWarmRestart_PrunesDeletedFileMtimes_FastPath(t *testing.T) {
 	writeFile(t, filepath.Join(repoPath, "a.go"), "package main\nfunc Alpha() {}\n")
 	writeFile(t, filepath.Join(repoPath, "b.go"), "package main\nfunc Beta() {}\n")
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -96,7 +96,7 @@ func TestWarmRestart_ProbeSeesGoModEdits(t *testing.T) {
 	writeExcludeFixture(t, filepath.Join(repoPath, "go.mod"), "module example.com/repo\n")
 	writeExcludeFixture(t, filepath.Join(repoPath, "a.go"), "package main\nfunc Alpha() {}\n")
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	newIdx := func() *Indexer {
@@ -129,7 +129,7 @@ func TestIncrementalReindex_PrunesDeletedFileMtimes(t *testing.T) {
 	writeFile(t, filepath.Join(repoPath, "keep.go"), "package main\nfunc Keep() {}\n")
 	writeFile(t, filepath.Join(repoPath, "drop.go"), "package main\nfunc Drop() {}\n")
 
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

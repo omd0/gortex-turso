@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type countingContentProjectionStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	presenceCalls int
 	wipeCalls     int
 }
@@ -38,7 +38,7 @@ func contentBodiesForRepo(t *testing.T, store graph.ContentSearcher, repoPrefix 
 
 func TestPrepareFullContentFileWiperElidesColdDeletesAndPreservesWarmPartialRows(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "content.sqlite")
-	base, err := store_sqlite.Open(dbPath)
+	base, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	store := &countingContentProjectionStore{Store: base}
 
@@ -84,7 +84,7 @@ func TestPrepareFullContentFileWiperElidesColdDeletesAndPreservesWarmPartialRows
 	}))
 	require.NoError(t, base.Close())
 
-	reopenedBase, err := store_sqlite.Open(dbPath)
+	reopenedBase, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = reopenedBase.Close() })
 	reopened := &countingContentProjectionStore{Store: reopenedBase}

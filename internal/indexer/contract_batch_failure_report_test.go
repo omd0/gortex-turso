@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 	"go.uber.org/zap"
 )
@@ -30,7 +30,7 @@ func TestContractFollowupBatchKeepsWorkReportWhenInputKeyMoves(t *testing.T) {
 	snapshot.Work = targets[0].Work
 	session, err := newContractDeltaSession(cache, snapshot, f.options.Config)
 	require.NoError(t, err)
-	_, payload, err := f.options.Store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	_, payload, err := f.options.Store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: "contract-failed-batch", LayerID: "job-" + time.Now().Format(time.RFC3339Nano),
 		GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only",
 	})

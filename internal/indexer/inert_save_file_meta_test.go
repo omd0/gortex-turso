@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // An inert save moves a file's bytes without changing its graph, so the
@@ -103,7 +103,7 @@ func (g *fileMetaFaultGraph) SetFileMetas(repoPrefix string, rows []graph.FileMe
 }
 
 type fileMetaFaultSQLite struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	fault *fileMetaWriteFault
 }
 
@@ -123,7 +123,7 @@ func TestInertSaveFileMetaWriteFailureWithholdsFreshness(t *testing.T) {
 			fault := &fileMetaWriteFault{}
 			var store graph.Store = &fileMetaFaultGraph{Graph: graph.New(), fault: fault}
 			if mode == "sqlite" {
-				sqlite, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+				sqlite, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { _ = sqlite.Close() })
 				store = &fileMetaFaultSQLite{Store: sqlite, fault: fault}

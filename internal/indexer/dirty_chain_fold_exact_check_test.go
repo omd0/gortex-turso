@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // foldCorruption alters a copied fold (generation to) the way a wrong copy
 // would, before the fold is checked.
 type foldCorruption struct {
 	name   string
-	damage func(t *testing.T, h *store_sqlite.Store)
+	damage func(t *testing.T, h *store_turso.Store)
 }
 
 // foldCorruptions are the four wrong copies: a row missing, a row altered, a
@@ -20,12 +20,12 @@ type foldCorruption struct {
 // claims island.go, helper.go, caller.go and core.go; oldname.go stays below.
 func foldCorruptions() []foldCorruption {
 	return []foldCorruption{
-		{"row missing", func(t *testing.T, h *store_sqlite.Store) {
+		{"row missing", func(t *testing.T, h *store_turso.Store) {
 			if !h.RemoveEdge("repo/island.go", "repo/island.go::Island", graph.EdgeDefines) {
 				t.Fatal("the fold holds no defines row for Island to remove")
 			}
 		}},
-		{"row altered", func(t *testing.T, h *store_sqlite.Store) {
+		{"row altered", func(t *testing.T, h *store_turso.Store) {
 			n := h.GetNode("repo/island.go::Island")
 			if n == nil {
 				t.Fatal("the fold holds no Island node to alter")
@@ -34,14 +34,14 @@ func foldCorruptions() []foldCorruption {
 			altered.EndLine += 7
 			h.AddNode(&altered)
 		}},
-		{"row added", func(t *testing.T, h *store_sqlite.Store) {
+		{"row added", func(t *testing.T, h *store_turso.Store) {
 			h.AddEdge(&graph.Edge{From: "repo/island.go::Island", To: "repo/helper.go::Helper",
 				Kind: graph.EdgeCalls, FilePath: "repo/island.go", Line: 4, Origin: "ast_resolved"})
 		}},
-		{"mask wrong", func(t *testing.T, h *store_sqlite.Store) {
+		{"mask wrong", func(t *testing.T, h *store_turso.Store) {
 			// Hides the out-edges of a source below the chain that no member
 			// masks: oldname.go's file node and its defines row into Renamed.
-			if err := h.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{{SourceID: "repo/oldname.go", Mode: store_sqlite.OwnershipReplace}}); err != nil {
+			if err := h.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{{SourceID: "repo/oldname.go", Mode: store_turso.OwnershipReplace}}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -50,7 +50,7 @@ func foldCorruptions() []foldCorruption {
 
 // corruptEveryFold installs the copy seam: every copied fold is damaged, and
 // the damaged generation's id is recorded.
-func corruptEveryFold(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator, damage func(*testing.T, *store_sqlite.Store)) *[]int64 {
+func corruptEveryFold(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator, damage func(*testing.T, *store_turso.Store)) *[]int64 {
 	t.Helper()
 	var damaged []int64
 	c.compaction.mu.Lock()

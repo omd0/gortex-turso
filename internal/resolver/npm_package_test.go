@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestCrossRepoTrackedNpmPackage(t *testing.T) {
@@ -19,7 +19,7 @@ func TestCrossRepoTrackedNpmPackage(t *testing.T) {
 				t.Run(backend+"/"+target+"/"+mode, func(t *testing.T) {
 					var g graph.Store = graph.New()
 					if backend == "sqlite" {
-						store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+						store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 						require.NoError(t, err)
 						t.Cleanup(func() { require.NoError(t, store.Close()) })
 						g = store
@@ -212,7 +212,7 @@ func TestCrossRepoTrackedNpmPackageHydration(t *testing.T) {
 			t.Run(backend+"/"+mode, func(t *testing.T) {
 				var store graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					store = db
@@ -315,7 +315,7 @@ func TestTrackedNpmCallUsesImportBinding(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db
@@ -390,7 +390,7 @@ func TestTrackedNpmLinkedImportsRechecked(t *testing.T) {
 			t.Run(backend+"/"+change, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db
@@ -495,7 +495,7 @@ func TestTrackedNpmRenamedImportDoesNotExposeOriginal(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db
@@ -548,7 +548,7 @@ func TestJSTSCrossRepoFileImportFallback(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db
@@ -582,7 +582,7 @@ func TestJSTSRenamedImportPreservesSameRepoCall(t *testing.T) {
 			t.Run(backend+"/"+importedRepo, func(t *testing.T) {
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, db.Close()) })
 					g = db

@@ -1604,7 +1604,7 @@ func e2eLifecycleSameStrings(a, b []string) bool {
 // host-level side effect outside the private root, so it is behind its own
 // opt-in: without GX_E2E_MATRIX_DISKFULL=1 the row records a named skip rather
 // than a pass. macOS offers no per-directory quota, and the store's own
-// SQLITE_FULL seam (internal/graph/store_sqlite/storage_error_sqlite_full_test.go
+// SQLITE_FULL seam (internal/graph/store_turso/storage_error_sqlite_full_test.go
 // drives PRAGMA max_page_count on the Store's own writer connection) is
 // in-process — it is not reachable from a child daemon through the environment,
 // so a real small volume is the only public route to this row.

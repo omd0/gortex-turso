@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -155,7 +155,7 @@ func TestRawEdgeProofSettledSourceAndSequenceGuards(t *testing.T) {
 				stale := *row
 				stale.Fingerprint = "refused-newer-receipt"
 				err := f.store.AcceptContractBoundaryReceiptsContext(context.Background(), []graph.ContractBoundaryReceipt{stale})
-				require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+				require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 				state := f.store.ContractReceiptWriteStates("fixture", "", []string{owner})[owner]
 				require.False(t, state.Settled, "even a refused newer receipt invalidates completion")
 			case "restart":

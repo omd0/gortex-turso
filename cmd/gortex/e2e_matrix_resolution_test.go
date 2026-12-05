@@ -786,7 +786,7 @@ func e2eResolutionOutputs() []e2eResolutionOutput {
 				"UNION SELECT DISTINCT 'corpus '||repo_prefix||' gen0' FROM clone_corpus_state WHERE view_gen=0 AND repo_prefix='" + issue767FixturePrefix + "'"},
 		{ID: "symbol_content_fts", Derived: true,
 			Why: "the two search sidecars; they are inherited through the composed stack and have to be shown so. " +
-				"symbol_fts / content_fts are FTS5 virtual tables with no generation column (internal/graph/store_sqlite/schema.go:1052,1066), so each row is joined to its OWNERSHIP sidecar — symbol_fts_rowid / content_fts_rowid, both keyed on view_gen (schema.go:1251-1269) — and only the rows the served generation owns are compared. Without the join the projection mixes in rows a later generation wrote, which is a difference in history rather than in the view.",
+				"symbol_fts / content_fts are FTS5 virtual tables with no generation column (internal/graph/store_turso/schema.go:1052,1066), so each row is joined to its OWNERSHIP sidecar — symbol_fts_rowid / content_fts_rowid, both keyed on view_gen (schema.go:1251-1269) — and only the rows the served generation owns are compared. Without the join the projection mixes in rows a later generation wrote, which is a difference in history rather than in the view.",
 			Query: "SELECT DISTINCT 'symbol '||s.node_id FROM symbol_fts s JOIN symbol_fts_rowid r ON r.fts_rowid=s.rowid " +
 				"WHERE r.view_gen=0 AND r.repo_prefix='" + issue767FixturePrefix + "' " +
 				"UNION SELECT DISTINCT 'content '||c.node_id||':'||CAST(c.ordinal AS TEXT) FROM content_fts c JOIN content_fts_rowid cr ON cr.fts_rowid=c.rowid " +
@@ -849,7 +849,7 @@ type e2eResolutionNonServedArm struct {
 }
 
 // e2eResolutionFTSVirtualTables are the two FTS5 virtual tables. They carry no
-// generation column at all (internal/graph/store_sqlite/schema.go:1052,1066),
+// generation column at all (internal/graph/store_turso/schema.go:1052,1066),
 // so there is no "non-served row" of theirs to record; their ownership
 // sidecars — symbol_fts_rowid / content_fts_rowid, both keyed on view_gen
 // (schema.go:1251-1269) — are the generation-keyed tables, and both have arms.
@@ -872,7 +872,7 @@ func e2eResolutionNonServedArms() []e2eResolutionNonServedArm {
 		{Table: "symbol_fts_rowid", Select: "SELECT 'symbol_fts gen'||CAST(view_gen AS TEXT)||' '||node_id FROM symbol_fts_rowid WHERE view_gen<>0 AND repo_prefix='" + repo + "'"},
 		// content_fts_rowid is keyed by the FTS docid and the FILE, not by a
 		// node: its columns are fts_rowid / repo_prefix / file_path
-		// (internal/graph/store_sqlite/schema.go:1486-1500). Selecting node_id
+		// (internal/graph/store_turso/schema.go:1486-1500). Selecting node_id
 		// here made the whole UNION unreadable, which is why the run now fails
 		// on an unreadable projection instead of reporting it as an empty one.
 		{Table: "content_fts_rowid", Select: "SELECT 'content_fts gen'||CAST(view_gen AS TEXT)||' '||file_path||' rowid='||CAST(fts_rowid AS TEXT) FROM content_fts_rowid WHERE view_gen<>0 AND repo_prefix='" + repo + "'"},
@@ -1439,7 +1439,7 @@ func e2eResolutionRows(t *testing.T, db *sql.DB, query string, args ...any) []st
 // e2eResolutionSizeSkipMarker is the meta key sizeSkipNode writes
 // (internal/indexer/skip_telemetry.go:199-215). It is searched for as raw
 // bytes inside nodes.meta: the flat meta codec stores a key as
-// [uvarint len][key bytes] (internal/graph/store_sqlite/meta_json.go:393-397,
+// [uvarint len][key bytes] (internal/graph/store_turso/meta_json.go:393-397,
 // 466-470), so the key's own bytes appear verbatim in the blob.
 const e2eResolutionSizeSkipMarker = "skipped_due_to_size"
 
@@ -1700,7 +1700,7 @@ func e2eResolutionStageCold(t *testing.T, rec *e2eResolutionRecorder, f *issue76
 	// (internal/indexer/skip_telemetry.go:199-215 — skip_reason /
 	// skipped_due_to_size / file_size_bytes / max_file_size_bytes), which
 	// rides in nodes.meta. meta is the flat binary codec
-	// (internal/graph/store_sqlite/meta_json.go:391-420): a uvarint-prefixed
+	// (internal/graph/store_turso/meta_json.go:391-420): a uvarint-prefixed
 	// key is stored as its raw bytes, so a byte search for the key is a sound
 	// probe, and the in-spec control's own file node is the proof that the
 	// probe discriminates instead of answering the same thing for every file.
@@ -2543,7 +2543,7 @@ func TestE2EMatrixResolutionUnreadableProjectionIsNotAnEmptyOne(t *testing.T) {
 			continue
 		}
 		if strings.Contains(arm.Select, "node_id") {
-			t.Error("content_fts_rowid has no node_id column (internal/graph/store_sqlite/schema.go:1486-1500); selecting one makes the whole UNION unreadable and the projection silently empty")
+			t.Error("content_fts_rowid has no node_id column (internal/graph/store_turso/schema.go:1486-1500); selecting one makes the whole UNION unreadable and the projection silently empty")
 		}
 		if !strings.Contains(arm.Select, "fts_rowid") || !strings.Contains(arm.Select, "file_path") {
 			t.Errorf("the content_fts_rowid arm does not read the columns that table actually has: %s", arm.Select)

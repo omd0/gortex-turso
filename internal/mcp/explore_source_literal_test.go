@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -170,7 +170,7 @@ func (s *exploreSourceLiteralOrderedStore) GetOutEdgesByNodeIDs([]string) map[st
 
 func newExploreSourceLiteralServer(t testing.TB, nodes []*graph.Node) *Server {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch(nodes, nil)
@@ -198,7 +198,7 @@ func newExploreSourceLiteralGraphServer(
 	edges []*graph.Edge,
 ) (*Server, *exploreSourceLiteralCountingStore) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddBatch(nodes, edges)
@@ -564,7 +564,7 @@ func TestGatherExploreQuotedContentCandidatesMergesSourceLiteralWithExactContent
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("public sealed class FormatterRegistry {\n    public FormatterRegistry() {\n        Register(\"ku\", new CentralKurdishFormatter());\n    }\n}\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	document := &graph.Node{
@@ -603,7 +603,7 @@ func TestGatherExploreQuotedContentCandidatesKeepsMissingCompactLiteralBesideExa
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("public sealed class Registry {\n    public void Configure() {\n        Register(\"xy\");\n    }\n}\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -633,7 +633,7 @@ func TestGatherExploreQuotedContentCandidatesSkipsSourceScanForExactOrdinaryCand
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("public sealed class RawRegistry {\n    public void Configure() { Register(\"KnownFormatter\"); }\n}\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -756,7 +756,7 @@ func TestGatherExploreSourceLiteralRecallAggregatesCompactAnchorsAcrossLanguages
 				require.NoError(t, os.WriteFile(path, []byte(source), 0o644))
 			}
 
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -860,7 +860,7 @@ func TestGatherExploreSourceLiteralRecallKeepsMultiAnchorOwnerUnderNearCapCompet
 		require.NoError(t, os.WriteFile(path, []byte(source), 0o644))
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -941,7 +941,7 @@ func TestGatherExploreSourceLiteralRecallMapsParsedCSharpConstructor(t *testing.
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("public sealed class FormatterRegistry {\n    public FormatterRegistry() {\n        RegisterDefaultFormatter(\"ku\");\n    }\n\n    private void RegisterDefaultFormatter(string culture) {\n    }\n}\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := parser.NewRegistry()
@@ -1067,7 +1067,7 @@ func TestExploreCompactLiteralIgnoresTestMetadataAndPrefersSpecificProductionCal
 		require.NoError(t, os.WriteFile(path, []byte(source), 0o644))
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := parser.NewRegistry()
@@ -1143,7 +1143,7 @@ func TestGatherExploreSourceLiteralRecallBoundsMappingByRequestDeadline(t *testi
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("Register(\"needle\")\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -1180,7 +1180,7 @@ func TestSearchExploreSourceLiteralFallsBackWhenMultiIndexerDoesNotOwnRepo(t *te
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("Register(\"ku\")\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, parser.NewRegistry(), config.IndexConfig{}, zap.NewNop())
@@ -1208,7 +1208,7 @@ func TestSearchExploreSourceLiteralDoesNotCrossConfiguredRepository(t *testing.T
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("Register(\"ku\")\n"), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	registry := parser.NewRegistry()

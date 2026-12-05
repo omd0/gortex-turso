@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
@@ -26,7 +26,7 @@ import (
 // the payload is served from a cached snapshot rebuilt in the background, so a
 // probe with an ANALYZE inside it would make observing the store change it.
 
-func newSQLiteBackedServer(t *testing.T) (*Server, *store_sqlite.Store) {
+func newSQLiteBackedServer(t *testing.T) (*Server, *store_turso.Store) {
 	t.Helper()
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte(`package main
@@ -42,7 +42,7 @@ func main() { helper() }
 func helper() {}
 `), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "health.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "health.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -57,9 +57,9 @@ func helper() {}
 // coordinated bulk window engages only on an empty store, and that window is
 // the one verdict a health probe can report that is not staleness — so it is
 // the only way to reach a non-stale reason from this side of the API.
-func newEmptySQLiteBackedServer(t *testing.T) (*Server, *store_sqlite.Store) {
+func newEmptySQLiteBackedServer(t *testing.T) (*Server, *store_turso.Store) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "empty-health.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "empty-health.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -70,13 +70,13 @@ func newEmptySQLiteBackedServer(t *testing.T) (*Server, *store_sqlite.Store) {
 // seedGoTypes adds n Go type nodes, which is what the partial receiver index
 // is defined over. Enough of them and the bounded probe cannot count the index
 // in full, which is the state `complete` exists to report.
-func seedGoTypes(store *store_sqlite.Store, n int) {
+func seedGoTypes(store *store_turso.Store, n int) {
 	seedGoTypesIn(store, "seeded", n)
 }
 
 // seedGoTypesIn is the same seed under a namespace, so a test can grow a store
 // by adding a second disjoint batch rather than rewriting the first.
-func seedGoTypesIn(store *store_sqlite.Store, namespace string, n int) {
+func seedGoTypesIn(store *store_turso.Store, namespace string, n int) {
 	nodes := make([]*graph.Node, 0, n)
 	for i := 0; i < n; i++ {
 		file := fmt.Sprintf("%s/p%03d/types.go", namespace, i)
@@ -100,16 +100,16 @@ func seedGoTypesIn(store *store_sqlite.Store, namespace string, n int) {
 // does not have yet. Indexing instead would finalize a cold load, and that stamp
 // anchors both families from the counters it just wrote, leaving nothing
 // unanchored to hold a base for.
-func newUnanchoredStatsServer(t *testing.T, types int) (*Server, *store_sqlite.Store) {
+func newUnanchoredStatsServer(t *testing.T, types int) (*Server, *store_turso.Store) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "unanchored-health.sqlite")
 
-	seed, err := store_sqlite.Open(path)
+	seed, err := store_turso.Open(path)
 	require.NoError(t, err)
 	seedGoTypesIn(seed, "base", types)
 	require.NoError(t, seed.Close())
 
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -256,7 +256,7 @@ func TestIndexHealth_SurfacesPlannerStats(t *testing.T) {
 		// A zero budget stops the pass after its first index — the one the
 		// verdict was read off — which is exactly the state the held base
 		// exists for.
-		restoreBudget := store_sqlite.SetPlannerStatsPassBudgetForTest(0)
+		restoreBudget := store_turso.SetPlannerStatsPassBudgetForTest(0)
 		deferred, err := heldStore.EnsurePlannerStatsFresh(context.Background())
 		restoreBudget()
 		require.NoError(t, err)
@@ -330,7 +330,7 @@ func TestIndexHealth_SurfacesPlannerStats(t *testing.T) {
 
 // plannerHealthOverride reports a fixed planner verdict over a real store.
 type plannerHealthOverride struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	health graph.PlannerStatsFreshness
 }
 

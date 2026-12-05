@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // cancelOnFirstEdgeRead ends the request the moment the bounded build asks for
@@ -63,7 +63,7 @@ func TestBoundedCentralityStopsReadingWhenTheRequestEnds(t *testing.T) {
 // store, where the bound reader switches to the store's cancellable batch
 // reads.
 func TestBoundedCentralityThroughALiveRequestMatchesTheUnboundBuild(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "centrality.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "centrality.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	for _, id := range []string{"a.go::A", "b.go::B", "c.go::C", "d.go::D"} {

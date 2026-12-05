@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestLookupSQLiteRepeatedAndReloadedPreservesTopology(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reach.db")
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestLookupSQLiteRepeatedAndReloadedPreservesTopology(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s, err = store_sqlite.Open(path)
+	s, err = store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,9 +143,9 @@ func TestLookupTraversalDoesNotStarveTopologyOrResolverLocks(t *testing.T) {
 }
 
 // openSeedAndCaller opens a SQLite store holding one seed and its caller.
-func openSeedAndCaller(t *testing.T) *store_sqlite.Store {
+func openSeedAndCaller(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "reach.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "reach.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

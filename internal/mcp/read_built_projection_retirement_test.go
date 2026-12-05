@@ -17,7 +17,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/pathkey"
 	"github.com/zzet/gortex/internal/query"
@@ -27,7 +27,7 @@ import (
 // the first projection retirement pass between selecting its entries and
 // dropping them.
 type readBuiltRetirementStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	path            string
 	holdEviction    atomic.Bool
 	holdRetirement  atomic.Bool
@@ -217,7 +217,7 @@ func newReadBuiltRetirementFixture(t *testing.T, content string) *readBuiltRetir
 	require.NoError(t, err)
 	path := filepath.Join(root, "main.go")
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
-	sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "read-built.sqlite"))
+	sql, err := store_turso.Open(filepath.Join(t.TempDir(), "read-built.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sql.Close()) })
 	store := &readBuiltRetirementStore{Store: sql, path: "main.go", entered: make(chan struct{}), release: make(chan struct{})}

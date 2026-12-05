@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -139,7 +139,7 @@ func (f *advanceFixture) dispatchAndWait(t *testing.T, root, commitOID string) D
 }
 
 // generations lists this fixture's committed generations, oldest first.
-func (f *advanceFixture) generations(t *testing.T) []store_sqlite.ViewGeneration {
+func (f *advanceFixture) generations(t *testing.T) []store_turso.ViewGeneration {
 	t.Helper()
 	return dedicatedGenerations(t, f.lifecycleFixture, f.graphID)
 }
@@ -290,7 +290,7 @@ func TestGitWatcherHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 
 	after := f.generations(t)
 	require.Len(t, after, 2, "a HEAD change publishes exactly one committed generation")
-	var published store_sqlite.ViewGeneration
+	var published store_turso.ViewGeneration
 	for _, row := range after {
 		if row.GenerationID != before[0].GenerationID {
 			published = row
@@ -299,7 +299,7 @@ func TestGitWatcherHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 	require.Positive(t, published.GenerationID)
 	require.Equal(t, published.GenerationID, f.activeGeneration(t),
 		"the new committed generation was not adopted")
-	require.Equal(t, store_sqlite.ViewGenerationReady, published.State)
+	require.Equal(t, store_turso.ViewGenerationReady, published.State)
 	require.Equal(t, newTree, published.TreeOID, "the base does not describe the tree HEAD names")
 	require.Equal(t, newSHA, published.ProvenanceCommitOID)
 	require.Equal(t, before[0].GenerationID, published.BaseGenerationID,
@@ -314,7 +314,7 @@ func TestGitWatcherHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 	// The replaced base is retained, never retired: an old coherent route stays
 	// available until its readers are gone.
 	require.Contains(t,
-		[]store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationSuperseded},
+		[]store_turso.ViewGenerationState{store_turso.ViewGenerationReady, store_turso.ViewGenerationSuperseded},
 		rowByID(t, after, before[0].GenerationID).State)
 
 	// Publication is not activation: the owning repository's own request route
@@ -325,7 +325,7 @@ func TestGitWatcherHeadChangeAdvancesTheCommittedBase(t *testing.T) {
 }
 
 // newestGeneration returns the row a fresh advance just allocated.
-func newestGeneration(t *testing.T, rows []store_sqlite.ViewGeneration) store_sqlite.ViewGeneration {
+func newestGeneration(t *testing.T, rows []store_turso.ViewGeneration) store_turso.ViewGeneration {
 	t.Helper()
 	require.NotEmpty(t, rows)
 	newest := rows[0]
@@ -430,7 +430,7 @@ func TestARealCohortChangeStillRootsANewChain(t *testing.T) {
 	gw.lastSHA = gitHead(t, root)
 	gw.mu.Unlock()
 
-	advance := func(t *testing.T, file, body, message string) store_sqlite.ViewGeneration {
+	advance := func(t *testing.T, file, body, message string) store_turso.ViewGeneration {
 		t.Helper()
 		writeFile(t, filepath.Join(root, file), body)
 		runGit(t, root, "add", ".")
@@ -468,7 +468,7 @@ func TestARealCohortChangeStillRootsANewChain(t *testing.T) {
 	require.Empty(t, rooted.LayerID, "a re-root published a sparse layer")
 }
 
-func rowByID(t *testing.T, rows []store_sqlite.ViewGeneration, id int64) store_sqlite.ViewGeneration {
+func rowByID(t *testing.T, rows []store_turso.ViewGeneration, id int64) store_turso.ViewGeneration {
 	t.Helper()
 	for _, row := range rows {
 		if row.GenerationID == id {
@@ -476,7 +476,7 @@ func rowByID(t *testing.T, rows []store_sqlite.ViewGeneration, id int64) store_s
 		}
 	}
 	t.Fatalf("generation %d is gone", id)
-	return store_sqlite.ViewGeneration{}
+	return store_turso.ViewGeneration{}
 }
 
 // TestGitWatcherSameTreeCommitPublishesNothing is gate 2's no-op clause on the
@@ -668,7 +668,7 @@ func TestGitWatcherHeadChangeInvalidatesTheWorkspaceCohort(t *testing.T) {
 
 	checkouts, err := f.catalog.ListCheckouts(ctx, sibling.FamilyID)
 	require.NoError(t, err)
-	var automatic store_sqlite.Checkout
+	var automatic store_turso.Checkout
 	for i := range checkouts {
 		if checkouts[i].CheckoutID != sibling.CheckoutID {
 			automatic = checkouts[i]

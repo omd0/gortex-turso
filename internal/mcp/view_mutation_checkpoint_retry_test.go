@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"testing"
 	"time"
@@ -25,7 +25,7 @@ func TestMutationRecompositionRetriesOnlyPhysicalCheckpointBusy(t *testing.T) {
 		require.True(t, has)
 		if calls == 1 {
 			deadline = d
-			return completedRecompositionTicket(fmt.Errorf("physical generation attempt: %w", store_sqlite.ErrGenerationBulkCheckpointBusy)), nil
+			return completedRecompositionTicket(fmt.Errorf("physical generation attempt: %w", store_turso.ErrGenerationBulkCheckpointBusy)), nil
 		}
 		require.Equal(t, deadline, d, "retry must share the original budget")
 		return completedRecompositionTicket(nil), nil
@@ -58,7 +58,7 @@ func TestMutationRecompositionCanceledRetryCannotAdmitAgain(t *testing.T) {
 	require.False(t, awaitRouteRecompositionTickets(ctx, func(context.Context) (*indexer.CheckoutRefreshTicket, error) {
 		calls++
 		cancel()
-		return completedRecompositionTicket(store_sqlite.ErrGenerationBulkCheckpointBusy), nil
+		return completedRecompositionTicket(store_turso.ErrGenerationBulkCheckpointBusy), nil
 	}))
 	require.Equal(t, 1, calls)
 }

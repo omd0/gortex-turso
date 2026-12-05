@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type centralityCallReferenceSpy struct {
@@ -33,7 +33,7 @@ func (s *centralityCallReferenceSpy) GetCallReferenceOutEdgesContext(ctx context
 }
 
 func TestCentralityCallReferenceActualStoreCSRAndPPRParity(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "csr.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "csr.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	nodes := []*graph.Node{{ID: "a", Kind: graph.KindFunction}, {ID: "b", Kind: graph.KindFunction}, {ID: "c", Kind: graph.KindFunction}, {ID: "contract", Kind: graph.KindContract}, {ID: "table", Kind: graph.KindTable}}
@@ -49,7 +49,7 @@ func TestCentralityCallReferenceActualStoreCSRAndPPRParity(t *testing.T) {
 	require.NoError(t, s.AddBatchChecked(nodes, edges))
 	positive := s.AtGeneration(7)
 	require.NoError(t, positive.AddBatchChecked(nodes, []*graph.Edge{edges[0], edges[6]}))
-	for _, selected := range []*store_sqlite.Store{s, positive} {
+	for _, selected := range []*store_turso.Store{s, positive} {
 		ctx := withContractCoreReadErrors(t.Context())
 		spy := &centralityCallReferenceSpy{Store: selected, checked: selected}
 		core := newContractCoreEdges(spy, ctx, nil)
@@ -89,7 +89,7 @@ func TestCentralityCallReferenceActualStoreCSRAndPPRParity(t *testing.T) {
 }
 
 func TestCentralityCallReferenceSelectedAndLegacyFallback(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "selected.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "selected.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	require.NoError(t, s.AddBatchChecked([]*graph.Node{
@@ -118,7 +118,7 @@ func TestCentralityCallReferenceSelectedAndLegacyFallback(t *testing.T) {
 }
 
 func TestCentralityCallReferenceCheckedErrorAndCancellationNeverCache(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "failure.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "failure.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	require.NoError(t, s.AddBatchChecked([]*graph.Node{{ID: "a", Kind: graph.KindFunction}, {ID: "b", Kind: graph.KindFunction}}, []*graph.Edge{{From: "a", To: "b", Kind: graph.EdgeCalls}}))

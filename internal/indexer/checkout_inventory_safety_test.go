@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -40,7 +40,7 @@ func TestRegisterPoisonedProbeKeepsConfig(t *testing.T) {
 	primary, found, err := f.catalog.GetCheckout(context.Background(), tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found, "a poisoned linked checkout must not retire the intended primary")
-	require.Equal(t, store_sqlite.CheckoutStateReady, primary.State, "successful fallback inventory must keep the primary ready")
+	require.Equal(t, store_turso.CheckoutStateReady, primary.State, "successful fallback inventory must keep the primary ready")
 }
 
 func TestInRepoLaneForgetKeepsPrimaryWatcher(t *testing.T) {
@@ -124,7 +124,7 @@ func TestPrimaryUnavailableRecovery(t *testing.T) {
 	row, found, err := f.catalog.GetCheckout(context.Background(), tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.CheckoutStateUnavailable, row.State)
+	require.Equal(t, store_turso.CheckoutStateUnavailable, row.State)
 	require.Contains(t, f.configPaths(), root)
 	require.NoError(t, os.WriteFile(filepath.Join(held, "recover-primary.go"), []byte("package a\n\nfunc EditedWhileAway() {}\n"), 0o600))
 	require.NoError(t, os.Rename(held, root))
@@ -142,7 +142,7 @@ func TestPrimaryUnavailableRecovery(t *testing.T) {
 	row, found, err = f.catalog.GetCheckout(context.Background(), tracked.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.CheckoutStateReady, row.State)
+	require.Equal(t, store_turso.CheckoutStateReady, row.State)
 }
 
 func TestConfigRemovalCauseLogsOnce(t *testing.T) {

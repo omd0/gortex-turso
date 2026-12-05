@@ -19,7 +19,7 @@ import (
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/intern"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -99,11 +99,11 @@ var buildDaemonStateForStart = buildDaemonState
 // buildDaemonState builds the daemon's stack through the shared
 // serverstack constructor and returns the long-lived daemonState the
 // warmup loop and controller share.
-func buildDaemonState(logger *zap.Logger, observers ...store_sqlite.MigrationObserver) (*daemonState, error) {
+func buildDaemonState(logger *zap.Logger, observers ...store_turso.MigrationObserver) (*daemonState, error) {
 	return buildDaemonStateWithUpgradeCheckpoint(logger, nil, observers...)
 }
 
-func buildDaemonStateWithUpgradeCheckpoint(logger *zap.Logger, checkpoint func(string, int), observers ...store_sqlite.MigrationObserver) (*daemonState, error) {
+func buildDaemonStateWithUpgradeCheckpoint(logger *zap.Logger, checkpoint func(string, int), observers ...store_turso.MigrationObserver) (*daemonState, error) {
 	cfg, err := config.Load(cfgFile)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
@@ -114,13 +114,13 @@ func buildDaemonStateWithUpgradeCheckpoint(logger *zap.Logger, checkpoint func(s
 	// re-exec'd child re-parses the same flags.
 	applyToolPresetFlags(cfg, daemonTools, daemonToolsMode)
 
-	var migrationObserver store_sqlite.MigrationObserver
+	var migrationObserver store_turso.MigrationObserver
 	if len(observers) > 0 {
 		migrationObserver = observers[0]
 	}
 	migrated := false
-	observeMigration := func(progress store_sqlite.MigrationProgress) {
-		if progress.Phase == store_sqlite.MigrationStarted {
+	observeMigration := func(progress store_turso.MigrationProgress) {
+		if progress.Phase == store_turso.MigrationStarted {
 			migrated = true
 		}
 		if migrationObserver != nil {
@@ -245,39 +245,39 @@ func (r *daemonStartupReporter) heartbeat() {
 	}
 }
 
-func (r *daemonStartupReporter) ObserveMigration(progress store_sqlite.MigrationProgress) {
+func (r *daemonStartupReporter) ObserveMigration(progress store_turso.MigrationProgress) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	switch progress.Phase {
-	case store_sqlite.MigrationStarted:
+	case store_turso.MigrationStarted:
 		r.state.StartupPhase = daemon.StartupMigrating
 		r.state.MigrationVersion = progress.Version
 		r.state.MigrationName = progress.Name
 		r.state.StartupError = ""
 		r.logger.Info("daemon: schema migration starting",
 			zap.Int("version", progress.Version), zap.String("name", progress.Name))
-	case store_sqlite.MigrationFinished:
+	case store_turso.MigrationFinished:
 		r.logger.Info("daemon: schema migration complete",
 			zap.Int("version", progress.Version), zap.String("name", progress.Name),
 			zap.Duration("elapsed", progress.Elapsed))
 		// A step finishes before its transaction commits and before Open
 		// recreates indexes and stamps the schema. Keep the upgrade refusal
 		// phase until the successful builder return records StoreOpened.
-	case store_sqlite.MigrationFailed:
+	case store_turso.MigrationFailed:
 		r.logger.Error("daemon: schema migration failed",
 			zap.Int("version", progress.Version), zap.String("name", progress.Name),
 			zap.Duration("elapsed", progress.Elapsed), zap.Error(progress.Error))
 		r.state.StartupPhase = daemon.StartupFailed
 		r.state.StartupError = boundedStartupError(progress.Error)
-	case store_sqlite.MigrationBackupCreated:
+	case store_turso.MigrationBackupCreated:
 		r.logger.Info("daemon: backed up the store before its schema upgrade",
 			zap.Int("from_version", progress.Version), zap.String("backup", progress.Detail),
 			zap.Duration("elapsed", progress.Elapsed))
-	case store_sqlite.MigrationBackupKept:
+	case store_turso.MigrationBackupKept:
 		r.logger.Info("daemon: kept the existing pre-upgrade store backup",
 			zap.Int("from_version", progress.Version), zap.String("backup", progress.Detail))
-	case store_sqlite.MigrationBackupSkipped:
+	case store_turso.MigrationBackupSkipped:
 		r.logger.Warn("daemon: upgrading the store schema without a backup",
 			zap.Int("from_version", progress.Version), zap.String("reason", progress.Detail))
 	}
@@ -353,7 +353,7 @@ func boundedStartupError(err error) string {
 	// rendered from the typed fields only, never from the wrapped chain; the
 	// path is this daemon's own resolved store, the same value BackendPath
 	// records once it serves.
-	var short *store_sqlite.InsufficientUpgradeSpaceError
+	var short *store_turso.InsufficientUpgradeSpaceError
 	if errors.As(err, &short) {
 		return short.Error() + " (--backend-path starts the daemon on another volume)"
 	}
@@ -1709,7 +1709,7 @@ func reconcileFileCount(res *indexer.IndexResult) int {
 // generic, opt-in capability probe: a backend implements NeedsRebuild() bool
 // to participate. The on-disk sqlite store does — it reports true for the one
 // open in which it dropped an incompatible-schema database and recreated it
-// empty (see store_sqlite.Store.NeedsRebuild). The in-memory store does not.
+// empty (see store_turso.Store.NeedsRebuild). The in-memory store does not.
 func storeNeedsRebuild(g any) bool {
 	rb, ok := g.(interface{ NeedsRebuild() bool })
 	return ok && rb.NeedsRebuild()

@@ -10,12 +10,12 @@ import (
 
 	"github.com/zzet/gortex/internal/analysis"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 type centralityIDPresenceSpy struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	presenceReads, kindReads, fullReads int
 	fail                                error
 	cancel                              context.CancelFunc
@@ -52,7 +52,7 @@ func TestCentralityIDPresenceCSRAndPPRParity(t *testing.T) {
 	require.NotEqual(t, graph.ProvenanceWeight(resolved), graph.ProvenanceWeight(legacyOrigin))
 	g.AddEdge(resolved)
 	g.AddEdge(legacyOrigin)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.AddBatch(g.AllNodes(), g.AllEdges())
@@ -140,7 +140,7 @@ func TestCentralityIDPresenceAutoPrimaryAndSelectedFallbacks(t *testing.T) {
 func TestCentralityIDPresenceCheckedFailureNeverCachesPartialCSR(t *testing.T) {
 	for _, canceled := range []bool{false, true} {
 		t.Run(map[bool]string{false: "read-error", true: "cancel"}[canceled], func(t *testing.T) {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "presence.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = store.Close() })
 			g := walkTestGraph(t)

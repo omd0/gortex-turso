@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractFileProjectionEdgeOnlyGenerationUsesInheritedSourceAndTarget(t *testing.T) {
@@ -45,7 +45,7 @@ func TestContractFileProjectionGenerationContextRowsDoNotReplaceBase(t *testing.
 	store.AddBatch([]*graph.Node{node}, nil)
 	_, handle := beginTestGeneration(t, store, "contract-context")
 
-	require.NoError(t, handle.SetFileMasks([]store_sqlite.FileMask{{FilePath: node.FilePath, Mode: store_sqlite.OwnershipContext}}))
+	require.NoError(t, handle.SetFileMasks([]store_turso.FileMask{{FilePath: node.FilePath, Mode: store_turso.OwnershipContext}}))
 	publishTestGeneration(t, store, handle.ViewGeneration())
 	layer, err := NewGenerationLayer(handle)
 	require.NoError(t, err)

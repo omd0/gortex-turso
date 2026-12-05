@@ -16,7 +16,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 )
@@ -108,7 +108,7 @@ func TestSearchOutputsMatchGoldens(t *testing.T) {
 	// The store and engine are wired as the daemon wires them, so symbol
 	// queries rank through the store's full-text index, not the substring
 	// fallback a bare engine takes.
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "search.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "search.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	idx := indexer.New(store, testRegistry(), config.Default().Index, zap.NewNop())

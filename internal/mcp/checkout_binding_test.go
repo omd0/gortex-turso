@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -41,7 +41,7 @@ import (
 
 // freshnessWaitCheckout is the routed automatic checkout the fixture's wait
 // targets, read from the catalog the way the request path reads it.
-func freshnessWaitCheckout(t *testing.T, stack *viewStack) store_sqlite.Checkout {
+func freshnessWaitCheckout(t *testing.T, stack *viewStack) store_turso.Checkout {
 	t.Helper()
 	checkout, found, err := stack.store.Catalog().GetCheckout(context.Background(), viewTestWorktree)
 	require.NoError(t, err)

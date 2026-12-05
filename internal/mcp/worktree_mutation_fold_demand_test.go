@@ -14,7 +14,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 )
@@ -24,7 +24,7 @@ import (
 // masks, source metadata and complete input manifest; Publish seals/validates
 // each member. Every layer replaces the same accepted bytes, so the composed
 // state is exact. This is fixture setup, never completion of a pending ticket.
-func seedMutationFoldCap(t *testing.T, f *realCheckoutMutationFixture) store_sqlite.CheckoutRoute {
+func seedMutationFoldCap(t *testing.T, f *realCheckoutMutationFixture) store_turso.CheckoutRoute {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -32,7 +32,7 @@ func seedMutationFoldCap(t *testing.T, f *realCheckoutMutationFixture) store_sql
 	route, found, err := catalog.GetCheckoutRoute(ctx, f.checkoutID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, store_sqlite.RouteActive, route.State)
+	require.Equal(t, store_turso.RouteActive, route.State)
 	source, found, err := catalog.GetViewGeneration(ctx, route.DirtyGenerationID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -45,7 +45,7 @@ func seedMutationFoldCap(t *testing.T, f *realCheckoutMutationFixture) store_sql
 	require.True(t, meta.IsFull)
 	require.GreaterOrEqual(t, len(entries), 3)
 	for _, entry := range entries {
-		if entry.State == store_sqlite.InputManifestPresent && entry.Admission == store_sqlite.InputManifestAdmitted {
+		if entry.State == store_turso.InputManifestPresent && entry.Admission == store_turso.InputManifestAdmitted {
 			bytes, readErr := os.ReadFile(filepath.Join(f.worktree, filepath.FromSlash(entry.FilePath)))
 			require.NoError(t, readErr)
 			// DirtyContent/InputManifest hashes use the Git blob framing of the
@@ -59,7 +59,7 @@ func seedMutationFoldCap(t *testing.T, f *realCheckoutMutationFixture) store_sql
 	require.NoError(t, f.srv.lifecycle.Close())
 	parent := source.GenerationID
 	for depth := 2; depth <= graphview.MaxDirtyChainDepth; depth++ {
-		id, handle, beginErr := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+		id, handle, beginErr := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 			OwnerKind: source.OwnerKind, GraphID: source.GraphID, LayerID: source.LayerID,
 			CheckoutID: source.CheckoutID, GenerationKind: source.GenerationKind,
 			BaseGenerationID: parent, LowerViewFingerprint: source.LowerViewFingerprint,
@@ -141,7 +141,7 @@ func TestDefaultWorktreeMutationWaitingForRouteDoesNotBlockRequiredFold(t *testi
 		"the fresh lifecycle must own the persisted accepted route")
 	ctx := context.Background()
 	catalog := f.store.Catalog()
-	route := func() store_sqlite.CheckoutRoute {
+	route := func() store_turso.CheckoutRoute {
 		row, found, readErr := catalog.GetCheckoutRoute(ctx, f.checkoutID)
 		require.NoError(t, readErr)
 		require.True(t, found)
@@ -156,7 +156,7 @@ func TestDefaultWorktreeMutationWaitingForRouteDoesNotBlockRequiredFold(t *testi
 		require.True(t, found)
 		require.Equal(t, f.checkoutID, row.CheckoutID)
 		require.Equal(t, indexer.DirtyLayerGenerationKind, row.GenerationKind)
-		require.Contains(t, []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationSuperseded}, row.State)
+		require.Contains(t, []store_turso.ViewGenerationState{store_turso.ViewGenerationReady, store_turso.ViewGenerationSuperseded}, row.State)
 		chain = append(chain, id)
 		require.LessOrEqual(t, len(chain), graphview.MaxDirtyChainDepth)
 		id = row.BaseGenerationID
@@ -219,7 +219,7 @@ func TestDefaultWorktreeMutationWaitingForRouteDoesNotBlockRequiredFold(t *testi
 	}
 	require.Equal(t, int32(1), waitEntries.Load(), "the witnessed entry belongs to the second request")
 	pending := route()
-	require.Equal(t, store_sqlite.RoutePending, pending.State)
+	require.Equal(t, store_turso.RoutePending, pending.State)
 	require.Equal(t, capped.CommitGenerationID, pending.CommitGenerationID)
 	require.Zero(t, pending.DirtyGenerationID)
 	bytesBeforeSecond, err := os.ReadFile(filepath.Join(f.worktree, "edit.go"))

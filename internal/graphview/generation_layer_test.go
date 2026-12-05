@@ -8,13 +8,13 @@ import (
 
 	"github.com/zzet/gortex/internal/graph"
 	"github.com/zzet/gortex/internal/graph/overlaytest"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // openTestStore opens an empty database that lives for one test.
-func openTestStore(t *testing.T) *store_sqlite.Store {
+func openTestStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graphview.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graphview.sqlite"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -109,14 +109,14 @@ func (b *generationLayerBuilder) Freeze() graph.OverlayLayerReader {
 	var (
 		nodes []*graph.Node
 		metas []graph.FileMetaRow
-		masks []store_sqlite.FileMask
+		masks []store_turso.FileMask
 	)
 	for _, path := range b.order {
 		if b.deleted[path] {
-			masks = append(masks, store_sqlite.FileMask{FilePath: path, Mode: store_sqlite.OwnershipDelete})
+			masks = append(masks, store_turso.FileMask{FilePath: path, Mode: store_turso.OwnershipDelete})
 			continue
 		}
-		masks = append(masks, store_sqlite.FileMask{FilePath: path, Mode: store_sqlite.OwnershipReplace})
+		masks = append(masks, store_turso.FileMask{FilePath: path, Mode: store_turso.OwnershipReplace})
 		nodes = append(nodes, b.nodes[path]...)
 		metas = append(metas, graph.FileMetaRow{
 			FilePath: path, ContentHash: "hash/" + path, Size: 1, NodeCount: len(b.nodes[path]),
@@ -143,9 +143,9 @@ func (b *generationLayerBuilder) Freeze() graph.OverlayLayerReader {
 
 // beginTestGeneration opens a building generation and returns its id and
 // its write handle.
-func beginTestGeneration(t *testing.T, store *store_sqlite.Store, layerID string) (int64, *store_sqlite.Store) {
+func beginTestGeneration(t *testing.T, store *store_turso.Store, layerID string) (int64, *store_turso.Store) {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        testGraphID,
 		LayerID:        layerID,
@@ -162,7 +162,7 @@ func beginTestGeneration(t *testing.T, store *store_sqlite.Store, layerID string
 
 // publishTestGeneration seals a generation, which runs the same mask
 // integrity and producer checks production publishes run.
-func publishTestGeneration(t *testing.T, store *store_sqlite.Store, generationID int64) {
+func publishTestGeneration(t *testing.T, store *store_turso.Store, generationID int64) {
 	t.Helper()
 	if err := store.PublishPayloadGeneration(context.Background(), generationID, 2000); err != nil {
 		t.Fatalf("PublishPayloadGeneration(%d): %v", generationID, err)
@@ -207,13 +207,13 @@ func TestGenerationLayerEdgeSourceMarker(t *testing.T) {
 		[]*graph.Node{{ID: renamed, Kind: graph.KindFunction, Name: "Renamed", FilePath: editFile}},
 		[]*graph.Edge{{From: caller, To: renamed, Kind: graph.EdgeCalls, FilePath: depFile, Line: 9}},
 	)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: editFile, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: editFile, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}
-	if err := handle.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{
-		{SourceID: caller, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{
+		{SourceID: caller, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetEdgeSourceMasks: %v", err)
 	}
@@ -266,8 +266,8 @@ func TestGenerationLayerRemovalsAreIdentities(t *testing.T) {
 	handle.AddBatch([]*graph.Node{
 		{ID: kept, Kind: graph.KindFunction, Name: "Kept", FilePath: editFile},
 	}, nil)
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: editFile, Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{FilePath: editFile, Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks: %v", err)
 	}

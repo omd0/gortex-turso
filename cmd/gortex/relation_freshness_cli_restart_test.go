@@ -17,7 +17,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -37,7 +37,7 @@ const (
 
 // relationFreshnessCLIRestartIndexer builds the daemon's multi-repository
 // indexer and checkout lifecycle over store for the one repository at root.
-func relationFreshnessCLIRestartIndexer(t *testing.T, store *store_sqlite.Store, base, root string) (*indexer.MultiIndexer, *indexer.CheckoutLifecycle, *config.ConfigManager, *graphview.LeaseManager) {
+func relationFreshnessCLIRestartIndexer(t *testing.T, store *store_turso.Store, base, root string) (*indexer.MultiIndexer, *indexer.CheckoutLifecycle, *config.ConfigManager, *graphview.LeaseManager) {
 	t.Helper()
 	cfgPath := filepath.Join(base, "restart-config.yaml")
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
@@ -71,10 +71,10 @@ func TestRelationFreshnessCLIRestartWorker(t *testing.T) {
 		return
 	}
 	root := filepath.Join(base, "repo")
-	store, err := store_sqlite.Open(filepath.Join(base, "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "graph.sqlite"))
 	require.NoError(t, err)
 	_, lifecycle, _, _ := relationFreshnessCLIRestartIndexer(t, store, base, root)
-	registered, err := lifecycle.Register(t.Context(), config.RepoEntry{Name: "repo", Path: root}, store_sqlite.IntentSourceMCPTrack)
+	registered, err := lifecycle.Register(t.Context(), config.RepoEntry{Name: "repo", Path: root}, store_turso.IntentSourceMCPTrack)
 	require.NoError(t, err)
 	require.NoError(t, registered.CatalogErr)
 	require.NotNil(t, store.GetNode(relationFreshnessCLIRestartTarget))
@@ -156,7 +156,7 @@ func TestRelationFreshnessCLIRestart(t *testing.T) {
 	require.Equal(t, syscall.SIGKILL, status.Signal(), "a graceful exit is not a crash")
 
 	// Restart in this process on precisely the same durable store.
-	store, err := store_sqlite.Open(filepath.Join(work, "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(work, "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	after, err := os.Stat(filepath.Join(work, "graph.sqlite"))

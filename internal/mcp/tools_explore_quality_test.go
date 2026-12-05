@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search/rerank"
 )
@@ -287,7 +287,7 @@ func TestRerankExploreConceptCoveragePromotesVerifiedLiteralAcrossVector(t *test
 
 func newExploreQualityServer(t *testing.T) *Server {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
@@ -360,7 +360,7 @@ func TestHandleExploreLocalizeTerminatesEmptyResultAdvisory(t *testing.T) {
 
 func TestHandleExploreLocalizeReturnsBoundedEvidenceWhenConfidenceIsLow(t *testing.T) {
 	server := newExploreQualityServer(t)
-	store, ok := server.graph.(*store_sqlite.Store)
+	store, ok := server.graph.(*store_turso.Store)
 	require.True(t, ok)
 	require.NoError(t, store.AppendContent("demo", []graph.ContentFTSItem{{
 		NodeID: "demo/route.go::routeMessage", FilePath: "demo/route.go", Ordinal: 0,

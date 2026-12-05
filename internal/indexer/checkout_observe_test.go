@@ -15,13 +15,13 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/search"
 )
 
-func newCheckoutObservationFixture(t testing.TB) (*CheckoutLifecycle, *store_sqlite.Catalog, string, string, string, func()) {
+func newCheckoutObservationFixture(t testing.TB) (*CheckoutLifecycle, *store_turso.Catalog, string, string, string, func()) {
 	t.Helper()
 	builderIsolateGit(t)
 	dir := builderTempDir(t, "observe")
@@ -77,7 +77,7 @@ const checkoutObservationTestWorkBudget = time.Minute
 
 // Slow Git startup may outlive a request's wait budget, but retries must join
 // the same lifecycle-owned work. Only a typed pending outcome is retryable.
-func observeCheckoutUntilSettled(t testing.TB, lc *CheckoutLifecycle, path string, authorize ...func(string) error) (store_sqlite.Checkout, bool, error) {
+func observeCheckoutUntilSettled(t testing.TB, lc *CheckoutLifecycle, path string, authorize ...func(string) error) (store_turso.Checkout, bool, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), checkoutObservationTestWait)
 	defer cancel()
@@ -92,7 +92,7 @@ func observeCheckoutUntilSettled(t testing.TB, lc *CheckoutLifecycle, path strin
 		}
 		select {
 		case <-ctx.Done():
-			return store_sqlite.Checkout{}, false, ctx.Err()
+			return store_turso.Checkout{}, false, ctx.Err()
 		case <-time.After(time.Millisecond):
 		}
 	}
@@ -110,7 +110,7 @@ func TestObserveCheckoutPathDiscoversNewWorktreeWithoutTracking(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkout, found, err := observeCheckoutUntilSettled(t, lc, filepath.Join(worktree, "nested"))
-	if err != nil || !found || checkout.FamilyID != familyID || !pathkey.EqualPaths(checkout.RootPath, pathkey.CanonicalExistingRoot(worktree)) || checkout.EffectiveMode != store_sqlite.CheckoutModeAutomatic || checkout.DesiredMode != store_sqlite.CheckoutModeAutomatic {
+	if err != nil || !found || checkout.FamilyID != familyID || !pathkey.EqualPaths(checkout.RootPath, pathkey.CanonicalExistingRoot(worktree)) || checkout.EffectiveMode != store_turso.CheckoutModeAutomatic || checkout.DesiredMode != store_turso.CheckoutModeAutomatic {
 		t.Fatalf("new CWD observation: %+v found=%v error=%v", checkout, found, err)
 	}
 	graphs, err := catalog.ListDedicatedGraphs(t.Context(), familyID)
@@ -175,7 +175,7 @@ func TestObserveCheckoutPathStaleProofDuringHEADSamplingDoesNotAllocate(t *testi
 		t.Fatalf("prepare fresh proof: %+v %v", fresh, err)
 	}
 	checkout, found, err := lc.applyCheckoutObservation(t.Context(), fresh)
-	if err != nil || !found || checkout.State != store_sqlite.CheckoutStateReady || !pathkey.EqualPaths(checkout.RootPath, pathkey.CanonicalExistingRoot(worktree)) {
+	if err != nil || !found || checkout.State != store_turso.CheckoutStateReady || !pathkey.EqualPaths(checkout.RootPath, pathkey.CanonicalExistingRoot(worktree)) {
 		t.Fatalf("valid re-observation: %+v found=%v err=%v", checkout, found, err)
 	}
 }
@@ -1073,7 +1073,7 @@ func BenchmarkObserveCheckoutPath(b *testing.B) {
 			busy++
 			continue
 		}
-		if err != nil || !found || checkout.EffectiveMode != store_sqlite.CheckoutModeAutomatic {
+		if err != nil || !found || checkout.EffectiveMode != store_turso.CheckoutModeAutomatic {
 			b.Fatalf("observe: %+v found=%v err=%v", checkout, found, err)
 		}
 		successful++

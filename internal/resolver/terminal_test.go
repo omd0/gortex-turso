@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestClassifyTerminal covers the four classifier shapes: an external-receiver
@@ -237,7 +237,7 @@ func TestFullPassUnStampsRegainedCandidate(t *testing.T) {
 
 // TestReconcileTerminalStampsBulk proves the sqlite-backend bulk
 // classification path (reconcileTerminalStampsBulk, taken because
-// *store_sqlite.Store implements graph.NodeNameClassCounter) makes the
+// *store_turso.Store implements graph.NodeNameClassCounter) makes the
 // IDENTICAL decisions as the in-memory per-edge classifyTerminal path for
 // the same four shapes TestClassifyTerminal covers, plus the "stays
 // pending" quoted-include case — the stage-4 diff-validation for the SQL
@@ -246,7 +246,7 @@ func TestFullPassUnStampsRegainedCandidate(t *testing.T) {
 // (not the full ResolveAll pipeline) so an earlier compute-loop pass can
 // never resolve a fixture edge out from under the case it's meant to test.
 func TestReconcileTerminalStampsBulk(t *testing.T) {
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "bulk_term.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "bulk_term.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -325,7 +325,7 @@ func TestReconcileTerminalStampsBulk(t *testing.T) {
 // close, reopen, flag still present.
 func TestTerminalStampSQLitePersistence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "term.sqlite")
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	require.NoError(t, err)
 
 	s.AddNode(&graph.Node{ID: "pkg/a.go", Kind: graph.KindFile, FilePath: "pkg/a.go", Language: "go"})
@@ -337,7 +337,7 @@ func TestTerminalStampSQLitePersistence(t *testing.T) {
 	r.ResolveAll()
 	require.NoError(t, s.Close())
 
-	s2, err := store_sqlite.Open(path)
+	s2, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s2.Close() })
 

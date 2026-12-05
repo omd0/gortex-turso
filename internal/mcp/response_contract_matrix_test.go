@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -83,7 +83,7 @@ func TestResponseBudgetContractMatrix(t *testing.T) {
 		run(t, g, build(g))
 	})
 	t.Run("sqlite", func(t *testing.T) {
-		g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "matrix.sqlite"))
+		g, err := store_turso.Open(filepath.Join(t.TempDir(), "matrix.sqlite"))
 		require.NoError(t, err)
 		defer g.Close()
 		run(t, g, build(g))
@@ -151,7 +151,7 @@ func TestResponseLimitContractMatrix(t *testing.T) {
 		run(t, g, build(g))
 	})
 	t.Run("sqlite", func(t *testing.T) {
-		g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "matrix-limit.sqlite"))
+		g, err := store_turso.Open(filepath.Join(t.TempDir(), "matrix-limit.sqlite"))
 		require.NoError(t, err)
 		defer g.Close()
 		run(t, g, build(g))

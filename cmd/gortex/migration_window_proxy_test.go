@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -21,10 +20,11 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/platform"
 	"github.com/zzet/gortex/internal/testenv"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 const migrationProxyTestInactivity = 50 * time.Millisecond
@@ -229,12 +229,12 @@ func testMCPStartupWindow(t *testing.T, holdServing bool) {
 	t.Cleanup(func() { cfgFile, daemonBackendPath, daemonBackend = oldConfig, oldPath, oldBackend })
 	cfgFile, daemonBackendPath, daemonBackend = filepath.Join(base, "repo.yaml"), filepath.Join(base, "store.sqlite"), "sqlite"
 	require.NoError(t, os.WriteFile(cfgFile, []byte("semantic:\n  enabled: false\n"), 0o600))
-	seed, err := store_sqlite.Open(daemonBackendPath)
+	seed, err := store_turso.Open(daemonBackendPath)
 	require.NoError(t, err)
 	closeSeed := sync.OnceValue(seed.Close)
 	t.Cleanup(func() { _ = closeSeed() })
 	require.NoError(t, closeSeed())
-	db, err := sql.Open("sqlite", daemonBackendPath)
+	db, err := tursotest.Open(daemonBackendPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec("PRAGMA user_version=39")
@@ -261,9 +261,9 @@ func testMCPStartupWindow(t *testing.T, holdServing bool) {
 	}
 	built := make(chan buildResult, 1)
 	go func() {
-		state, buildErr := buildDaemonState(zap.NewNop(), func(p store_sqlite.MigrationProgress) {
+		state, buildErr := buildDaemonState(zap.NewNop(), func(p store_turso.MigrationProgress) {
 			reporter.ObserveMigration(p)
-			if p.Version == 40 && p.Phase == store_sqlite.MigrationStarted {
+			if p.Version == 40 && p.Phase == store_turso.MigrationStarted {
 				close(entered)
 				<-release
 			}

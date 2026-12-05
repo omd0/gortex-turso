@@ -1,7 +1,6 @@
 package resolver
 
 import (
-	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -9,12 +8,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 func TestPostBareAttributionCensusSQLiteDoesNotDecodeCorruptMeta(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "corrupt-meta.sqlite")
-	store, err := store_sqlite.Open(path)
+	store, err := store_turso.Open(path)
 	require.NoError(t, err)
 	store.AddEdge(&graph.Edge{
 		From: "arg", To: "unresolved::Target", Kind: graph.EdgeArgOf,
@@ -22,13 +22,13 @@ func TestPostBareAttributionCensusSQLiteDoesNotDecodeCorruptMeta(t *testing.T) {
 	})
 	require.NoError(t, store.Close())
 
-	raw, err := sql.Open("sqlite", path)
+	raw, err := tursonative.OpenDB(path, "index_method")
 	require.NoError(t, err)
 	_, err = raw.Exec("UPDATE edges SET meta = ?", []byte{0xff})
 	require.NoError(t, err)
 	require.NoError(t, raw.Close())
 
-	reopened, err := store_sqlite.Open(path)
+	reopened, err := store_turso.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = reopened.Close() })
 	census, stats := New(reopened).buildPostBareAttributionCensus(defaultAttributionCensusLimits)
@@ -40,10 +40,10 @@ func TestPostBareAttributionCensusSQLiteDoesNotDecodeCorruptMeta(t *testing.T) {
 }
 
 func TestPostBareAttributionCensusSQLiteMatchesLegacyPasses(t *testing.T) {
-	legacyStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "legacy.sqlite"))
+	legacyStore, err := store_turso.Open(filepath.Join(t.TempDir(), "legacy.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = legacyStore.Close() })
-	sharedStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "shared.sqlite"))
+	sharedStore, err := store_turso.Open(filepath.Join(t.TempDir(), "shared.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sharedStore.Close() })
 

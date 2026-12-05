@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search/trigram"
 )
@@ -47,7 +47,7 @@ func searchTextRefusalText(t *testing.T, stack *viewStack, cwd string, args map[
 // is served in permanently.
 func routeCommitOnly(t *testing.T, stack *viewStack) {
 	t.Helper()
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 }
 
 // TestCommittedTopViewRefusesTextSearchAsACapability pins the reader change at
@@ -74,7 +74,7 @@ func TestCommittedTopViewRefusesTextSearchAsACapability(t *testing.T) {
 	// The working-tree layer claims the capability the way a real coordinator's
 	// generation does. It is routed away below, which is the whole point: the
 	// claim must not survive the layer leaving the top of the stack.
-	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_sqlite.ProducerStateComplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_turso.ProducerStateComplete)
 	routeCommitOnly(t, stack)
 
 	materialized, err := stack.srv.materializer.MaterializeCheckout(context.Background(), viewTestWorktree)
@@ -146,11 +146,11 @@ func TestCommittedTreeRefusalExplainsItself(t *testing.T) {
 // whole, or the rule would refuse every live routed search.
 func TestRoutedWorkingCopyStillServesTextSearchCompletely(t *testing.T) {
 	stack := newViewStack(t)
-	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_sqlite.ProducerStateComplete)
+	stack.declareProducer(t, stack.dirty, graphview.CapSearchText, store_turso.ProducerStateComplete)
 	// A withdrawal on the layer BELOW the working copy, which is what the
 	// producers deliberately do not write and what the union would have
 	// worst-cased into a refusal.
-	stack.declareProducer(t, stack.commit, graphview.CapSearchText, store_sqlite.ProducerStateUnavailable)
+	stack.declareProducer(t, stack.commit, graphview.CapSearchText, store_turso.ProducerStateUnavailable)
 
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol",
 		map[string]any{requiredCapabilitiesArgName: string(graphview.CapSearchText)},

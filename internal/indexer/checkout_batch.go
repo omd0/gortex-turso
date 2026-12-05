@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -197,7 +197,7 @@ func (m *CheckoutMutation) PrepareRecovery(ctx context.Context) error {
 		return err
 	}
 	m.refreshReserved = true
-	if m.route.State == store_sqlite.RouteActive {
+	if m.route.State == store_turso.RouteActive {
 		withdrawn := c.holdWithdrawnDirty(ctx, m.route)
 		if err := c.clearDirtySlot(ctx, &m.route); err != nil {
 			c.releaseCheckoutRefreshReservation()

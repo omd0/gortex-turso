@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The whole-graph attribution tail is the pass issue #651 misplanned: the Go
@@ -20,7 +20,7 @@ import (
 // this pass many times over the life of a store that keeps growing, so it is
 // the natural place to notice that the statistics no longer describe it.
 func TestResolveAll_RefreshesStalePlannerStatsBeforeAttribution(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "planner-stats.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "planner-stats.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -88,7 +88,7 @@ func TestResolveAll_RefreshesStalePlannerStatsBeforeAttribution(t *testing.T) {
 	// The resolve clears the verdict it READ, and the rules stop at the first
 	// hit, so a fixture that outgrew both relations is left owing the edges
 	// family one more boundary: each growth anchor moves only on its own
-	// family's completed pass (store_sqlite.plannerStatsBaseline). That residue
+	// family's completed pass (store_turso.plannerStatsBaseline). That residue
 	// is the mechanism working — what must not happen is a store that never
 	// settles, which is what this bounded loop asserts.
 	for pass := 1; after.Stale; pass++ {

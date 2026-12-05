@@ -8,7 +8,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/pathkey"
 )
 
@@ -33,8 +33,8 @@ func (mi *MultiIndexer) ResolveConfiguredRepos(ctx context.Context, entries []co
 			owners[prefix] = meta.RootPath
 		}
 	}
-	var catalog *store_sqlite.Catalog
-	if provider, ok := mi.graph.(interface{ Catalog() *store_sqlite.Catalog }); ok {
+	var catalog *store_turso.Catalog
+	if provider, ok := mi.graph.(interface{ Catalog() *store_turso.Catalog }); ok {
 		catalog = provider.Catalog()
 	}
 	type registeredRoot struct{ root, prefix string }
@@ -174,7 +174,7 @@ func (mi *MultiIndexer) configuredPrefixCollisionBefore(ctx context.Context, pre
 		if !configured {
 			return nil // live ownership is checked separately at admission
 		}
-	} else if provider, ok := mi.graph.(interface{ Catalog() *store_sqlite.Catalog }); ok && provider.Catalog() != nil {
+	} else if provider, ok := mi.graph.(interface{ Catalog() *store_turso.Catalog }); ok && provider.Catalog() != nil {
 		catalog := provider.Catalog()
 		binding, found, err := catalog.GetDedicatedGraph(budget, GraphIDFor(prefix))
 		if err != nil {

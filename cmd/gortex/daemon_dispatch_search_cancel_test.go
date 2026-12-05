@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -28,7 +28,7 @@ import (
 // so the test proves admission recovery independently of SQLite interruption.
 // This is an owned six-prefix fixture, not reference-corpus load evidence.
 type heldDispatchFTSStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	once     sync.Once
 	started  chan context.Context
 	release  <-chan struct{}
@@ -54,7 +54,7 @@ func TestDaemonCancelledSearchOnSixRepoFTSReturnsCapacityWithin100ms(t *testing.
 	t.Setenv("GORTEX_QUERY_LOG_DISABLE", "1")
 	t.Setenv("GORTEX_TOOLS", "full")
 	t.Setenv("GORTEX_TOOLS_MODE", "hide")
-	store, err := store_sqlite.Open(filepath.Join(home, "six.sqlite"))
+	store, err := store_turso.Open(filepath.Join(home, "six.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	var nodes []*graph.Node

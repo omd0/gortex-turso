@@ -7,12 +7,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 func TestSourceMutationWriteIntentRestoresAdmissionAndCancelsWait(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "intent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	start := func(ctx context.Context) (context.Context, *sourceMutationWriteIntent) {
@@ -52,7 +52,7 @@ func TestSourceMutationWriteIntentRestoresAdmissionAndCancelsWait(t *testing.T) 
 }
 
 func TestSelectedCheckoutSourceMutationStillAnnouncesStoreIntent(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "checkout-intent.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "checkout-intent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	srv, root := setupTestServer(t)

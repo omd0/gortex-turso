@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -30,24 +30,24 @@ func TestWarmupPrefixCollisionPrefersPublishedCatalogOwner(t *testing.T) {
 				require.NoError(t, os.MkdirAll(path, 0o755))
 				require.NoError(t, os.WriteFile(filepath.Join(path, "main.go"), []byte("package a\nfunc A() {}\n"), 0o644))
 			}
-			g, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+			g, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, g.Close()) })
 			catalog := g.Catalog()
-			require.NoError(t, catalog.UpsertRepositoryFamily(t.Context(), store_sqlite.RepositoryFamily{
+			require.NoError(t, catalog.UpsertRepositoryFamily(t.Context(), store_turso.RepositoryFamily{
 				FamilyID: "family", CommonDirIdentity: filepath.Join(owner, ".git"), State: "family_ready",
 			}))
-			require.NoError(t, catalog.UpsertCheckout(t.Context(), store_sqlite.Checkout{
+			require.NoError(t, catalog.UpsertCheckout(t.Context(), store_turso.Checkout{
 				CheckoutID: "owner", Incarnation: "one", FamilyID: "family", RootPath: owner,
-				GitDir: filepath.Join(owner, ".git"), AdminName: "main", State: store_sqlite.CheckoutStateReady,
-				DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+				GitDir: filepath.Join(owner, ".git"), AdminName: "main", State: store_turso.CheckoutStateReady,
+				DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 			}))
-			binding := store_sqlite.DedicatedGraph{GraphID: indexer.GraphIDFor("src"), OwnerCheckoutID: "owner",
+			binding := store_turso.DedicatedGraph{GraphID: indexer.GraphIDFor("src"), OwnerCheckoutID: "owner",
 				FamilyID: "family", RepoPrefix: "src", IsPrimaryBase: true, State: "graph_ready"}
 			require.NoError(t, catalog.UpsertDedicatedGraph(t.Context(), binding))
-			_, err = catalog.AcquireDedicatedBaseAuthority(t.Context(), store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+			_, err = catalog.AcquireDedicatedBaseAuthority(t.Context(), store_turso.AcquireDedicatedBaseAuthorityRequest{
 				GraphID: binding.GraphID,
-				Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: "owner", Incarnation: "one"},
+				Owner:   store_turso.DedicatedBaseOwner{CheckoutID: "owner", Incarnation: "one"},
 				Token:   "warmup-owner",
 			})
 			require.NoError(t, err)

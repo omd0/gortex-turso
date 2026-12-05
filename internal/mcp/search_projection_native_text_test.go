@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/reach"
@@ -37,7 +37,7 @@ func TestSearchTextFindsNewTrigramOnFirstLocalACKBeforeBasePublication(t *testin
 	require.NoError(t, os.WriteFile(path, original, 0o600))
 	stamp, err := os.Stat(path)
 	require.NoError(t, err)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "native.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "native.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := indexer.New(store, testRegistry(), config.Default().Index, zap.NewNop())

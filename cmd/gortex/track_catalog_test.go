@@ -17,7 +17,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -42,7 +42,7 @@ func startCatalogTrackDaemonWithLogger(t *testing.T, entries, loaded []config.Re
 	require.NoError(t, err)
 	gc.Repos = entries
 	require.NoError(t, gc.Save())
-	store, err := store_sqlite.Open(filepath.Join(dir, "catalog.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "catalog.sqlite"))
 	require.NoError(t, err)
 	reg := parser.NewRegistry()
 	languages.RegisterAll(reg)

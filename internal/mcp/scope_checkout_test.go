@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The scope half of the routed-view fixture. newViewStack registers a worktree
@@ -116,7 +116,7 @@ func TestAutomaticCheckoutScope_UnknownCWDStaysUnresolved(t *testing.T) {
 func TestAutomaticCheckoutScope_OnlyLiveAutomaticCheckoutsBind(t *testing.T) {
 	t.Run("a checkout that is not live falls back to unresolved", func(t *testing.T) {
 		v := newViewStack(t)
-		v.setWorktreeState(t, store_sqlite.CheckoutStateUnavailable)
+		v.setWorktreeState(t, store_turso.CheckoutStateUnavailable)
 
 		ws, _, bound := v.srv.sessionScope(sessionCtx("s-unavailable", v.worktreeRoot))
 		require.True(t, bound)
@@ -148,7 +148,7 @@ func TestAutomaticCheckoutScope_CachedAndInvalidated(t *testing.T) {
 	require.True(t, bound)
 	require.Equal(t, "main-ws", ws)
 
-	v.setWorktreeState(t, store_sqlite.CheckoutStateUnavailable)
+	v.setWorktreeState(t, store_turso.CheckoutStateUnavailable)
 	ws, _, _ = v.srv.sessionScope(ctx)
 	assert.Equal(t, "main-ws", ws, "precondition: the binding is cached, not re-read per call")
 
@@ -160,7 +160,7 @@ func TestAutomaticCheckoutScope_CachedAndInvalidated(t *testing.T) {
 
 	// And the reverse direction: a session that bound blind sees the
 	// checkout once it exists again.
-	v.setWorktreeState(t, store_sqlite.CheckoutStateReady)
+	v.setWorktreeState(t, store_turso.CheckoutStateReady)
 	ws, _, _ = v.srv.sessionScope(ctx)
 	require.Contains(t, ws, unresolvedWorkspacePrefix, "precondition: still cached")
 	v.srv.InvalidateSessionScopes()

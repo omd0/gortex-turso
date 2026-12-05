@@ -2,7 +2,6 @@ package indexer
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -18,11 +17,12 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/testdsn"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // privateGitIdentityEnv gives a fixture's git subprocess an author and
@@ -106,22 +106,22 @@ func privateDedicatedBuilderFixtureWithRegistry(t testing.TB, registry *parser.R
 		StorePath: storePath, RootPath: root, RepoPrefix: "private-dedicated", WorkspaceID: "private-workspace", ProjectID: "private-project",
 	}
 	catalog := store.Catalog()
-	family := store_sqlite.RepositoryFamily{FamilyID: "private-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
+	family := store_turso.RepositoryFamily{FamilyID: "private-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
 	if err := catalog.UpsertRepositoryFamily(ctx, family); err != nil {
 		t.Fatal(err)
 	}
-	owner := store_sqlite.Checkout{
+	owner := store_turso.Checkout{
 		CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation", FamilyID: family.FamilyID,
-		RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_sqlite.CheckoutStateReady,
-		DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_turso.CheckoutStateReady,
+		DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadTree: tree, HeadCommit: commit,
 	}
 	if err := catalog.UpsertCheckout(ctx, owner); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID: request.Identity.GraphID, OwnerCheckoutID: owner.CheckoutID, RepoPrefix: request.RepoPrefix,
-		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_sqlite.DedicatedGraphReady,
+		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_turso.DedicatedGraphReady,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,22 +204,22 @@ func BenchmarkPrivateDedicatedSnapshotPlan(b *testing.B) {
 	}
 }
 
-func privateClaimedDedicatedFixture(t testing.TB) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_sqlite.DedicatedBaseBuildClaim) {
+func privateClaimedDedicatedFixture(t testing.TB) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_turso.DedicatedBaseBuildClaim) {
 	t.Helper()
 	builder, request, _ := privateDedicatedBuilderFixture(t)
 	ctx := context.Background()
 	// Production Open must install the publication schema; do not create it in this fixture.
 	catalog := builder.Store.Catalog()
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: request.Identity.GraphID,
-		Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
+		Owner:   store_turso.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
 		Token:   "private-authority-one",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
-		Authority: authority, Identity: store_sqlite.DedicatedBaseIdentity{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
+		Authority: authority, Identity: store_turso.DedicatedBaseIdentity{
 			TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
 			ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion,
 		},
@@ -227,7 +227,7 @@ func privateClaimedDedicatedFixture(t testing.TB) (*SparseGenerationBuilder, ded
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "private-attempt-one", ProvenanceCommitOID: request.Identity.ProvenanceCommitOID, CreatedAt: 1,
 	})
 	if err != nil || claim.GenerationID <= 0 || claim.Status != "allocated" {
@@ -244,7 +244,7 @@ func BenchmarkPrivateClaimedDedicatedReadyCycle(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		b.Fatal(err)
 	}
 	check, err := installDedicatedWriteAudit(ctx, builder.Store, request.StorePath)
@@ -254,11 +254,11 @@ func BenchmarkPrivateClaimedDedicatedReadyCycle(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: claim.Desire.Authority, ExpectedDesiredEpoch: claim.Desire.Epoch, Identity: claim.Desire.Identity})
+		desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: claim.Desire.Authority, ExpectedDesiredEpoch: claim.Desire.Epoch, Identity: claim.Desire.Identity})
 		if err != nil {
 			b.Fatal(err)
 		}
-		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, ExpectedActiveGenerationID: id, AttemptToken: "not-used"})
+		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, ExpectedActiveGenerationID: id, AttemptToken: "not-used"})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -266,7 +266,7 @@ func BenchmarkPrivateClaimedDedicatedReadyCycle(b *testing.B) {
 		if err != nil || got != id || !report.Coalesced {
 			b.Fatalf("ready cycle: id=%d report=%+v err=%v", got, report, err)
 		}
-		adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: ready})
+		adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: ready})
 		if err != nil || !adoption.AlreadyAdopted {
 			b.Fatalf("repeat adoption: %+v %v", adoption, err)
 		}
@@ -281,7 +281,7 @@ func TestPrivateClaimedDedicatedBaseLifecycle(t *testing.T) {
 	builder, request, claim := privateClaimedDedicatedFixture(t)
 	ctx := context.Background()
 	catalog := builder.Store.Catalog()
-	joined, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	joined, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: claim.Desire, AttemptToken: "different-caller-token",
 	})
 	if err != nil || joined.GenerationID != claim.GenerationID || joined.AttemptToken != claim.AttemptToken || joined.Status != "building" {
@@ -305,11 +305,11 @@ func TestPrivateClaimedDedicatedBaseLifecycle(t *testing.T) {
 	if err != nil || !found || dedicated.ActiveGenerationID != 0 {
 		t.Fatalf("builder adopted candidate: %+v %v", dedicated, err)
 	}
-	adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim})
+	adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim})
 	if err != nil || adoption.GenerationID != id || adoption.AlreadyAdopted {
 		t.Fatalf("adopt=%+v err=%v", adoption, err)
 	}
-	ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: claim.Desire, ExpectedActiveGenerationID: id, AttemptToken: "unused-ready-token",
 	})
 	if err != nil || ready.GenerationID != id || ready.Status != "ready" || !ready.AlreadyAdopted {
@@ -321,11 +321,11 @@ func TestPrivateClaimedDedicatedBaseLifecycle(t *testing.T) {
 	if err != nil || readyID != id || !readyReport.Coalesced {
 		t.Fatalf("ready build: id=%d report=%+v err=%v", readyID, readyReport, err)
 	}
-	again, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: ready})
+	again, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: ready})
 	if err != nil || !again.AlreadyAdopted {
 		t.Fatalf("idempotent adopt=%+v err=%v", again, err)
 	}
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{{RepoPrefix: request.RepoPrefix, FilePath: request.RepoPrefix + "/base.go", Mode: store_sqlite.OwnershipDelete}}); !errors.Is(err, store_sqlite.ErrPayloadGenerationSealed) {
+	if err := handle.SetFileMasks([]store_turso.FileMask{{RepoPrefix: request.RepoPrefix, FilePath: request.RepoPrefix + "/base.go", Mode: store_turso.OwnershipDelete}}); !errors.Is(err, store_turso.ErrPayloadGenerationSealed) {
 		t.Fatalf("ready reuse reopened immutable payload: %v", err)
 	}
 	if len(builder.Store.AllNodes()) != 0 {
@@ -344,7 +344,7 @@ func TestPrivateClaimedDedicatedBaseReadyCyclesDoNotWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatal(err)
 	}
 	check, err := installDedicatedWriteAudit(ctx, builder.Store, request.StorePath)
@@ -352,11 +352,11 @@ func TestPrivateClaimedDedicatedBaseReadyCyclesDoNotWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 10 {
-		desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{Authority: claim.Desire.Authority, ExpectedDesiredEpoch: claim.Desire.Epoch, Identity: claim.Desire.Identity})
+		desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{Authority: claim.Desire.Authority, ExpectedDesiredEpoch: claim.Desire.Epoch, Identity: claim.Desire.Identity})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: desire, ExpectedActiveGenerationID: id, AttemptToken: "not-used"})
+		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: desire, ExpectedActiveGenerationID: id, AttemptToken: "not-used"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -365,7 +365,7 @@ func TestPrivateClaimedDedicatedBaseReadyCyclesDoNotWrite(t *testing.T) {
 		if err != nil || got != id || !report.Coalesced {
 			t.Fatalf("ready cycle: id=%d report=%+v err=%v", got, report, err)
 		}
-		adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: ready})
+		adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: ready})
 		if err != nil || !adoption.AlreadyAdopted {
 			t.Fatalf("repeat adoption: %+v %v", adoption, err)
 		}
@@ -440,15 +440,15 @@ func TestPrivateClaimedDedicatedBaseStaleDesireRejectsReadyCandidate(t *testing.
 	}
 	changed := claim.Desire.Identity
 	changed.ConfigHash += "-changed"
-	if _, err := builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	if _, err := builder.Store.Catalog().RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: claim.Desire.Authority, ExpectedDesiredEpoch: claim.Desire.Epoch, Identity: changed,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := builder.BuildClaimedDedicatedBase(ctx, build); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, _, err := builder.BuildClaimedDedicatedBase(ctx, build); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale ready build: %v", err)
 	}
-	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		t.Fatalf("stale ready adoption: %v", err)
 	}
 }
@@ -456,7 +456,7 @@ func TestPrivateClaimedDedicatedBaseStaleDesireRejectsReadyCandidate(t *testing.
 func TestPrivateClaimedDedicatedBaseConcurrentOnePhysicalBuild(t *testing.T) {
 	builder, request, claim := privateClaimedDedicatedFixture(t)
 	ctx := context.Background()
-	second, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: claim.Desire, AttemptToken: "second-caller"})
+	second, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: claim.Desire, AttemptToken: "second-caller"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +466,7 @@ func TestPrivateClaimedDedicatedBaseConcurrentOnePhysicalBuild(t *testing.T) {
 		err    error
 	}
 	results := make(chan result, 2)
-	for _, c := range []store_sqlite.DedicatedBaseBuildClaim{claim, second} {
+	for _, c := range []store_turso.DedicatedBaseBuildClaim{claim, second} {
 		go func() {
 			id, report, err := builder.BuildClaimedDedicatedBase(ctx, ClaimedDedicatedBaseRequest{Claim: c, RootPath: request.RootPath})
 			results <- result{id, report, err}
@@ -569,7 +569,7 @@ func TestPrivateReservedGenerationRefreshedClaimSkipsReadyPayload(t *testing.T) 
 	if _, _, err := builder.BuildClaimedDedicatedBase(ctx, ClaimedDedicatedBaseRequest{Claim: claim, RootPath: request.RootPath}); err != nil {
 		t.Fatal(err)
 	}
-	validated, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{Desire: claim.Desire, AttemptToken: claim.AttemptToken})
+	validated, err := builder.Store.Catalog().ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{Desire: claim.Desire, AttemptToken: claim.AttemptToken})
 	if err != nil || validated.Status != "ready" {
 		t.Fatalf("refreshed claim=%+v err=%v", validated, err)
 	}
@@ -683,15 +683,15 @@ func TestClaimedDedicatedBaseRejectsInvalidRequestsWithoutWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	row, found, err := builder.Store.Catalog().GetViewGeneration(ctx, claim.GenerationID)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationBuilding {
+	if err != nil || !found || row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("invalid requests changed reserved generation: row=%+v found=%v err=%v", row, found, err)
 	}
 }
 
 // installDedicatedWriteAudit instruments only a test-owned database. Keeping
 // this in the indexer test package avoids exporting production-only test hooks
-// from store_sqlite. All DDL commits before the measured interval starts.
-func installDedicatedWriteAudit(ctx context.Context, store *store_sqlite.Store, path string) (func() error, error) {
+// from store_turso. All DDL commits before the measured interval starts.
+func installDedicatedWriteAudit(ctx context.Context, store *store_turso.Store, path string) (func() error, error) {
 	// The preceding full build scheduled its planner-statistics work before
 	// returning. Join that owed work before this second connection's DDL tries
 	// to take the writer lock; a quiet WAL sample alone cannot prove the lane
@@ -699,7 +699,7 @@ func installDedicatedWriteAudit(ctx context.Context, store *store_sqlite.Store, 
 	if err := store.AwaitMaintenanceIdle(ctx); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := tursotest.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +739,7 @@ func installDedicatedWriteAudit(ctx context.Context, store *store_sqlite.Store, 
 		return nil, err
 	}
 	return func() error {
-		probe, err := sql.Open("sqlite", testdsn.FileURI(path, "mode=ro"))
+		probe, err := tursotest.Open(testdsn.FileURI(path, "mode=ro"))
 		if err != nil {
 			return err
 		}
@@ -783,7 +783,7 @@ func TestClaimedDedicatedBaseMaterializesWithoutMutableRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatal(err)
 	}
 	materializer := &graphview.Materializer{
@@ -858,39 +858,39 @@ func TestPrivateEmptyCommittedDedicatedBaseAcceptance(t *testing.T) {
 	const graphID = "private-empty-graph"
 	const checkoutID = "private-empty-owner"
 	const incarnation = "private-empty-incarnation"
-	family := store_sqlite.RepositoryFamily{FamilyID: "private-empty-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
+	family := store_turso.RepositoryFamily{FamilyID: "private-empty-family", CommonDirIdentity: filepath.Join(root, ".git"), State: "active"}
 	if err := catalog.UpsertRepositoryFamily(ctx, family); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID: checkoutID, Incarnation: incarnation, FamilyID: family.FamilyID,
-		RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_sqlite.CheckoutStateReady,
-		DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		RootPath: root, GitDir: family.CommonDirIdentity, AdminName: "main", State: store_turso.CheckoutStateReady,
+		DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated,
 		HeadTree: tree, HeadCommit: commit,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID: graphID, OwnerCheckoutID: checkoutID, RepoPrefix: prefix,
-		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_sqlite.DedicatedGraphReady,
+		FamilyID: family.FamilyID, IsPrimaryBase: true, State: store_turso.DedicatedGraphReady,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
-		GraphID: graphID, Owner: store_sqlite.DedicatedBaseOwner{CheckoutID: checkoutID, Incarnation: incarnation}, Token: "private-empty-authority",
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
+		GraphID: graphID, Owner: store_turso.DedicatedBaseOwner{CheckoutID: checkoutID, Incarnation: incarnation}, Token: "private-empty-authority",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
-		Authority: authority, Identity: store_sqlite.DedicatedBaseIdentity{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
+		Authority: authority, Identity: store_turso.DedicatedBaseIdentity{
 			TreeOID: tree, ConfigHash: "private-empty-config", ExtractorVersions: "private-empty-extractor", ResolverVersion: "private-empty-resolver",
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "private-empty-attempt", ProvenanceCommitOID: commit, CreatedAt: 1,
 	})
 	if err != nil || claim.GenerationID <= 0 || claim.Status != "allocated" {
@@ -920,14 +920,14 @@ func TestPrivateEmptyCommittedDedicatedBaseAcceptance(t *testing.T) {
 		t.Fatalf("physical publication checks=%d, want one", publicationChecks)
 	}
 	row, found, err := catalog.GetViewGeneration(ctx, id)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationReady || row.TreeOID != tree || row.BaseGenerationID != 0 {
+	if err != nil || !found || row.State != store_turso.ViewGenerationReady || row.TreeOID != tree || row.BaseGenerationID != 0 {
 		t.Fatalf("empty candidate not ready with exact identity: %+v found=%v err=%v", row, found, err)
 	}
 	before, found, err := catalog.GetDedicatedGraph(ctx, graphID)
 	if err != nil || !found || before.ActiveGenerationID != 0 {
 		t.Fatalf("builder adopted before explicit guard: %+v found=%v err=%v", before, found, err)
 	}
-	adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim})
+	adoption, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim})
 	if err != nil || adoption.GenerationID != id || adoption.AlreadyAdopted {
 		t.Fatalf("empty candidate adoption=%+v err=%v", adoption, err)
 	}
@@ -964,13 +964,13 @@ func TestPrivateEmptyCommittedDedicatedBaseAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	for cycle := range 3 {
-		unchanged, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+		unchanged, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 			Authority: authority, ExpectedDesiredEpoch: desire.Epoch, Identity: desire.Identity,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+		ready, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 			Desire: unchanged, ExpectedActiveGenerationID: id, AttemptToken: fmt.Sprintf("unused-empty-%d", cycle),
 		})
 		if err != nil || ready.Status != "ready" || !ready.AlreadyAdopted {
@@ -987,7 +987,7 @@ func TestPrivateEmptyCommittedDedicatedBaseAcceptance(t *testing.T) {
 		if err != nil || got != id || !reused.Coalesced || publicationChecks != 1 {
 			t.Fatalf("empty ready reuse: id=%d report=%+v physical_checks=%d err=%v", got, reused, publicationChecks, err)
 		}
-		again, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: ready})
+		again, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: ready})
 		if err != nil || !again.AlreadyAdopted {
 			t.Fatalf("empty ready adoption=%+v err=%v", again, err)
 		}

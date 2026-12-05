@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 	"go.uber.org/zap"
 )
@@ -217,7 +217,7 @@ environ:
 // This verified fixture invokes public TrackRepoCtx directly. It does not
 // Register/activate/untrack a checkout or claim watcher, second-dedup Close, or
 // exact parser-pass coverage. Only the isolated child calls it.
-func trackRepoCtxRuntimeFixture(tb testing.TB) (*SharedServer, *store_sqlite.Store, config.RepoEntry) {
+func trackRepoCtxRuntimeFixture(tb testing.TB) (*SharedServer, *store_turso.Store, config.RepoEntry) {
 	tb.Helper()
 	isolation := os.Getenv("GORTEX_TEST_ISOLATION_ROOT")
 	if isolation == "" || !filepath.IsAbs(isolation) {
@@ -297,9 +297,9 @@ func trackRepoCtxRuntimeFixture(tb testing.TB) (*SharedServer, *store_sqlite.Sto
 	} else if !os.IsNotExist(err) {
 		tb.Fatal(err)
 	}
-	graphPath := filepath.Join(root, "graph.sqlite")
+	graphPath := filepath.Join(root, "graph.turso")
 	srv, err := NewSharedServer(SharedServerConfig{
-		Lifecycle: LifecycleDaemon, Backend: "sqlite", BackendPath: graphPath,
+		Lifecycle: LifecycleDaemon, Backend: "turso", BackendPath: graphPath,
 		Index: root, Config: conf, Global: privateGlobal,
 		Logger: zap.NewNop(), Version: "isolated-track-split",
 		Embedder:    EmbedderRequest{FlagChanged: true, FlagEnabled: false},
@@ -336,7 +336,7 @@ func trackRepoCtxRuntimeFixture(tb testing.TB) (*SharedServer, *store_sqlite.Sto
 	if srv.LSPRouter != nil || srv.ResolverLSPRegistry != nil || srv.Indexer.SemanticManager() != nil {
 		tb.Fatal("disabled semantic providers were unexpectedly constructed")
 	}
-	store, ok := srv.Graph.(*store_sqlite.Store)
+	store, ok := srv.Graph.(*store_turso.Store)
 	if !ok {
 		tb.Fatalf("actual private graph has unexpected backend %T", srv.Graph)
 	}

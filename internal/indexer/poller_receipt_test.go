@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type pollerReceiptPageCall struct {
@@ -139,7 +139,7 @@ func TestPollerDetectsSameMtimeSameSizeEditFromSQLiteReceipt(t *testing.T) {
 	require.Len(t, afterSource, len(beforeSource))
 	require.NoError(t, os.WriteFile(path, []byte(beforeSource), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newTestIndexer(store)
@@ -394,7 +394,7 @@ func TestSetFileMtimesDoesNotClaimDurableSidecarRepair(t *testing.T) {
 func TestAuthoritativeFullIndexRepairsMtimeSidecar(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package p\n"), 0o644))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newTestIndexer(store)

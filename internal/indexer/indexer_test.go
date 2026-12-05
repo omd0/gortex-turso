@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 )
@@ -75,9 +75,9 @@ func newTestIndexer(g graph.Store) *Indexer {
 
 // newFTSStore opens a throwaway sqlite store — the only Store that carries a
 // native symbol FTS, and the one production always runs on.
-func newFTSStore(t *testing.T) *store_sqlite.Store {
+func newFTSStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store
@@ -97,7 +97,7 @@ func newFTSIndexer(
 	reg *parser.Registry,
 	cfg config.IndexConfig,
 	prepare ...func(*Indexer),
-) (*Indexer, *store_sqlite.Store) {
+) (*Indexer, *store_turso.Store) {
 	t.Helper()
 	store := newFTSStore(t)
 	idx := New(store, reg, cfg, zap.NewNop())
@@ -114,7 +114,7 @@ func newFTSIndexer(
 // something. An empty corpus satisfies every "must NOT be searchable"
 // assertion for the wrong reason and turns the whole fixture into a silent
 // pass, so no search test may run without this gate.
-func requireSymbolFTS(t *testing.T, store *store_sqlite.Store) {
+func requireSymbolFTS(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	count, err := store.SymbolFTSCount()
 	require.NoError(t, err)

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestGenerationLayerIdentityBoundedAdjacencyMatchesOwnership(t *testing.T) {
@@ -27,7 +27,7 @@ func TestGenerationLayerIdentityBoundedAdjacencyMatchesOwnership(t *testing.T) {
 			}
 			setExplicitMaskFixtureRow(t, f, f.id, kind)
 			if tc.outgoing && !tc.legacy {
-				if err := f.upper.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{{SourceID: f.id, Mode: store_sqlite.OwnershipReplace}}); err != nil {
+				if err := f.upper.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{{SourceID: f.id, Mode: store_turso.OwnershipReplace}}); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
@@ -60,7 +60,7 @@ func TestContractFillTurnEngineReleasesOnSecondChunkDemandOrCancel(t *testing.T)
 				Config: f.options.Config, Yield: f.options.Yield, LinkedInputs: ownedInputs,
 				LinkedPolicy: ContractLinkedIdle, Now: now, ScratchParent: t.TempDir(),
 				Demand: func() (bool, uint64) { return false, calls.Load() },
-				RetireReservation: func(ctx context.Context, catalog *store_sqlite.Store, generation int64, inUse func(int64) bool) error {
+				RetireReservation: func(ctx context.Context, catalog *store_turso.Store, generation int64, inUse func(int64) bool) error {
 					retired.Add(1)
 					return catalog.RetirePayloadGeneration(ctx, generation, inUse)
 				},

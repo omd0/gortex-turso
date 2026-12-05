@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -24,7 +24,7 @@ var errFTSLifecycleBatch = errors.New("injected FTS batch failure")
 var errFTSLifecycleFinalize = errors.New("injected FTS finalization failure")
 
 type ftsLifecycleProbeStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	replaceCalls int
 	markerCalls  int
 	resetCalls   int
@@ -358,9 +358,9 @@ func PoniesFirst() int { return 11 }
 	}
 }
 
-func openFTSLifecycleStore(t *testing.T) *store_sqlite.Store {
+func openFTSLifecycleStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fts-lifecycle.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fts-lifecycle.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return store

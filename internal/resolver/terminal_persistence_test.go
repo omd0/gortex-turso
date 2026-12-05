@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func seedTerminalPersistenceFixture(store graph.Store) {
@@ -83,7 +83,7 @@ func TestReconcileTerminalStampPersistenceGraphSQLiteParity(t *testing.T) {
 		{
 			name: "sqlite",
 			open: func(t *testing.T) graph.Store {
-				store, err := store_sqlite.Open(":memory:")
+				store, err := store_turso.Open(":memory:")
 				if err != nil {
 					t.Fatalf("Open(:memory:): %v", err)
 				}

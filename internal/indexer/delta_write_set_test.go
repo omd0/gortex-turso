@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/parser"
 )
@@ -165,7 +165,7 @@ func deltaWriteSetStoreBytes(t *testing.T, storePath string) int64 {
 
 // deltaWriteSetPayloadPaths is the payload census for one generation: every
 // path it physically carries a node, an edge or a files-inventory row at.
-func deltaWriteSetPayloadPaths(t *testing.T, store *store_sqlite.Store, repoPrefix string, generationID int64) []string {
+func deltaWriteSetPayloadPaths(t *testing.T, store *store_turso.Store, repoPrefix string, generationID int64) []string {
 	t.Helper()
 	handle := store.AtGeneration(generationID)
 	seen := map[string]struct{}{}
@@ -199,7 +199,7 @@ func deltaWriteSetPayloadPaths(t *testing.T, store *store_sqlite.Store, repoPref
 type deltaWriteSetFixture struct {
 	builder   *SparseGenerationBuilder
 	request   dedicatedBuilderFixtureRequest
-	baseClaim store_sqlite.DedicatedBaseBuildClaim
+	baseClaim store_turso.DedicatedBaseBuildClaim
 	baseID    int64
 	base      LayerBase
 	git       func(...string) string
@@ -222,23 +222,23 @@ func newDeltaWriteSetFixtureWithRegistry(t testing.TB, tree map[string]string, r
 	request.Identity.ProvenanceCommitOID = git("rev-parse", "HEAD")
 
 	catalog := builder.Store.Catalog()
-	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_sqlite.AcquireDedicatedBaseAuthorityRequest{
+	authority, err := catalog.AcquireDedicatedBaseAuthority(ctx, store_turso.AcquireDedicatedBaseAuthorityRequest{
 		GraphID: request.Identity.GraphID,
-		Owner:   store_sqlite.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
+		Owner:   store_turso.DedicatedBaseOwner{CheckoutID: request.Identity.CheckoutID, Incarnation: "private-incarnation"},
 		Token:   "delta-write-set-authority",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: authority,
-		Identity: store_sqlite.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
+		Identity: store_turso.DedicatedBaseIdentity{TreeOID: request.Identity.TreeOID, ConfigHash: request.Identity.ConfigHash,
 			ExtractorVersions: request.Identity.ExtractorVersions, ResolverVersion: request.Identity.ResolverVersion},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, AttemptToken: "delta-write-set-full", CreatedAt: 1,
 	})
 	if err != nil {
@@ -250,7 +250,7 @@ func newDeltaWriteSetFixtureWithRegistry(t testing.TB, tree map[string]string, r
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
+	if _, err := catalog.AdoptDedicatedBaseGeneration(ctx, store_turso.AdoptDedicatedBaseGenerationRequest{Claim: claim}); err != nil {
 		t.Fatal(err)
 	}
 	materializer := &graphview.Materializer{Store: builder.Store, Catalog: catalog,
@@ -287,13 +287,13 @@ func (f deltaWriteSetFixture) advance(t *testing.T, tree map[string]string) (int
 	}
 	identity := f.baseClaim.Desire.Identity
 	identity.TreeOID = target
-	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_sqlite.RecordDedicatedBaseDesireRequest{
+	desire, err := catalog.RecordDedicatedBaseDesire(ctx, store_turso.RecordDedicatedBaseDesireRequest{
 		Authority: f.baseClaim.Desire.Authority, ExpectedDesiredEpoch: p.Desire.Epoch, Identity: identity,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_sqlite.ClaimDedicatedBaseBuildRequest{
+	claim, err := catalog.ClaimDedicatedBaseBuild(ctx, store_turso.ClaimDedicatedBaseBuildRequest{
 		Desire: desire, ExpectedActiveGenerationID: f.baseID,
 		AttemptToken:     fmt.Sprintf("delta-write-set-attempt-%d", desire.Epoch),
 		BaseGenerationID: f.baseID, LowerViewFingerprint: fmt.Sprintf("test-full-lower-%d", f.baseID), CreatedAt: 2,
@@ -440,7 +440,7 @@ func TestDedicatedDeltaWriteSetOnACrossPackageCorpus(t *testing.T) {
 // corpus and one generation payload, which is the cheapest way to pin a single
 // clause of the comparison.
 func deltaWriteSetSeparate(
-	t *testing.T, store, handle *store_sqlite.Store, plan buildPlan,
+	t *testing.T, store, handle *store_turso.Store, plan buildPlan,
 ) contextSeparation {
 	t.Helper()
 	separation, err := builderNewBuilder(store).separateContextPayload(
@@ -732,7 +732,7 @@ func TestCommittedBaseClosureCapReachesTheBuild(t *testing.T) {
 		var reason string
 		for _, row := range states {
 			if row.Producer == string(graphview.CapResolutionLocal) {
-				if row.State != store_sqlite.ProducerStateIncomplete {
+				if row.State != store_turso.ProducerStateIncomplete {
 					t.Fatalf("local resolution is %q after a truncated closure, want incomplete", row.State)
 				}
 				reason = row.Reason

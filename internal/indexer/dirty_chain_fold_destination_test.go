@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // destinationProbeBackend uses the actual Store fold. The first successful
@@ -24,7 +24,7 @@ func (b *destinationProbeBackend) protected(ctx context.Context, to int64) error
 		return fmt.Errorf("fold destination %d lost its physical owner", to)
 	}
 	_, err := b.store.RetirePayloadGenerationQuantum(ctx, to, nil)
-	if !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
+	if !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
 		return fmt.Errorf("fold destination %d admitted retirement during handoff: %v", to, err)
 	}
 	return nil
@@ -45,7 +45,7 @@ func (b *destinationProbeBackend) BeginChainFold(ctx context.Context, chain []in
 			return nil, err
 		}
 		b.retryProtected = true
-		return nil, store_sqlite.ErrChainFoldYielded
+		return nil, store_turso.ErrChainFoldYielded
 	}
 	return destinationProbeFold{chainFoldSteps: fold, backend: b}, nil
 }
@@ -63,7 +63,7 @@ func (f destinationProbeFold) Release(ctx context.Context) error {
 	if err != nil || !found {
 		return fmt.Errorf("fold destination lookup: found=%t err=%v", found, err)
 	}
-	if row.State == store_sqlite.ViewGenerationReady {
+	if row.State == store_turso.ViewGenerationReady {
 		if err := f.backend.protected(ctx, f.backend.to); err != nil {
 			return err
 		}
@@ -105,7 +105,7 @@ func TestSteppedFoldDestinationCancelledBeginAbandonsWithoutLeases(t *testing.T)
 		t.Fatal("cancelled fold leaked destination owner")
 	}
 	row, found, err := f.catalog.GetViewGeneration(t.Context(), probe.to)
-	if err != nil || !found || row.State != store_sqlite.ViewGenerationFailed {
+	if err != nil || !found || row.State != store_turso.ViewGenerationFailed {
 		t.Fatalf("cancelled output not abandoned: found=%t row=%+v err=%v", found, row, err)
 	}
 }
@@ -148,20 +148,20 @@ func TestSteppedFoldDestinationForeignOwnershipIsNotAbandoned(t *testing.T) {
 			}
 			destination := &foldDestinationOwnership{}
 			ctx := context.WithValue(t.Context(), foldDestinationOwnershipKey{}, destination)
-			var foreign *store_sqlite.PayloadBuildFlight
+			var foreign *store_turso.PayloadBuildFlight
 			var to int64
 			t.Cleanup(func() { foreign.Complete(nil) })
-			copier := func(ctx context.Context, chain []int64, id int64) (store_sqlite.GenerationCopyCounts, func(context.Context, bool), error) {
+			copier := func(ctx context.Context, chain []int64, id int64) (store_turso.GenerationCopyCounts, func(context.Context, bool), error) {
 				to = id
 				if alreadyReady {
-					if err := f.catalog.SetViewGenerationState(ctx, id, store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationBuilding); err != nil {
-						return store_sqlite.GenerationCopyCounts{}, nil, err
+					if err := f.catalog.SetViewGenerationState(ctx, id, store_turso.ViewGenerationReady, store_turso.ViewGenerationBuilding); err != nil {
+						return store_turso.GenerationCopyCounts{}, nil, err
 					}
 				} else {
 					var leader bool
 					foreign, leader, _, err = f.store.JoinPayloadBuildFlight(ctx, id, false)
 					if err != nil || !leader {
-						return store_sqlite.GenerationCopyCounts{}, nil, fmt.Errorf("foreign admission: leader=%t err=%v", leader, err)
+						return store_turso.GenerationCopyCounts{}, nil, fmt.Errorf("foreign admission: leader=%t err=%v", leader, err)
 					}
 				}
 				return c.copyChainInSteps(ctx, chain, id)
@@ -174,9 +174,9 @@ func TestSteppedFoldDestinationForeignOwnershipIsNotAbandoned(t *testing.T) {
 				t.Fatal("attempt claimed a foreign owner")
 			}
 			row, found, err := f.catalog.GetViewGeneration(t.Context(), to)
-			want := store_sqlite.ViewGenerationBuilding
+			want := store_turso.ViewGenerationBuilding
 			if alreadyReady {
-				want = store_sqlite.ViewGenerationReady
+				want = store_turso.ViewGenerationReady
 			}
 			if err != nil || !found || row.State != want {
 				t.Fatalf("foreign output was abandoned: found=%t state=%s want=%s err=%v", found, row.State, want, err)

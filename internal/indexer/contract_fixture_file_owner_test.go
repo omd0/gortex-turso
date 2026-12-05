@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"go.uber.org/zap"
@@ -63,7 +63,7 @@ func TestContractFollowupPublishesCanonicalColdFixtureFiles(t *testing.T) {
 	require.Len(t, snapshot.Files, 2, "both JSON and Go fixtures stay in the exact accepted census")
 	require.Len(t, targets, 1)
 	snapshot.Work = targets[0].Work
-	_, payload, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "fixture-contract", LayerID: "fixture-owner", GenerationKind: "contract_analysis", ConfigHash: "fixture-config", ExtractorVersions: `{"go":"1","json":"1"}`, ResolverVersion: "contract-only", CreatedAt: 1})
+	_, payload, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "fixture-contract", LayerID: "fixture-owner", GenerationKind: "contract_analysis", ConfigHash: "fixture-config", ExtractorVersions: `{"go":"1","json":"1"}`, ResolverVersion: "contract-only", CreatedAt: 1})
 	require.NoError(t, err)
 	request := ContractFollowupRequest{RebuildReason: ContractFollowupColdBaseline, Snapshot: snapshot, Payload: payload, Catalog: targets[0].Catalog, Registry: idx.registry, Config: idx.config, RepoConfigs: snapshot.RepoConfigs, Leases: leases, Logger: zap.NewNop(), Yield: options.Yield}
 	report, err := RunContractFollowup(ctx, request)

@@ -23,7 +23,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -318,7 +318,7 @@ func runRegisteredNameQueryPresenceControls(t *testing.T, native bool) {
 	}
 	require.Positive(t, expectedLine)
 	require.NoError(t, os.WriteFile(path, []byte(source.String()), 0o600))
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "query-contract.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "query-contract.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	idx := newProjectionTestIndexer(t, store)

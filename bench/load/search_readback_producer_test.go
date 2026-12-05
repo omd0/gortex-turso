@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -26,7 +26,7 @@ func TestSearchReadbackNegativeUsesActualTextProducerCompleteness(t *testing.T) 
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\nfunc Existing() {}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

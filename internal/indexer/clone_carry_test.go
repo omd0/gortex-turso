@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -88,7 +88,7 @@ func TestSimilarityRowCarriesTheDeferralTokenOnlyForChangedBodies(t *testing.T) 
 		t.Helper()
 		for _, row := range report.Producers {
 			if row.Producer == string(graphview.CapSimilarity) {
-				if row.State != store_sqlite.ProducerStateIncomplete {
+				if row.State != store_turso.ProducerStateIncomplete {
 					t.Fatalf("similarity state %q, want incomplete", row.State)
 				}
 				return row.Reason

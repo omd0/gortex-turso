@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -115,7 +115,7 @@ func TestFullIndexFailureLedgerSurvivesShadowDrainAndReopen(t *testing.T) {
 	failing := &failingIndexSource{ContentSource: fsSource, opens: map[string]int{}, errs: map[string][]error{"denied.go": {syscall.EPERM}}}
 	dbPath := filepath.Join(t.TempDir(), "graph.db")
 	for pass := 0; pass < 2; pass++ {
-		g, err := store_sqlite.Open(dbPath)
+		g, err := store_turso.Open(dbPath)
 		require.NoError(t, err)
 		idx := newContentSourceIndexer(t, g)
 		idx.SetRepoPrefix("repo")
@@ -129,7 +129,7 @@ func TestFullIndexFailureLedgerSurvivesShadowDrainAndReopen(t *testing.T) {
 		require.True(t, rows[0].PermissionDenied)
 		require.NoError(t, g.Close())
 	}
-	g, err := store_sqlite.Open(dbPath)
+	g, err := store_turso.Open(dbPath)
 	require.NoError(t, err)
 	defer g.Close()
 	rows, err := LoadFileIndexFailuresWithError(g, "repo")

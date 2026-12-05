@@ -17,7 +17,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/search"
@@ -122,8 +122,8 @@ type lifecycleFixture struct {
 	dir     string
 	dbPath  string
 	cfgPath string
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
 	cm      *config.ConfigManager
 	mi      *MultiIndexer
 	lc      *CheckoutLifecycle
@@ -169,7 +169,7 @@ func (f *lifecycleFixture) open() {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	store, err := store_sqlite.Open(f.dbPath)
+	store, err := store_turso.Open(f.dbPath)
 	require.NoError(f.t, err)
 	f.store = store
 	f.catalog = store.Catalog()
@@ -573,7 +573,7 @@ func (f *lifecycleFixture) worktreeOf(main, name string) string {
 
 // familyOf reads the family a tracked prefix belongs to, through the same
 // dedicated-graph binding the sweep uses.
-func (f *lifecycleFixture) familyOf(prefix string) store_sqlite.DedicatedGraph {
+func (f *lifecycleFixture) familyOf(prefix string) store_turso.DedicatedGraph {
 	f.t.Helper()
 	row, ok, err := f.catalog.GetDedicatedGraph(context.Background(), GraphIDFor(prefix))
 	require.NoError(f.t, err)
@@ -581,7 +581,7 @@ func (f *lifecycleFixture) familyOf(prefix string) store_sqlite.DedicatedGraph {
 	return row
 }
 
-func (f *lifecycleFixture) checkoutOf(prefix string) store_sqlite.Checkout {
+func (f *lifecycleFixture) checkoutOf(prefix string) store_turso.Checkout {
 	f.t.Helper()
 	binding := f.familyOf(prefix)
 	row, ok, err := f.catalog.GetCheckout(context.Background(), binding.OwnerCheckoutID)
@@ -605,7 +605,7 @@ func (f *lifecycleFixture) configPaths() []string {
 
 // assertRegistered states everything one explicit registration must leave
 // behind, whichever surface asked for it.
-func (f *lifecycleFixture) assertRegistered(prefix, root string, source store_sqlite.IntentSourceKind) {
+func (f *lifecycleFixture) assertRegistered(prefix, root string, source store_turso.IntentSourceKind) {
 	f.t.Helper()
 	ctx := context.Background()
 
@@ -620,9 +620,9 @@ func (f *lifecycleFixture) assertRegistered(prefix, root string, source store_sq
 		"the family id is derived from the common dir, so it is reproducible")
 
 	checkout := f.checkoutOf(prefix)
-	assert.Equal(f.t, store_sqlite.CheckoutStateReady, checkout.State)
-	assert.Equal(f.t, store_sqlite.CheckoutModeDedicated, checkout.DesiredMode)
-	assert.Equal(f.t, store_sqlite.CheckoutModeDedicated, checkout.EffectiveMode)
+	assert.Equal(f.t, store_turso.CheckoutStateReady, checkout.State)
+	assert.Equal(f.t, store_turso.CheckoutModeDedicated, checkout.DesiredMode)
+	assert.Equal(f.t, store_turso.CheckoutModeDedicated, checkout.EffectiveMode)
 	assert.NotEmpty(f.t, checkout.Incarnation)
 	assert.NotEmpty(f.t, checkout.AdminName)
 
@@ -696,7 +696,7 @@ func TestCheckoutLifecycleUntrackSurfaceParity(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		source store_sqlite.IntentSourceKind
+		source store_turso.IntentSourceKind
 	}{
 		{name: "cli", source: TrackSourceCLI},
 		{name: "mcp", source: TrackSourceMCP},
@@ -823,8 +823,8 @@ func TestCheckoutLifecycleReloadDiff(t *testing.T) {
 	transition, ok, err := f.catalog.GetIntentTransition(ctx, mainCheckout.CheckoutID)
 	require.NoError(t, err)
 	require.True(t, ok, "the removal is recorded as a pending transition")
-	assert.Equal(t, store_sqlite.IntentTransitionPending, transition.State)
-	assert.Equal(t, store_sqlite.CheckoutModeAutomatic, transition.RequestedMode)
+	assert.Equal(t, store_turso.IntentTransitionPending, transition.State)
+	assert.Equal(t, store_turso.CheckoutModeAutomatic, transition.RequestedMode)
 
 	// A second reload over the same state does not stack a second
 	// transition, and still does not delete.
@@ -880,10 +880,10 @@ func TestCheckoutLifecycleSweepReachesAConfiguredButUnindexedRepo(t *testing.T) 
 	evidence, _, err := f.catalog.GetCheckoutPathEvidence(ctx, held.CheckoutID)
 	require.NoError(t, err)
 	if evidence.CommonDirVolumeToken != "" {
-		assert.Equal(t, store_sqlite.CheckoutStateRemovalGrace, held.State, "mounted-volume common-dir deletion enters removal grace")
+		assert.Equal(t, store_turso.CheckoutStateRemovalGrace, held.State, "mounted-volume common-dir deletion enters removal grace")
 		assert.NotZero(t, held.RemovalDetectedAt)
 	} else {
-		assert.Equal(t, store_sqlite.CheckoutStateReady, held.State, "unknown inventory freezes state without mounted-volume deletion proof")
+		assert.Equal(t, store_turso.CheckoutStateReady, held.State, "unknown inventory freezes state without mounted-volume deletion proof")
 		assert.Zero(t, held.RemovalDetectedAt)
 	}
 }
@@ -994,7 +994,7 @@ func TestCheckoutLifecycleBindDedicatedGraphRejectsOwnerFamilyMismatch(t *testin
 	checkout := f.checkoutOf("family-owner")
 	owned := f.familyOf("family-owner")
 	graphID, err := f.lc.bindDedicatedGraph(ctx, "different-family", checkout.CheckoutID, "different-prefix")
-	require.ErrorIs(t, err, store_sqlite.ErrCatalogStaleGuard)
+	require.ErrorIs(t, err, store_turso.ErrCatalogStaleGuard)
 	assert.Empty(t, graphID)
 
 	standing, found, lookupErr := f.catalog.GetDedicatedGraphByOwner(ctx, checkout.CheckoutID)
@@ -1039,7 +1039,7 @@ func TestCheckoutLifecycleDeletedPrimaryRemainsTrackedAfterGrace(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	if proven {
-		require.Equal(t, store_sqlite.CheckoutStateUnavailable, row.State)
+		require.Equal(t, store_turso.CheckoutStateUnavailable, row.State)
 		require.False(t, f.watcher.isAttached("offline-repo"))
 	} else {
 		require.Zero(t, row.UnavailableSince)
@@ -1131,14 +1131,14 @@ func TestCheckoutLifecycleRegistrationLeavesAutomaticWorktreesDormant(t *testing
 
 	checkouts, err := f.catalog.ListCheckouts(ctx, tracked.FamilyID)
 	require.NoError(t, err)
-	var automatic *store_sqlite.Checkout
+	var automatic *store_turso.Checkout
 	for i := range checkouts {
 		if checkouts[i].CheckoutID != tracked.CheckoutID {
 			automatic = &checkouts[i]
 		}
 	}
 	require.NotNil(t, automatic, "the worktree that already existed got no identity")
-	assert.Equal(t, store_sqlite.CheckoutModeAutomatic, automatic.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeAutomatic, automatic.EffectiveMode)
 	assert.False(t, f.lc.SignalCheckout(automatic.CheckoutID, "test"),
 		"an automatic worktree seen at registration is dormant until it is selected")
 
@@ -1152,7 +1152,7 @@ func TestCheckoutLifecycleRegistrationLeavesAutomaticWorktreesDormant(t *testing
 	require.NoError(t, retracked.CatalogErr)
 	assert.Equal(t, automatic.CheckoutID, retracked.CheckoutID,
 		"an explicit track adopts the observed identity rather than minting a second one")
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, f.checkoutOf(retracked.Prefix).EffectiveMode,
+	assert.Equal(t, store_turso.CheckoutModeDedicated, f.checkoutOf(retracked.Prefix).EffectiveMode,
 		"tracking a worktree explicitly gives it a corpus of its own")
 	assert.False(t, f.lc.SignalCheckout(automatic.CheckoutID, "test"),
 		"a dedicated checkout is read from its own corpus, so it keeps no coordinator")

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type csharpProjectionlessStore struct {
@@ -120,7 +120,7 @@ func csharpSynthesizedDispatchSnapshots(g graph.Store) []csharpDispatchSnapshot 
 var csharpProjectionBenchmarkSink int
 
 func BenchmarkCSharpFullCensusMemberProjection(b *testing.B) {
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "projection.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "projection.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}

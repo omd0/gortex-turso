@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestResolveUIKitRefsProjectionParity(t *testing.T) {
@@ -55,7 +55,7 @@ func BenchmarkResolveUIKitRefsSQLiteProjection(b *testing.B) {
 	} {
 		benchmark := benchmark
 		b.Run(benchmark.name, func(b *testing.B) {
-			store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "uikit.sqlite"))
+			store, err := store_turso.Open(filepath.Join(b.TempDir(), "uikit.sqlite"))
 			require.NoError(b, err)
 			b.Cleanup(func() { require.NoError(b, store.Close()) })
 			populateUIKitProjectionFixture(store, 40000, strings.Repeat("x", 512))
@@ -120,7 +120,7 @@ func newUIKitProjectionStore(t *testing.T, backend, name string) graph.Store {
 	if backend == "memory" {
 		return graph.New()
 	}
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), name+".sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), name+".sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return store

@@ -12,7 +12,8 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // The accumulated-dirty-edit fixture.
@@ -152,7 +153,7 @@ func Consume() int {
 
 // accumulatedDirtyRepo commits the layout's tree in a fresh private git
 // repository and indexes the committed state into store's base corpus.
-func accumulatedDirtyRepo(t *testing.T, layout accumulatedDirtyLayout, store *store_sqlite.Store) string {
+func accumulatedDirtyRepo(t *testing.T, layout accumulatedDirtyLayout, store *store_turso.Store) string {
 	t.Helper()
 	builderIsolateGit(t)
 	repoDir := builderTempDir(t, "checkout-"+string(layout))
@@ -236,7 +237,7 @@ func (r cleanParityResult) ok() bool {
 // graph.Reader probe comparison (in a subtest, so its verdict is recorded
 // exactly); a non-strict call only records the result.
 func assertCleanIndexParity(
-	t *testing.T, store *store_sqlite.Store, generationID int64, repoDir, label string, strict bool,
+	t *testing.T, store *store_turso.Store, generationID int64, repoDir, label string, strict bool,
 ) cleanParityResult {
 	t.Helper()
 	var result cleanParityResult
@@ -326,9 +327,9 @@ type parityMaskSet struct {
 	tombstones map[string]struct{}
 }
 
-func parityOpenRaw(t *testing.T, store *store_sqlite.Store) *sql.DB {
+func parityOpenRaw(t *testing.T, store *store_turso.Store) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", store.Path())
+	db, err := tursotest.Open(store.Path())
 	if err != nil {
 		t.Fatalf("open raw db: %v", err)
 	}
@@ -339,7 +340,7 @@ func parityOpenRaw(t *testing.T, store *store_sqlite.Store) *sql.DB {
 func parityMasks(t *testing.T, db *sql.DB, generationID int64) parityMaskSet {
 	t.Helper()
 	set := parityMaskSet{files: map[string]struct{}{}, tombstones: map[string]struct{}{}}
-	// A context mask claims nothing (store_sqlite.OwnershipContext): the layer
+	// A context mask claims nothing (store_turso.OwnershipContext): the layer
 	// below keeps answering for that file whole, so only replace and delete
 	// masks hide base rows.
 	for _, p := range parityColumn(t, db, `SELECT file_path FROM generation_file_masks WHERE view_gen = ? AND ownership_mode <> 'context'`, generationID) {
@@ -536,4 +537,4 @@ func parityDiff(what string, composed, clean []string) []string {
 	return out
 }
 
-var _ graph.Reader = (*store_sqlite.Store)(nil)
+var _ graph.Reader = (*store_turso.Store)(nil)

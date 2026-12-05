@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 
 	"github.com/zzet/gortex/internal/graph"
 	"github.com/zzet/gortex/internal/indexer"
@@ -70,7 +70,7 @@ func TestInstallBuildLaneBusyTracksEditCycleHolders(t *testing.T) {
 // TestStatusRendersTheEditCycleYieldCounters: the store's five build-lane
 // counters and the WAL ceiling reach the status payload and its text form.
 func TestStatusRendersTheEditCycleYieldCounters(t *testing.T) {
-	reclaim := walReclaimStatus(store_sqlite.WALReclaimStats{
+	reclaim := walReclaimStatus(store_turso.WALReclaimStats{
 		ThresholdBytes: 256 << 20, CeilingBytes: 2 << 30,
 		CycleDeferrals: 11, CycleRefusals: 7, CycleYields: 5, CycleForced: 2, CycleCeilingRuns: 1,
 	})

@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/progress"
 	"github.com/zzet/gortex/internal/reach"
 )
@@ -96,7 +96,7 @@ type gateProbe struct {
 	done     bool
 }
 
-func probeTopologyWriter(store *store_sqlite.Store) *gateProbe {
+func probeTopologyWriter(store *store_turso.Store) *gateProbe {
 	probe := &gateProbe{acquired: make(chan func(bool), 1)}
 	go func() { probe.acquired <- reach.BeginTopologyMutation(store) }()
 	return probe
@@ -123,7 +123,7 @@ func (p *gateProbe) take(window time.Duration) bool {
 // topologyGateFixture is one repository at two committed states, with the
 // first already indexed into the base corpus.
 type topologyGateFixture struct {
-	store      *store_sqlite.Store
+	store      *store_turso.Store
 	dir        string
 	baseTree   string
 	targetTree string

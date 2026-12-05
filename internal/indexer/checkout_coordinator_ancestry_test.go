@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 )
 
@@ -43,10 +43,10 @@ func (f coordinatorAncestryFixture) node(name, file string) *graph.Node {
 		FilePath: f.request.RepoPrefix + "/" + file, Language: "go"}
 }
 
-func (f coordinatorAncestryFixture) generation(t testing.TB, parent int64, kind string, nodes []*graph.Node, masks []store_sqlite.FileMask, tombstones []string) int64 {
+func (f coordinatorAncestryFixture) generation(t testing.TB, parent int64, kind string, nodes []*graph.Node, masks []store_turso.FileMask, tombstones []string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, handle, err := f.c.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	id, handle, err := f.c.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: f.request.Identity.OwnerKind, GraphID: f.request.Identity.GraphID,
 		CheckoutID: f.request.Identity.CheckoutID, GenerationKind: kind,
 		BaseGenerationID: parent, TreeOID: f.request.Identity.TreeOID,
@@ -76,13 +76,13 @@ func TestCoordinatorCommitReaderComposesAncestryAndReleases(t *testing.T) {
 	f.c.store.AddBatch([]*graph.Node{legacy}, nil)
 	root := f.generation(t, 0, "dedicated", []*graph.Node{kept, old, deleted, tombstoned}, nil, nil)
 	replacement := f.node("Replacement", "replace.go")
-	middle := f.generation(t, root, "dedicated", []*graph.Node{replacement}, []store_sqlite.FileMask{
-		{RepoPrefix: f.request.RepoPrefix, FilePath: old.FilePath, Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: f.request.RepoPrefix, FilePath: deleted.FilePath, Mode: store_sqlite.OwnershipDelete},
+	middle := f.generation(t, root, "dedicated", []*graph.Node{replacement}, []store_turso.FileMask{
+		{RepoPrefix: f.request.RepoPrefix, FilePath: old.FilePath, Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: f.request.RepoPrefix, FilePath: deleted.FilePath, Mode: store_turso.OwnershipDelete},
 	}, []string{tombstoned.ID})
 	newest := f.node("Newest", "newest.go")
-	top := f.generation(t, middle, "commit", []*graph.Node{newest}, []store_sqlite.FileMask{
-		{RepoPrefix: f.request.RepoPrefix, FilePath: newest.FilePath, Mode: store_sqlite.OwnershipReplace},
+	top := f.generation(t, middle, "commit", []*graph.Node{newest}, []store_turso.FileMask{
+		{RepoPrefix: f.request.RepoPrefix, FilePath: newest.FilePath, Mode: store_turso.OwnershipReplace},
 	}, nil)
 	if f.c.store.AtGeneration(top).GetNode(newest.ID) == nil {
 		t.Fatal("newest generation payload missing before composition")
@@ -120,8 +120,8 @@ func TestCoordinatorCommitReaderPreservesLegacyBaseZero(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
 	legacy, current := f.node("Legacy", "legacy.go"), f.node("Current", "current.go")
 	f.c.store.AddBatch([]*graph.Node{legacy}, nil)
-	top := f.generation(t, 0, "commit", []*graph.Node{current}, []store_sqlite.FileMask{
-		{RepoPrefix: f.request.RepoPrefix, FilePath: current.FilePath, Mode: store_sqlite.OwnershipReplace},
+	top := f.generation(t, 0, "commit", []*graph.Node{current}, []store_turso.FileMask{
+		{RepoPrefix: f.request.RepoPrefix, FilePath: current.FilePath, Mode: store_turso.OwnershipReplace},
 	}, nil)
 	if f.c.store.AtGeneration(top).GetNode(current.ID) == nil {
 		t.Fatal("current generation payload missing before composition")
@@ -142,7 +142,7 @@ func TestCoordinatorCommitReaderRejectsUnavailableAncestry(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
 	root := f.generation(t, 0, "dedicated", []*graph.Node{f.node("Root", "root.go")}, nil, nil)
 	top := f.generation(t, root, "commit", nil, nil, nil)
-	if err := f.c.catalog.SetViewGenerationState(context.Background(), root, store_sqlite.ViewGenerationRetiring); err != nil {
+	if err := f.c.catalog.SetViewGenerationState(context.Background(), root, store_turso.ViewGenerationRetiring); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{top, top + 1000} {
@@ -164,7 +164,7 @@ func TestCoordinatorCommitReaderRejectsUnavailableAncestry(t *testing.T) {
 func TestCoordinatorCommitReaderRejectsMismatchedDedicatedOwner(t *testing.T) {
 	f := newCoordinatorAncestryFixture(t)
 	ctx := context.Background()
-	id, _, err := f.c.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	id, _, err := f.c.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind: checkoutLayerOwnerKind, GraphID: f.request.Identity.GraphID,
 		CheckoutID: f.otherCheckoutID, GenerationKind: "dedicated", TreeOID: f.request.Identity.TreeOID,
 	})
@@ -253,7 +253,7 @@ func coordinatorParsedAncestry(t *testing.T) (*coordinatorFixture, *CheckoutCoor
 	}
 	ids := []int64{root}
 	for range 2 {
-		id, _, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+		id, _, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 			OwnerKind: checkoutLayerOwnerKind, GraphID: f.graphID, CheckoutID: f.primaryID,
 			GenerationKind: "dedicated", BaseGenerationID: ids[len(ids)-1], TreeOID: tree,
 			ConfigHash: identity.ConfigHash, ExtractorVersions: identity.ExtractorVersions, ResolverVersion: identity.ResolverVersion})

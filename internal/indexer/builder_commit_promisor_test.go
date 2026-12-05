@@ -8,7 +8,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitcmd"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer/source"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
@@ -35,7 +35,7 @@ func TestBuildCommitLayerNeverFetchesPromisedRenameBlobs(t *testing.T) {
 		t.Fatal("positive control did not materialize both rename blobs")
 	}
 
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

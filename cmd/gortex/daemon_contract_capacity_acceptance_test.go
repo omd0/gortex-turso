@@ -15,7 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -137,10 +137,10 @@ func TestContractCapacityTwoFourActorsMCPRetryAndSuccess(t *testing.T) {
 	materializer := state.mcpServer.Materializer()
 	cfg := state.configManager.GetRepoConfig("").Index
 	yield := contractAnalysisYield(state.mcpServer.ContractAnalysisShouldYield)
-	capture := indexer.ContractFollowupCaptureOptions{Context: ctx, Store: state.graph.(*store_sqlite.Store), Materializer: materializer, MultiIndexer: state.multiIndexer, Registry: state.indexer.Registry(), Config: cfg, Logger: zap.NewNop(), Yield: yield}
+	capture := indexer.ContractFollowupCaptureOptions{Context: ctx, Store: state.graph.(*store_turso.Store), Materializer: materializer, MultiIndexer: state.multiIndexer, Registry: state.indexer.Registry(), Config: cfg, Logger: zap.NewNop(), Yield: yield}
 	coordinator, err = indexer.NewContractAnalysisCoordinator(indexer.ContractAnalysisCoordinatorOptions{
 		QueueCapacity: 2, JobSlots: 1, RequireRepoConfigs: true,
-		Store: state.graph.(*store_sqlite.Store), Leases: materializer.Leases, Registry: state.indexer.Registry(), Config: cfg, Logger: zap.NewNop(),
+		Store: state.graph.(*store_turso.Store), Leases: materializer.Leases, Registry: state.indexer.Registry(), Config: cfg, Logger: zap.NewNop(),
 		Capture: indexer.NewContractFollowupSourceCapture(capture), Inputs: indexer.NewContractPrimaryInputCapture(materializer),
 		Yield: func(ctx context.Context) error {
 			enteredOnce.Do(func() { close(entered) })
@@ -232,7 +232,7 @@ func TestContractCapacityTwoFourActorsMCPRetryAndSuccess(t *testing.T) {
 		require.False(t, response.isError, response.text)
 		assertRoute(response.repo, "after", response.payload)
 	}
-	store := state.graph.(*store_sqlite.Store)
+	store := state.graph.(*store_turso.Store)
 	for i := 0; i < 4; i++ {
 		repo := fmt.Sprintf("capacity%d", i)
 		payload, failed, text, err := call(ctx, repo, true, time.Minute)

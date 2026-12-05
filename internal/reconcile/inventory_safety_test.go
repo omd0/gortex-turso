@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -15,7 +15,7 @@ import (
 func TestInventoryFailureFreezesIntendedPrimaryClocks(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1900000000, 0)}
 	f := newFixture(t, Default(), WithClock(clock.Now))
-	f.seedCheckout("primary", "inc-primary", gitstate.MainAdminName, store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("primary", "inc-primary", gitstate.MainAdminName, store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("primary-graph", "primary")
 	f.promoteToPrimary("primary-graph")
 	f.git.setRecords(mainWorktreeRecord("/repo/@main"))
@@ -66,10 +66,10 @@ func TestDeletedFamilyVsUnreadableCommonDir(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			clock := &steppedClock{now: time.Unix(1900000000, 0)}
 			f := newFixture(t, Default(), WithClock(clock.Now))
-			f.seedCheckout("primary", "primary-inc", "main", store_sqlite.CheckoutModeDedicated)
+			f.seedCheckout("primary", "primary-inc", "main", store_turso.CheckoutModeDedicated)
 			f.seedOwnedGraph("base", "primary")
 			f.promoteToPrimary("base")
-			f.seedCheckout("automatic", "auto-inc", "work", store_sqlite.CheckoutModeAutomatic)
+			f.seedCheckout("automatic", "auto-inc", "work", store_turso.CheckoutModeAutomatic)
 			f.git.samples[testCommonDir] = gitSampleExisting(volumeA)
 			f.git.samples["/repo/main"] = gitSampleExisting(volumeA)
 			f.git.samples["/repo/work"] = gitSampleExisting(volumeA)
@@ -86,9 +86,9 @@ func TestDeletedFamilyVsUnreadableCommonDir(t *testing.T) {
 			clock.advance(31 * time.Second)
 			f.reconcile()
 			primary := f.checkout("primary")
-			want := store_sqlite.CheckoutStateReady
+			want := store_turso.CheckoutStateReady
 			if deleted {
-				want = store_sqlite.CheckoutStateUnavailable
+				want = store_turso.CheckoutStateUnavailable
 			}
 			if primary.State != want {
 				t.Fatalf("primary state=%s want=%s", primary.State, want)
@@ -105,7 +105,7 @@ func TestPrimaryRetirementRefusedLogsOnce(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1900000000, 0)}
 	core, logs := observer.New(zap.InfoLevel)
 	f := newFixture(t, Default(), WithClock(clock.Now), WithLogger(zap.New(core)))
-	f.seedCheckout("primary", "inc", "main", store_sqlite.CheckoutModeDedicated)
+	f.seedCheckout("primary", "inc", "main", store_turso.CheckoutModeDedicated)
 	f.seedOwnedGraph("base", "primary")
 	f.promoteToPrimary("base")
 	f.reconcile()
@@ -139,7 +139,7 @@ func TestInventoryCandidatesTryNextBeforeFreezingClocks(t *testing.T) {
 	if err != nil || !report.InventoryUsable || len(calls) != 2 {
 		t.Fatalf("candidate fallback report=%+v calls=%v err=%v", report, calls, err)
 	}
-	if entry := f.entry(report, "work"); entry.State != store_sqlite.CheckoutStateReady {
+	if entry := f.entry(report, "work"); entry.State != store_turso.CheckoutStateReady {
 		t.Fatalf("usable fallback did not keep checkout ready: %+v", entry)
 	}
 }
@@ -148,7 +148,7 @@ func TestAutomaticRetirementPreservesIntentAddedDuringPurge(t *testing.T) {
 	clock := &steppedClock{now: time.Unix(1900000000, 0)}
 	f := newFixture(t, Default(), WithClock(clock.Now))
 	f.seedPrimaryGraph("base")
-	f.seedCheckout("automatic", "inc", "work", store_sqlite.CheckoutModeAutomatic)
+	f.seedCheckout("automatic", "inc", "work", store_turso.CheckoutModeAutomatic)
 	f.git.setRecords(presentRecord("work", "/repo/work"))
 	f.git.samples["/repo/work"] = gitSampleExisting(volumeA)
 	f.reconcile()
@@ -156,7 +156,7 @@ func TestAutomaticRetirementPreservesIntentAddedDuringPurge(t *testing.T) {
 	f.reconcile()
 	clock.advance(31 * time.Second)
 	f.hooks.onPurge = func(checkoutID string) {
-		if err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{IntentID: "concurrent", CheckoutID: checkoutID, SourceKind: store_sqlite.IntentSourceCLITrack, SourceLocator: "cli", Active: true}); err != nil {
+		if err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{IntentID: "concurrent", CheckoutID: checkoutID, SourceKind: store_turso.IntentSourceCLITrack, SourceLocator: "cli", Active: true}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -165,7 +165,7 @@ func TestAutomaticRetirementPreservesIntentAddedDuringPurge(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("automatic retirement removed concurrently intended checkout: %+v found=%v err=%v", row, found, err)
 	}
-	if row.State == store_sqlite.CheckoutStateReady || row.State == store_sqlite.CheckoutStateReconciling {
+	if row.State == store_turso.CheckoutStateReady || row.State == store_turso.CheckoutStateReconciling {
 		t.Fatalf("purged checkout still eligible to serve: state=%s", row.State)
 	}
 	if _, routed, routeErr := f.catalog.GetCheckoutRoute(context.Background(), "automatic"); routeErr != nil || routed {
@@ -173,7 +173,7 @@ func TestAutomaticRetirementPreservesIntentAddedDuringPurge(t *testing.T) {
 	}
 	cleanupID := (sagaTarget{Kind: sagaForgetCheckout, CheckoutID: "automatic", Incarnation: "inc"}).cleanupID()
 	pending, journaled, journalErr := f.catalog.GetCleanupEntry(context.Background(), cleanupID)
-	if journalErr != nil || !journaled || pending.Phase != store_sqlite.CleanupPhaseFailed {
+	if journalErr != nil || !journaled || pending.Phase != store_turso.CleanupPhaseFailed {
 		t.Fatalf("declined deletion falsely completed cleanup: %+v found=%v err=%v", pending, journaled, journalErr)
 	}
 	if entry := f.entry(report, "work"); entry.Action == ActionForgotten {
@@ -183,7 +183,7 @@ func TestAutomaticRetirementPreservesIntentAddedDuringPurge(t *testing.T) {
 		t.Fatal(err)
 	}
 	row = f.checkout("automatic")
-	if row.State != store_sqlite.CheckoutStateUnavailable {
+	if row.State != store_turso.CheckoutStateUnavailable {
 		t.Fatalf("retained checkout state=%s", row.State)
 	}
 	intents, err := f.catalog.ListTrackingIntents(context.Background(), "automatic")

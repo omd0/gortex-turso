@@ -13,7 +13,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 )
 
@@ -55,7 +55,7 @@ var factoryChainPriorEdits = map[string]string{
 		"func Other() {", "func (w *Widget) Missing() {}\n\nfunc Other() {", 1),
 }
 
-func factoryChainCallRows(t *testing.T, store *store_sqlite.Store, file string) []string {
+func factoryChainCallRows(t *testing.T, store *store_turso.Store, file string) []string {
 	t.Helper()
 	var rows []string
 	for edge := range store.EdgesByKind(graph.EdgeCalls) {

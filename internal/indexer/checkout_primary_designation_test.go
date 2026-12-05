@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -105,7 +105,7 @@ func TestConcurrentFirstDedicatedBindingsChooseExactlyOnePrimary(t *testing.T) {
 		familyID = "family-concurrent-primary"
 		workers  = 16
 	)
-	require.NoError(t, f.catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	require.NoError(t, f.catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          familyID,
 		CommonDirIdentity: "common/concurrent-primary",
 		State:             reconcile.FamilyStateReady,
@@ -114,16 +114,16 @@ func TestConcurrentFirstDedicatedBindingsChooseExactlyOnePrimary(t *testing.T) {
 	}))
 	for i := 0; i < workers; i++ {
 		checkoutID := fmt.Sprintf("checkout-%02d", i)
-		require.NoError(t, f.catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+		require.NoError(t, f.catalog.UpsertCheckout(ctx, store_turso.Checkout{
 			CheckoutID:    checkoutID,
 			Incarnation:   "incarnation-" + checkoutID,
 			FamilyID:      familyID,
 			RootPath:      "/tmp/" + checkoutID,
 			GitDir:        "/tmp/" + checkoutID + "/.git",
 			AdminName:     checkoutID,
-			State:         store_sqlite.CheckoutStateReady,
-			DesiredMode:   store_sqlite.CheckoutModeDedicated,
-			EffectiveMode: store_sqlite.CheckoutModeDedicated,
+			State:         store_turso.CheckoutStateReady,
+			DesiredMode:   store_turso.CheckoutModeDedicated,
+			EffectiveMode: store_turso.CheckoutModeDedicated,
 			LastSeen:      1,
 		}))
 	}
@@ -233,7 +233,7 @@ func BenchmarkDedicatedPrimaryDesignation(b *testing.B) {
 
 func newPrimaryDesignationBenchmarkLifecycle(
 	b *testing.B,
-) (*CheckoutLifecycle, *store_sqlite.Catalog) {
+) (*CheckoutLifecycle, *store_turso.Catalog) {
 	b.Helper()
 	dir := b.TempDir()
 	global := &config.GlobalConfig{}
@@ -245,7 +245,7 @@ func newPrimaryDesignationBenchmarkLifecycle(
 	if err != nil {
 		b.Fatal(err)
 	}
-	store, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -266,14 +266,14 @@ func newPrimaryDesignationBenchmarkLifecycle(
 
 func benchmarkPrimaryFamily(
 	b *testing.B,
-	catalog *store_sqlite.Catalog,
+	catalog *store_turso.Catalog,
 	familyID string,
 	graphs int,
 	withPrimary bool,
 ) {
 	b.Helper()
 	ctx := context.Background()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID: familyID, CommonDirIdentity: "common/" + familyID,
 		State: reconcile.FamilyStateReady, CreatedAt: 1, LastSeen: 1,
 	}); err != nil {
@@ -283,7 +283,7 @@ func benchmarkPrimaryFamily(
 		checkoutID := fmt.Sprintf("existing-checkout-%03d", i)
 		prefix := fmt.Sprintf("existing-repo-%03d", i)
 		benchmarkPrimaryCheckout(b, catalog, familyID, checkoutID)
-		if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+		if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 			GraphID: GraphIDFor(prefix), OwnerCheckoutID: checkoutID,
 			RepoPrefix: prefix, FamilyID: familyID,
 			IsPrimaryBase: withPrimary && i == 0, State: reconcile.GraphStateReady,
@@ -295,17 +295,17 @@ func benchmarkPrimaryFamily(
 
 func benchmarkPrimaryCheckout(
 	b *testing.B,
-	catalog *store_sqlite.Catalog,
+	catalog *store_turso.Catalog,
 	familyID, checkoutID string,
 ) {
 	b.Helper()
-	if err := catalog.UpsertCheckout(context.Background(), store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(context.Background(), store_turso.Checkout{
 		CheckoutID: checkoutID, Incarnation: "incarnation-" + checkoutID,
 		FamilyID: familyID, RootPath: "/tmp/" + checkoutID,
 		GitDir: "/tmp/" + checkoutID + "/.git", AdminName: checkoutID,
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated, LastSeen: 1,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated, LastSeen: 1,
 	}); err != nil {
 		b.Fatal(err)
 	}

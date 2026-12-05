@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -17,7 +16,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -42,7 +41,7 @@ const (
 // viewStack is everything one routed-view test addresses.
 type viewStack struct {
 	srv          *Server
-	store        *store_sqlite.Store
+	store        *store_turso.Store
 	leases       *graphview.LeaseManager
 	dbPath       string
 	repoRoot     string
@@ -153,7 +152,7 @@ func buildViewStack(t *testing.T, includeOther, includeSibling bool) *viewStack 
 	}
 
 	dbPath := filepath.Join(base, "store.sqlite")
-	store, err := store_sqlite.Open(dbPath)
+	store, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -190,7 +189,7 @@ func buildViewStack(t *testing.T, includeOther, includeSibling bool) *viewStack 
 	stack.commit = writeViewCommitGeneration(t, store, graphID)
 	stack.dirty = writeViewDirtyGeneration(t, store, graphID, stack.commit)
 	seedViewCatalog(t, store, graphID, repoRoot, worktreeRoot)
-	routeViewCheckout(t, store, graphID, stack.commit, stack.dirty, store_sqlite.RouteActive)
+	routeViewCheckout(t, store, graphID, stack.commit, stack.dirty, store_turso.RouteActive)
 
 	eng := query.NewEngine(store)
 	eng.SetSearch(bm)
@@ -217,9 +216,9 @@ func buildViewStack(t *testing.T, includeOther, includeSibling bool) *viewStack 
 // writeViewCommitGeneration renames edit.go's symbol and adds a file that
 // exists in no other layer, so a reader can be asked both "did the layer
 // replace the corpus?" and "does the layer's own content show up at all?".
-func writeViewCommitGeneration(t *testing.T, store *store_sqlite.Store, graphID string) int64 {
+func writeViewCommitGeneration(t *testing.T, store *store_turso.Store, graphID string) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:      "dedicated_graph",
 		GraphID:        graphID,
 		LayerID:        viewTestCommitLayerID,
@@ -240,9 +239,9 @@ func writeViewCommitGeneration(t *testing.T, store *store_sqlite.Store, graphID 
 		{From: "repo/edit.go", To: "repo/edit.go::New", Kind: graph.EdgeContains, FilePath: "repo/edit.go", Line: 3},
 		{From: "repo/added.go", To: "repo/added.go::Fresh", Kind: graph.EdgeContains, FilePath: "repo/added.go", Line: 3},
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/edit.go", Mode: store_sqlite.OwnershipReplace},
-		{RepoPrefix: "repo", FilePath: "repo/added.go", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/edit.go", Mode: store_turso.OwnershipReplace},
+		{RepoPrefix: "repo", FilePath: "repo/added.go", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(commit): %v", err)
 	}
@@ -254,9 +253,9 @@ func writeViewCommitGeneration(t *testing.T, store *store_sqlite.Store, graphID 
 
 // writeViewDirtyGeneration is the working-tree slot: keep.go re-derived with
 // one extra symbol, so a route with both slots ready has something to prove.
-func writeViewDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID string, baseGeneration int64) int64 {
+func writeViewDirtyGeneration(t *testing.T, store *store_turso.Store, graphID string, baseGeneration int64) int64 {
 	t.Helper()
-	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(context.Background(), store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          graphID,
 		LayerID:          viewTestDirtyLayerID,
@@ -277,8 +276,8 @@ func writeViewDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID s
 		{From: "repo/keep.go", To: "repo/keep.go::Keeper", Kind: graph.EdgeContains, FilePath: "repo/keep.go", Line: 3},
 		{From: "repo/keep.go", To: "repo/keep.go::Dirty", Kind: graph.EdgeContains, FilePath: "repo/keep.go", Line: 6},
 	})
-	if err := handle.SetFileMasks([]store_sqlite.FileMask{
-		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_sqlite.OwnershipReplace},
+	if err := handle.SetFileMasks([]store_turso.FileMask{
+		{RepoPrefix: "repo", FilePath: "repo/keep.go", Mode: store_turso.OwnershipReplace},
 	}); err != nil {
 		t.Fatalf("SetFileMasks(dirty): %v", err)
 	}
@@ -288,11 +287,11 @@ func writeViewDirtyGeneration(t *testing.T, store *store_sqlite.Store, graphID s
 	return generationID
 }
 
-func seedViewCatalog(t *testing.T, store *store_sqlite.Store, graphID, repoRoot, worktreeRoot string) {
+func seedViewCatalog(t *testing.T, store *store_turso.Store, graphID, repoRoot, worktreeRoot string) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := store.Catalog()
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          viewTestFamily,
 		CommonDirIdentity: filepath.Join(repoRoot, ".git"),
 		DisplayRemote:     "git@example.invalid:view.git",
@@ -302,35 +301,35 @@ func seedViewCatalog(t *testing.T, store *store_sqlite.Store, graphID, repoRoot,
 	}); err != nil {
 		t.Fatalf("UpsertRepositoryFamily: %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    viewTestPrimary,
 		Incarnation:   "inc-primary",
 		FamilyID:      viewTestFamily,
 		RootPath:      repoRoot,
 		GitDir:        filepath.Join(repoRoot, ".git"),
 		AdminName:     "primary",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      101,
 	}); err != nil {
 		t.Fatalf("UpsertCheckout(primary): %v", err)
 	}
-	if err := catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	if err := catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    viewTestWorktree,
 		Incarnation:   "inc-worktree",
 		FamilyID:      viewTestFamily,
 		RootPath:      worktreeRoot,
 		GitDir:        filepath.Join(repoRoot, ".git", "worktrees", "wt"),
 		AdminName:     "wt",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      101,
 	}); err != nil {
 		t.Fatalf("UpsertCheckout(worktree): %v", err)
 	}
-	if err := catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	if err := catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         graphID,
 		OwnerCheckoutID: viewTestPrimary,
 		RepoPrefix:      "repo",
@@ -342,9 +341,9 @@ func seedViewCatalog(t *testing.T, store *store_sqlite.Store, graphID, repoRoot,
 	}
 }
 
-func routeViewCheckout(t *testing.T, store *store_sqlite.Store, graphID string, commit, dirty int64, state store_sqlite.RouteState) {
+func routeViewCheckout(t *testing.T, store *store_turso.Store, graphID string, commit, dirty int64, state store_turso.RouteState) {
 	t.Helper()
-	if err := store.Catalog().UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{
+	if err := store.Catalog().UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{
 		CheckoutID:         viewTestWorktree,
 		GraphID:            graphID,
 		CommitGenerationID: commit,
@@ -356,14 +355,14 @@ func routeViewCheckout(t *testing.T, store *store_sqlite.Store, graphID string, 
 }
 
 // setWorktreeState rewrites the worktree checkout's lifecycle state.
-func (v *viewStack) setWorktreeState(t *testing.T, state store_sqlite.CheckoutState) {
+func (v *viewStack) setWorktreeState(t *testing.T, state store_turso.CheckoutState) {
 	t.Helper()
-	if err := v.store.Catalog().UpdateCheckoutState(context.Background(), store_sqlite.UpdateCheckoutStateRequest{
+	if err := v.store.Catalog().UpdateCheckoutState(context.Background(), store_turso.UpdateCheckoutStateRequest{
 		CheckoutID:    viewTestWorktree,
 		Incarnation:   "inc-worktree",
 		State:         state,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 	}); err != nil {
 		t.Fatalf("UpdateCheckoutState: %v", err)
 	}
@@ -375,7 +374,7 @@ func (v *viewStack) setWorktreeState(t *testing.T, state store_sqlite.CheckoutSt
 // corpus it will serve, not this stale owner.
 func (v *viewStack) seedRetiredWorktreeGraph(t *testing.T) {
 	t.Helper()
-	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:         "graph-retired-worktree",
 		OwnerCheckoutID: viewTestWorktree,
 		RepoPrefix:      "repo@worktree",
@@ -389,7 +388,7 @@ func (v *viewStack) seedRetiredWorktreeGraph(t *testing.T) {
 // setPrimaryGraphState rewrites the primary base graph's readiness state.
 func (v *viewStack) setPrimaryGraphState(t *testing.T, state string) {
 	t.Helper()
-	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:         v.graphID,
 		OwnerCheckoutID: viewTestPrimary,
 		RepoPrefix:      "repo",
@@ -406,14 +405,9 @@ func (v *viewStack) setPrimaryGraphState(t *testing.T, state string) {
 // indexed corpus and the graph rows the binding needs first — keeps working.
 // It is the only way to reach the binding's read-failure path from the
 // outside: the catalog is a concrete type with no fault injection.
-func breakCheckoutReads(t *testing.T, dbPath string) {
+func breakCheckoutReads(t *testing.T, store *store_turso.Store) {
 	t.Helper()
-	raw, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatalf("open the store for DDL: %v", err)
-	}
-	defer func() { _ = raw.Close() }()
-	if _, err := raw.Exec(`DROP TABLE checkouts`); err != nil {
+	if _, err := store.DB().Exec(`DROP TABLE checkouts`); err != nil {
 		t.Fatalf("drop checkouts: %v", err)
 	}
 }
@@ -421,7 +415,7 @@ func breakCheckoutReads(t *testing.T, dbPath string) {
 // demotePrimaryGraph leaves the family with no primary base graph.
 func (v *viewStack) demotePrimaryGraph(t *testing.T) {
 	t.Helper()
-	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_sqlite.DedicatedGraph{
+	if err := v.store.Catalog().UpsertDedicatedGraph(context.Background(), store_turso.DedicatedGraph{
 		GraphID:         v.graphID,
 		OwnerCheckoutID: viewTestPrimary,
 		RepoPrefix:      "repo",
@@ -645,7 +639,7 @@ func TestDedicatedWorktreeSelectorWithoutRouteIsUnsupported(t *testing.T) {
 
 func TestBuildingRouteFallsBackToTheBase(t *testing.T) {
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_sqlite.RouteActive)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, 0, store_turso.RouteActive)
 
 	var reader graph.Reader
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol", nil, captureReader(stack.srv, &reader))
@@ -679,7 +673,7 @@ func worktreeViewArgs() map[string]any {
 
 func TestRemovalGraceFallsBackForEligibleGraphSearchWithoutBuffers(t *testing.T) {
 	stack := newViewStack(t)
-	stack.setWorktreeState(t, store_sqlite.CheckoutStateRemovalGrace)
+	stack.setWorktreeState(t, store_turso.CheckoutStateRemovalGrace)
 	stack.seedRetiredWorktreeGraph(t)
 
 	manager := daemon.NewOverlayManager(time.Hour)
@@ -728,21 +722,21 @@ func TestRemovalGraceFallsBackForEligibleGraphSearchWithoutBuffers(t *testing.T)
 	if rider["requested_view"] != "worktree:"+viewTestWorktree || rider["actual_view"] != wantActual {
 		t.Errorf("rider = %v, want worktree request and %q answer", rider, wantActual)
 	}
-	if rider["exact"] != false || rider["fallback_reason"] != string(store_sqlite.CheckoutStateRemovalGrace) {
+	if rider["exact"] != false || rider["fallback_reason"] != string(store_turso.CheckoutStateRemovalGrace) {
 		t.Errorf("rider = %v, want labeled removal-grace fallback", rider)
 	}
 	if rider["graph_id"] != stack.graphID || rider["checkout_id"] != viewTestWorktree {
 		t.Errorf("rider identity = %v, want graph %q checkout %q", rider, stack.graphID, viewTestWorktree)
 	}
-	if rider["requested_state"] != string(store_sqlite.CheckoutStateReady) ||
-		rider["actual_state"] != string(store_sqlite.CheckoutStateRemovalGrace) {
+	if rider["requested_state"] != string(store_turso.CheckoutStateReady) ||
+		rider["actual_state"] != string(store_turso.CheckoutStateRemovalGrace) {
 		t.Errorf("rider state = %v, want ready -> removal_grace", rider)
 	}
 }
 
 func TestGraceFallbackRequiresAReadyPrimary(t *testing.T) {
 	stack := newViewStack(t)
-	stack.setWorktreeState(t, store_sqlite.CheckoutStateRemovalGrace)
+	stack.setWorktreeState(t, store_turso.CheckoutStateRemovalGrace)
 	stack.setPrimaryGraphState(t, "graph_building")
 
 	// Driven from the primary's own root, not the worktree root: a checkout in
@@ -763,7 +757,7 @@ func TestGraceFallbackRequiresAReadyPrimary(t *testing.T) {
 
 func TestGraceWorktreeSelectorKeepsExactFileAndWriteRequestsStrict(t *testing.T) {
 	stack := newViewStack(t)
-	stack.setWorktreeState(t, store_sqlite.CheckoutStateRemovalGrace)
+	stack.setWorktreeState(t, store_turso.CheckoutStateRemovalGrace)
 	stack.seedRetiredWorktreeGraph(t)
 
 	for _, tool := range []string{"get_symbol", "read_file", "search_ast", "get_diagnostics", "edit_file", "change_contract"} {
@@ -789,7 +783,7 @@ func TestGraceWorktreeSelectorScopesPrimaryBeforeReadiness(t *testing.T) {
 	for _, primaryState := range []string{reconcile.GraphStateReady, "graph_building"} {
 		t.Run(primaryState, func(t *testing.T) {
 			stack := newViewStack(t)
-			stack.setWorktreeState(t, store_sqlite.CheckoutStateRemovalGrace)
+			stack.setWorktreeState(t, store_turso.CheckoutStateRemovalGrace)
 			stack.seedRetiredWorktreeGraph(t)
 			stack.setPrimaryGraphState(t, primaryState)
 
@@ -811,7 +805,7 @@ func TestGraceWorktreeSelectorScopesPrimaryBeforeReadiness(t *testing.T) {
 }
 
 func BenchmarkGraceWorktreeSelectorPrimaryFallback(b *testing.B) {
-	store, err := store_sqlite.Open(filepath.Join(b.TempDir(), "grace-selector.sqlite"))
+	store, err := store_turso.Open(filepath.Join(b.TempDir(), "grace-selector.sqlite"))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -824,31 +818,31 @@ func BenchmarkGraceWorktreeSelectorPrimaryFallback(b *testing.B) {
 		worktreeCheckout = "bench-grace-worktree"
 		primaryGraph     = "bench-grace-graph"
 	)
-	if err := catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	if err := catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID: familyID, CommonDirIdentity: "bench-grace-common", State: "family_ready",
 		CreatedAt: 1, LastSeen: 1,
 	}); err != nil {
 		b.Fatal(err)
 	}
-	for _, checkout := range []store_sqlite.Checkout{
+	for _, checkout := range []store_turso.Checkout{
 		{
 			CheckoutID: primaryCheckout, Incarnation: "bench-primary-inc", FamilyID: familyID,
 			RootPath: "/bench/primary", GitDir: "/bench/.git", AdminName: "main",
-			State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated,
-			EffectiveMode: store_sqlite.CheckoutModeDedicated, LastSeen: 1,
+			State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated,
+			EffectiveMode: store_turso.CheckoutModeDedicated, LastSeen: 1,
 		},
 		{
 			CheckoutID: worktreeCheckout, Incarnation: "bench-worktree-inc", FamilyID: familyID,
 			RootPath: "/bench/worktree", GitDir: "/bench/.git/worktrees/worktree", AdminName: "worktree",
-			State: store_sqlite.CheckoutStateRemovalGrace, DesiredMode: store_sqlite.CheckoutModeAutomatic,
-			EffectiveMode: store_sqlite.CheckoutModeAutomatic, LastSeen: 1,
+			State: store_turso.CheckoutStateRemovalGrace, DesiredMode: store_turso.CheckoutModeAutomatic,
+			EffectiveMode: store_turso.CheckoutModeAutomatic, LastSeen: 1,
 		},
 	} {
 		if err := catalog.UpsertCheckout(ctx, checkout); err != nil {
 			b.Fatal(err)
 		}
 	}
-	for _, dedicated := range []store_sqlite.DedicatedGraph{
+	for _, dedicated := range []store_turso.DedicatedGraph{
 		{
 			GraphID: primaryGraph, OwnerCheckoutID: primaryCheckout, RepoPrefix: "bench-primary",
 			FamilyID: familyID, IsPrimaryBase: true, State: reconcile.GraphStateReady,
@@ -952,7 +946,7 @@ func TestWorktreeSelectorRefusalsCarryTheirOwnCode(t *testing.T) {
 
 	t.Run("checkout that stopped answering", func(t *testing.T) {
 		stack := newViewStack(t)
-		stack.setWorktreeState(t, store_sqlite.CheckoutStateUnavailable)
+		stack.setWorktreeState(t, store_turso.CheckoutStateUnavailable)
 		// From the in-scope primary root: an unavailable worktree no longer
 		// serves an automatic view, so a session inside it binds unresolved and
 		// the selector would refuse as selector_out_of_scope on the scope
@@ -1033,7 +1027,7 @@ func TestBaseSelectorChecksScopeBeforeReadiness(t *testing.T) {
 
 func TestUnreadableCWDBindingSaysItFellBack(t *testing.T) {
 	stack := newViewStack(t)
-	breakCheckoutReads(t, stack.dbPath)
+	breakCheckoutReads(t, stack.store)
 
 	var reader graph.Reader
 	// Tracked-root metadata proves this canonical CWD independently of the
@@ -1071,7 +1065,7 @@ func TestUnreadableCWDBindingSaysItFellBack(t *testing.T) {
 
 func TestUnreadableAutomaticBindingDoesNotReturnBaseData(t *testing.T) {
 	stack := newViewStack(t)
-	breakCheckoutReads(t, stack.dbPath)
+	breakCheckoutReads(t, stack.store)
 
 	var reader graph.Reader
 	res, err := stack.callWithView(t, stack.worktreeRoot, "get_symbol", nil, captureReader(stack.srv, &reader))
@@ -1185,8 +1179,8 @@ func TestRoutedViewLeaseIsHeldForTheRequestOnly(t *testing.T) {
 		}); err != nil {
 		t.Fatalf("call: %v", err)
 	}
-	if !errors.Is(duringErr, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire during the request = %v, want %v", duringErr, store_sqlite.ErrPayloadGenerationInUse)
+	if !errors.Is(duringErr, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire during the request = %v, want %v", duringErr, store_turso.ErrPayloadGenerationInUse)
 	}
 	if stack.leases.InUse(stack.dirty) {
 		t.Fatal("the request ended with its lease still held")

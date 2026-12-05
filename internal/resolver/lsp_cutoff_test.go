@@ -1,7 +1,6 @@
 package resolver
 
 import (
-	"database/sql"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
+	"github.com/zzet/gortex/internal/tursonative"
 )
 
 // switchedClock returns t0 while un-flipped. Once flipped, every call
@@ -329,7 +329,7 @@ func TestSpoolFailureLeavesRowsDurable(t *testing.T) {
 	_, _, err = spool.keysPage(nil, nil, 4)
 	assert.Error(t, err)
 
-	reopened, err := sql.Open("sqlite", path)
+	reopened, err := tursonative.OpenDB(path, "index_method")
 	require.NoError(t, err)
 	defer reopened.Close()
 	var total int

@@ -7,14 +7,14 @@ import (
 
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestBindSpringConfigGraphSQLiteParity(t *testing.T) {
 	factories := map[string]func(*testing.T) graph.Store{
 		"graph": func(*testing.T) graph.Store { return graph.New() },
 		"sqlite": func(t *testing.T) graph.Store {
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

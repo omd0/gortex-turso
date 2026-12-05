@@ -20,7 +20,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/gitstate"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search/trigram"
@@ -231,7 +231,7 @@ type CheckoutCoordinatorConfig struct {
 
 	// Store is any handle on the database. Generations are begun, published,
 	// routed and retired through it.
-	Store *store_sqlite.Store
+	Store *store_turso.Store
 	// Builder builds the sparse generations. It must carry the index
 	// configuration the base corpus was indexed with.
 	Builder *SparseGenerationBuilder
@@ -503,8 +503,8 @@ type CheckoutCoordinator struct {
 	workspaceID string
 	projectID   string
 
-	store   *store_sqlite.Store
-	catalog *store_sqlite.Catalog
+	store   *store_turso.Store
+	catalog *store_turso.Catalog
 	builder *SparseGenerationBuilder
 	leases  *graphview.LeaseManager
 	logger  *zap.Logger
@@ -1759,7 +1759,7 @@ func (c *CheckoutCoordinator) settledWithoutBuild(ctx context.Context) (Checkout
 		return out, false
 	}
 	route, found, err := c.catalog.GetCheckoutRoute(ctx, c.checkoutID)
-	if err != nil || !found || route.State != store_sqlite.RouteActive ||
+	if err != nil || !found || route.State != store_turso.RouteActive ||
 		route.GraphID != base.graphID || route.CommitGenerationID <= 0 || route.DirtyGenerationID <= 0 {
 		return out, false
 	}
@@ -2113,7 +2113,7 @@ func (c *CheckoutCoordinator) recomposeOverAdvancedBase(
 	ctx context.Context,
 	base primaryBase,
 	head gitstate.DirtySnapshot,
-	route *store_sqlite.CheckoutRoute,
+	route *store_turso.CheckoutRoute,
 	out *CheckoutCycle,
 ) (bool, error) {
 	commitRow, dirtyRow, ok, err := c.recomposableStack(ctx, base, head, *route)
@@ -2240,7 +2240,7 @@ func (c *CheckoutCoordinator) recomposeOverAdvancedBase(
 		return true, err
 	}
 	route.RouteEpoch++
-	route.State = store_sqlite.RouteActive
+	route.State = store_turso.RouteActive
 	route.CommitGenerationID = commitGeneration
 	route.DirtyGenerationID = dirtyGeneration
 	c.rememberRoutedDirty(dirtyGeneration)
@@ -2282,9 +2282,9 @@ func (c *CheckoutCoordinator) recomposableStack(
 	ctx context.Context,
 	base primaryBase,
 	head gitstate.DirtySnapshot,
-	route store_sqlite.CheckoutRoute,
-) (commitRow, dirtyRow store_sqlite.ViewGeneration, ok bool, err error) {
-	if route.State != store_sqlite.RouteActive || route.GraphID != base.graphID ||
+	route store_turso.CheckoutRoute,
+) (commitRow, dirtyRow store_turso.ViewGeneration, ok bool, err error) {
+	if route.State != store_turso.RouteActive || route.GraphID != base.graphID ||
 		route.CommitGenerationID <= 0 || route.DirtyGenerationID <= 0 ||
 		head.HeadTree == "" || head.Fingerprint == "" {
 		return commitRow, dirtyRow, false, nil
@@ -2431,7 +2431,7 @@ func (c *CheckoutCoordinator) RehomeTo(ctx context.Context, graphID string) (Che
 		return out, err
 	}
 	if !found {
-		return out, fmt.Errorf("%w: dedicated graph %s", store_sqlite.ErrCatalogNotFound, graphID)
+		return out, fmt.Errorf("%w: dedicated graph %s", store_turso.ErrCatalogNotFound, graphID)
 	}
 	base, err := graphBase(ctx, c.catalog, dedicated)
 	if err != nil {
@@ -2501,29 +2501,29 @@ func (c *CheckoutCoordinator) RehomeTo(ctx context.Context, graphID string) (Che
 // generations in one write.
 func (c *CheckoutCoordinator) installStack(
 	ctx context.Context,
-	route store_sqlite.CheckoutRoute,
+	route store_turso.CheckoutRoute,
 	routed bool,
 	graphID string,
 	commitGeneration, dirtyGeneration int64,
 ) error {
 	if !routed {
-		return c.catalog.UpsertCheckoutRoute(ctx, store_sqlite.CheckoutRoute{
+		return c.catalog.UpsertCheckoutRoute(ctx, store_turso.CheckoutRoute{
 			CheckoutID:         c.checkoutID,
 			GraphID:            graphID,
 			CommitGenerationID: commitGeneration,
 			DirtyGenerationID:  dirtyGeneration,
-			State:              store_sqlite.RouteActive,
+			State:              store_turso.RouteActive,
 		})
 	}
-	err := c.catalog.FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{
+	err := c.catalog.FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{
 		CheckoutID:         c.checkoutID,
 		ExpectedRouteEpoch: route.RouteEpoch,
 		GraphID:            graphID,
 		CommitGenerationID: commitGeneration,
 		DirtyGenerationID:  dirtyGeneration,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	})
-	if errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+	if errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 		return fmt.Errorf("%w: whole stack", errRouteMoved)
 	}
 	return err
@@ -2557,7 +2557,7 @@ func (c *CheckoutCoordinator) primaryBase(ctx context.Context) (primaryBase, err
 	if err != nil {
 		return primaryBase{}, err
 	}
-	var primary *store_sqlite.DedicatedGraph
+	var primary *store_turso.DedicatedGraph
 	for i := range graphs {
 		if graphs[i].IsPrimaryBase {
 			primary = &graphs[i]
@@ -2627,8 +2627,8 @@ func (c *CheckoutCoordinator) demandCommittedBase() {
 // two cannot disagree about what "the corpus" is.
 func graphBase(
 	ctx context.Context,
-	catalog *store_sqlite.Catalog,
-	dedicated store_sqlite.DedicatedGraph,
+	catalog *store_turso.Catalog,
+	dedicated store_turso.DedicatedGraph,
 ) (primaryBase, error) {
 	out := primaryBase{graphID: dedicated.GraphID}
 	if dedicated.ActiveGenerationID > 0 {
@@ -2728,7 +2728,7 @@ func graphBase(
 // exactly this shape — returns the family's current base unchanged, which is
 // the behaviour this path replaced.
 func (c *CheckoutCoordinator) pinRoutedBase(
-	ctx context.Context, base primaryBase, route store_sqlite.CheckoutRoute,
+	ctx context.Context, base primaryBase, route store_turso.CheckoutRoute,
 ) (primaryBase, bool) {
 	pinned, ok, err := c.reconcilePinnedBaseFor(ctx, base, route)
 	if err != nil {
@@ -2747,10 +2747,10 @@ func (c *CheckoutCoordinator) pinRoutedBase(
 // A writable snapshot must still name a complete active pair; pending routes
 // are considered only by reconcilePinnedBaseFor after admission withdraws DIRTY.
 func (c *CheckoutCoordinator) pinnedBaseFor(
-	ctx context.Context, base primaryBase, route store_sqlite.CheckoutRoute,
+	ctx context.Context, base primaryBase, route store_turso.CheckoutRoute,
 ) (primaryBase, bool, error) {
 	var out primaryBase
-	if route.State != store_sqlite.RouteActive || route.GraphID != base.graphID ||
+	if route.State != store_turso.RouteActive || route.GraphID != base.graphID ||
 		route.CommitGenerationID <= 0 || route.DirtyGenerationID <= 0 {
 		return out, false, nil
 	}
@@ -2762,13 +2762,13 @@ func (c *CheckoutCoordinator) pinnedBaseFor(
 // and no incomplete route is active or servable. The shared validation below
 // still proves that the retained COMMIT was built against a live pinned base.
 func (c *CheckoutCoordinator) reconcilePinnedBaseFor(
-	ctx context.Context, base primaryBase, route store_sqlite.CheckoutRoute,
+	ctx context.Context, base primaryBase, route store_turso.CheckoutRoute,
 ) (primaryBase, bool, error) {
-	if route.State == store_sqlite.RouteActive {
+	if route.State == store_turso.RouteActive {
 		return c.pinnedBaseFor(ctx, base, route)
 	}
 	var out primaryBase
-	if route.State != store_sqlite.RoutePending || route.GraphID != base.graphID ||
+	if route.State != store_turso.RoutePending || route.GraphID != base.graphID ||
 		route.CommitGenerationID <= 0 || route.DirtyGenerationID != 0 {
 		return out, false, nil
 	}
@@ -2897,7 +2897,7 @@ func (c *CheckoutCoordinator) releaseRequestedBasePin() int64 {
 // graph's corpus and compose over nothing here. The reset is a compare-and-set
 // like every other route write, so a coordinator that loses it leaves the
 // winner's route alone.
-func (c *CheckoutCoordinator) ensureRoute(ctx context.Context, base primaryBase) (store_sqlite.CheckoutRoute, error) {
+func (c *CheckoutCoordinator) ensureRoute(ctx context.Context, base primaryBase) (store_turso.CheckoutRoute, error) {
 	route, found, err := c.catalog.GetCheckoutRoute(ctx, c.checkoutID)
 	if err != nil {
 		return route, err
@@ -2907,10 +2907,10 @@ func (c *CheckoutCoordinator) ensureRoute(ctx context.Context, base primaryBase)
 		if err != nil {
 			return route, err
 		}
-		route = store_sqlite.CheckoutRoute{
+		route = store_turso.CheckoutRoute{
 			CheckoutID: c.checkoutID,
 			GraphID:    base.graphID,
-			State:      store_sqlite.RoutePending,
+			State:      store_turso.RoutePending,
 		}
 		if err := c.catalog.UpsertCheckoutRoute(ctx, route); err != nil {
 			return route, err
@@ -2924,14 +2924,14 @@ func (c *CheckoutCoordinator) ensureRoute(ctx context.Context, base primaryBase)
 	if err != nil {
 		return route, err
 	}
-	err = c.catalog.FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{
+	err = c.catalog.FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{
 		CheckoutID:         c.checkoutID,
 		GraphID:            base.graphID,
 		ExpectedRouteEpoch: route.RouteEpoch,
-		State:              store_sqlite.RoutePending,
+		State:              store_turso.RoutePending,
 	})
 	if err != nil {
-		if errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+		if errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 			return route, errRouteMoved
 		}
 		return route, err
@@ -2940,7 +2940,7 @@ func (c *CheckoutCoordinator) ensureRoute(ctx context.Context, base primaryBase)
 	route.GraphID = base.graphID
 	route.CommitGenerationID, route.DirtyGenerationID = 0, 0
 	route.RouteEpoch++
-	route.State = store_sqlite.RoutePending
+	route.State = store_turso.RoutePending
 	c.dropRetained(ctx, 0)
 	// The working-tree cache goes with it. Every layer it holds was built over
 	// a commit generation composed on the graph this checkout has just left, so
@@ -2958,7 +2958,7 @@ func (c *CheckoutCoordinator) reconcileCommitSlot(
 	ctx context.Context,
 	base primaryBase,
 	targetTree string,
-	route *store_sqlite.CheckoutRoute,
+	route *store_turso.CheckoutRoute,
 	out *CheckoutCycle,
 ) (int64, error) {
 	identity := c.commitIdentity(base, targetTree)
@@ -3159,30 +3159,30 @@ func (c *CheckoutCoordinator) resolveCommitLayer(
 // dirty generation has nothing to tear.
 func (c *CheckoutCoordinator) moveCommitSlot(
 	ctx context.Context,
-	route *store_sqlite.CheckoutRoute,
+	route *store_turso.CheckoutRoute,
 	generationID int64,
 ) error {
 	_ = c.captureByteAnchor(ctx, *route)
 	if route.DirtyGenerationID <= 0 {
-		return c.flip(ctx, route, store_sqlite.RouteSlotCommit, generationID)
+		return c.flip(ctx, route, store_turso.RouteSlotCommit, generationID)
 	}
-	err := c.catalog.FlipCheckoutRoute(ctx, store_sqlite.FlipCheckoutRouteRequest{
+	err := c.catalog.FlipCheckoutRoute(ctx, store_turso.FlipCheckoutRouteRequest{
 		CheckoutID:         c.checkoutID,
 		ExpectedRouteEpoch: route.RouteEpoch,
 		GraphID:            route.GraphID,
 		CommitGenerationID: generationID,
 		DirtyGenerationID:  0,
-		State:              store_sqlite.RoutePending,
+		State:              store_turso.RoutePending,
 	})
 	if err != nil {
-		if errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
-			return fmt.Errorf("%w: %s slot", errRouteMoved, store_sqlite.RouteSlotCommit)
+		if errors.Is(err, store_turso.ErrCatalogStaleGuard) {
+			return fmt.Errorf("%w: %s slot", errRouteMoved, store_turso.RouteSlotCommit)
 		}
 		return err
 	}
 	dropped := route.DirtyGenerationID
 	route.RouteEpoch++
-	route.State = store_sqlite.RoutePending
+	route.State = store_turso.RoutePending
 	route.CommitGenerationID = generationID
 	route.DirtyGenerationID = 0
 	c.rememberRoutedDirty(0)
@@ -3204,7 +3204,7 @@ func (c *CheckoutCoordinator) moveCommitSlot(
 // names — a store written by a binary that flipped the two slots separately,
 // or a slot-at-a-time flip from another surface. The rebuild that follows
 // would serve that pair for its whole duration, so the slot goes first.
-func (c *CheckoutCoordinator) clearDirtySlot(ctx context.Context, route *store_sqlite.CheckoutRoute) error {
+func (c *CheckoutCoordinator) clearDirtySlot(ctx context.Context, route *store_turso.CheckoutRoute) error {
 	// Acceleration is optional; an uncertain anchor leaves byte edits on the
 	// ordinary route path. Capture before the active route loses its reference.
 	_ = c.captureByteAnchor(ctx, *route)
@@ -3213,22 +3213,22 @@ func (c *CheckoutCoordinator) clearDirtySlot(ctx context.Context, route *store_s
 	if admissionErr != nil {
 		return admissionErr
 	}
-	err := c.catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	err := c.catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         c.checkoutID,
-		Slot:               store_sqlite.RouteSlotDirty,
+		Slot:               store_turso.RouteSlotDirty,
 		GenerationID:       0,
 		ExpectedRouteEpoch: route.RouteEpoch,
-		State:              store_sqlite.RoutePending,
+		State:              store_turso.RoutePending,
 	})
 	if err != nil {
-		if errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
-			return fmt.Errorf("%w: %s slot", errRouteMoved, store_sqlite.RouteSlotDirty)
+		if errors.Is(err, store_turso.ErrCatalogStaleGuard) {
+			return fmt.Errorf("%w: %s slot", errRouteMoved, store_turso.RouteSlotDirty)
 		}
 		return err
 	}
 	dropped := route.DirtyGenerationID
 	route.RouteEpoch++
-	route.State = store_sqlite.RoutePending
+	route.State = store_turso.RoutePending
 	route.DirtyGenerationID = 0
 	c.rememberRoutedDirty(0)
 	c.releaseDirtyChain(ctx, dropped, 0)
@@ -3263,7 +3263,7 @@ func (c *CheckoutCoordinator) reconcileDirtySlot(
 	ctx context.Context,
 	commitGeneration int64,
 	targetTree string,
-	route *store_sqlite.CheckoutRoute,
+	route *store_turso.CheckoutRoute,
 	out *CheckoutCycle,
 ) (slotErr error) {
 	// The plan's own reads between the cycle's admission and the build are
@@ -3365,7 +3365,7 @@ func (c *CheckoutCoordinator) reconcileDirtySlot(
 	// than re-indexed. The route flip below is the only write it makes.
 	if cached, ok := c.cachedDirty(ctx, key); ok {
 		previous := route.DirtyGenerationID
-		if err := c.flip(ctx, route, store_sqlite.RouteSlotDirty, cached); err != nil {
+		if err := c.flip(ctx, route, store_turso.RouteSlotDirty, cached); err != nil {
 			// A cached generation is another cycle's work, not this one's, so
 			// a lost flip leaves it exactly as it was.
 			return err
@@ -3404,7 +3404,7 @@ func (c *CheckoutCoordinator) reconcileDirtySlot(
 	}
 	out.DirtyBuilt = true
 	previous := route.DirtyGenerationID
-	if err := c.flip(ctx, route, store_sqlite.RouteSlotDirty, generationID); err != nil {
+	if err := c.flip(ctx, route, store_turso.RouteSlotDirty, generationID); err != nil {
 		c.supersede(ctx, generationID)
 		c.deferRetire(generationID, "lost route flip")
 		return err
@@ -3801,8 +3801,8 @@ func (c *CheckoutCoordinator) ancestryLayerBase(view *graphview.RepoView) LayerB
 // database now holds.
 func (c *CheckoutCoordinator) flip(
 	ctx context.Context,
-	route *store_sqlite.CheckoutRoute,
-	slot store_sqlite.RouteSlot,
+	route *store_turso.CheckoutRoute,
+	slot store_turso.RouteSlot,
 	generationID int64,
 ) error {
 	// Warming an already sealed generation is read-only and may outlast an
@@ -3825,27 +3825,27 @@ func (c *CheckoutCoordinator) flip(
 	// already ready and PublishAndRoute — which publishes and then flips —
 	// would refuse it for not being in the building state. The flip alone is
 	// what is left of that pair for a caller holding a published generation.
-	err := c.catalog.FlipCheckoutRouteSlot(ctx, store_sqlite.FlipCheckoutRouteSlotRequest{
+	err := c.catalog.FlipCheckoutRouteSlot(ctx, store_turso.FlipCheckoutRouteSlotRequest{
 		CheckoutID:         c.checkoutID,
 		Slot:               slot,
 		GenerationID:       generationID,
 		ExpectedRouteEpoch: route.RouteEpoch,
-		State:              store_sqlite.RouteActive,
+		State:              store_turso.RouteActive,
 	})
 	if err != nil {
-		if errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+		if errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 			return fmt.Errorf("%w: %s slot", errRouteMoved, slot)
 		}
 		return err
 	}
 	route.RouteEpoch++
-	route.State = store_sqlite.RouteActive
+	route.State = store_turso.RouteActive
 	// Only the generation leaving the slot lost a reference.
 	switch slot {
-	case store_sqlite.RouteSlotCommit:
+	case store_turso.RouteSlotCommit:
 		noteRetirementReferencesReleased(route.CommitGenerationID)
 		route.CommitGenerationID = generationID
-	case store_sqlite.RouteSlotDirty:
+	case store_turso.RouteSlotDirty:
 		noteRetirementReferencesReleased(route.DirtyGenerationID)
 		route.DirtyGenerationID = generationID
 		c.rememberRoutedDirty(generationID)
@@ -3907,7 +3907,7 @@ func (c *CheckoutCoordinator) cachedCommit(ctx context.Context, key string) (int
 // built from the inputs key names (sharedCommit): it is filed under this
 // checkout's key while its own row names its builder. Renamed to this
 // checkout, its identity renders key exactly.
-func (c *CheckoutCoordinator) adoptedCommitRowFor(row store_sqlite.ViewGeneration, key string) bool {
+func (c *CheckoutCoordinator) adoptedCommitRowFor(row store_turso.ViewGeneration, key string) bool {
 	if row.GenerationKind != CommitLayerGenerationKind || row.CheckoutID == c.checkoutID {
 		return false
 	}
@@ -3947,7 +3947,7 @@ func (c *CheckoutCoordinator) adoptedCommitRowFor(row store_sqlite.ViewGeneratio
 // evicting one and attributes every write to the generation the cache gave up.
 func (c *CheckoutCoordinator) storedCommit(ctx context.Context, identity GenerationIdentity) (int64, bool) {
 	key := generationIdentityKey(identity)
-	rows, err := c.catalog.FindReusableViewGenerations(ctx, store_sqlite.ViewGeneration{
+	rows, err := c.catalog.FindReusableViewGenerations(ctx, store_turso.ViewGeneration{
 		OwnerKind:            identity.OwnerKind,
 		GraphID:              identity.GraphID,
 		LayerID:              identity.LayerID,
@@ -3991,10 +3991,10 @@ func (c *CheckoutCoordinator) storedCommit(ctx context.Context, identity Generat
 // retired (the catalog's reference guard), whichever checkout offers it.
 func (c *CheckoutCoordinator) sharedCommit(ctx context.Context, identity GenerationIdentity) (int64, bool) {
 	sharedCommitLookups.Add(1)
-	rows, err := c.catalog.ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{
+	rows, err := c.catalog.ListViewGenerations(ctx, store_turso.ViewGenerationFilter{
 		GraphID:   identity.GraphID,
 		OwnerKind: identity.OwnerKind,
-		States:    []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationReady, store_sqlite.ViewGenerationSuperseded},
+		States:    []store_turso.ViewGenerationState{store_turso.ViewGenerationReady, store_turso.ViewGenerationSuperseded},
 		Limit:     maxSharedCommitLayerCandidates,
 	})
 	if err != nil {
@@ -4028,7 +4028,7 @@ var sharedCommitLookups atomic.Int64
 
 // sameCommitLayerInputs reports whether a stored generation was built from
 // the same inputs as identity, whoever built it.
-func sameCommitLayerInputs(row store_sqlite.ViewGeneration, identity GenerationIdentity) bool {
+func sameCommitLayerInputs(row store_turso.ViewGeneration, identity GenerationIdentity) bool {
 	return row.GraphID == identity.GraphID &&
 		row.BaseGenerationID == identity.BaseGenerationID &&
 		row.LowerViewFingerprint == identity.LowerViewFingerprint &&
@@ -4058,7 +4058,7 @@ func sameCommitLayerInputs(row store_sqlite.ViewGeneration, identity GenerationI
 // no real lookup would return, which is the only way to state "and if the SQL
 // ever did, this refuses it". The SQL half is pinned in its own package, by
 // TestFindReusableViewGenerationsMatchesTheWholeIdentity.
-func selectReusableCommitGeneration(rows []store_sqlite.ViewGeneration, key string) (int64, bool) {
+func selectReusableCommitGeneration(rows []store_turso.ViewGeneration, key string) (int64, bool) {
 	for _, row := range rows {
 		if !servableGeneration(row.State) || generationRowKey(row) != key {
 			continue
@@ -4347,8 +4347,8 @@ func (c *CheckoutCoordinator) offerRetire(ctx context.Context, generationID int6
 	}
 	// An offer runs inside a cycle that holds the build lane: it must not wait
 	// for the WAL reclaim there, so over the mark it stops and stays owed.
-	if err := c.store.RetirePayloadGeneration(store_sqlite.WithRetirementWALYield(ctx), generationID, c.inUse()); err != nil {
-		if errors.Is(err, store_sqlite.ErrCatalogNotFound) {
+	if err := c.store.RetirePayloadGeneration(store_turso.WithRetirementWALYield(ctx), generationID, c.inUse()); err != nil {
+		if errors.Is(err, store_turso.ErrCatalogNotFound) {
 			return
 		}
 		c.mu.Lock()
@@ -4377,9 +4377,9 @@ func (c *CheckoutCoordinator) offerRetire(ctx context.Context, generationID int6
 // class, so a log line and a counter can be read against each other.
 func retireBlockReason(err error) string {
 	switch {
-	case errors.Is(err, store_sqlite.ErrPayloadGenerationInUse):
+	case errors.Is(err, store_turso.ErrPayloadGenerationInUse):
 		return viewmetrics.RefusedLeased
-	case errors.Is(err, store_sqlite.ErrCatalogGenerationReferenced):
+	case errors.Is(err, store_turso.ErrCatalogGenerationReferenced):
 		return viewmetrics.RefusedRouted
 	default:
 		return viewmetrics.RefusedError
@@ -4404,7 +4404,7 @@ func (c *CheckoutCoordinator) SweepRetirements(ctx context.Context) int {
 	retired := 0
 	for _, generationID := range pending {
 		err := c.store.RetirePayloadGeneration(ctx, generationID, c.inUse())
-		if err != nil && !errors.Is(err, store_sqlite.ErrCatalogNotFound) {
+		if err != nil && !errors.Is(err, store_turso.ErrCatalogNotFound) {
 			continue
 		}
 		retired++
@@ -4807,34 +4807,34 @@ func builderConfigSections(
 func cohortProducerPolicy(cfg config.IndexConfig, hasEmbedder bool) []DependencyRevisionProducer {
 	vector := DependencyRevisionProducer{
 		Producer: string(graphview.CapSearchVector),
-		State:    string(store_sqlite.ProducerStateDisabledByConfig),
+		State:    string(store_turso.ProducerStateDisabledByConfig),
 		Reason:   "no embedding provider is configured for the build",
 	}
 	if hasEmbedder {
-		vector.State = string(store_sqlite.ProducerStateComplete)
+		vector.State = string(store_turso.ProducerStateComplete)
 		vector.Reason = ""
 	}
 	similarity := DependencyRevisionProducer{
 		Producer: string(graphview.CapSimilarity),
-		State:    string(store_sqlite.ProducerStateDisabledByConfig),
+		State:    string(store_turso.ProducerStateDisabledByConfig),
 		Reason:   "near-duplicate detection is switched off for the build",
 	}
 	if cfg.Coverage.IsEnabled("clones") {
-		similarity.State = string(store_sqlite.ProducerStateIncomplete)
+		similarity.State = string(store_turso.ProducerStateIncomplete)
 		similarity.Reason = "near-duplicate detection ranks bodies against a corpus; " +
 			"a sparse generation ranks them against its file set"
 	}
 	complete := func(capability graphview.CapabilityID) DependencyRevisionProducer {
 		return DependencyRevisionProducer{
 			Producer: string(capability),
-			State:    string(store_sqlite.ProducerStateComplete),
+			State:    string(store_turso.ProducerStateComplete),
 		}
 	}
 	return []DependencyRevisionProducer{
 		complete(graphview.CapSourceSnapshot),
 		{
 			Producer: string(graphview.CapSourceConfig),
-			State:    string(store_sqlite.ProducerStateComplete),
+			State:    string(store_turso.ProducerStateComplete),
 			Reason:   sourceConfigNarrowingReason,
 		},
 		complete(graphview.CapSyntaxGraph),
@@ -4846,7 +4846,7 @@ func cohortProducerPolicy(cfg config.IndexConfig, hasEmbedder bool) []Dependency
 		similarity,
 		{
 			Producer: string(graphview.CapResolutionCrossRepo),
-			State:    string(store_sqlite.ProducerStateIncomplete),
+			State:    string(store_turso.ProducerStateIncomplete),
 			Reason:   "a sparse generation is resolved within one repository",
 		},
 	}
@@ -4905,7 +4905,7 @@ func generationIdentityKey(identity GenerationIdentity) string {
 
 // generationRowKey renders a stored generation's identity the same way, so a
 // row read back from the catalog can be compared with a request.
-func generationRowKey(row store_sqlite.ViewGeneration) string {
+func generationRowKey(row store_turso.ViewGeneration) string {
 	return generationIdentityKey(GenerationIdentity{
 		OwnerKind:            row.OwnerKind,
 		GraphID:              row.GraphID,
@@ -4926,8 +4926,8 @@ func generationRowKey(row store_sqlite.ViewGeneration) string {
 // servableGeneration mirrors the materializer's rule for a generation a route
 // may name: ready serves, and so does superseded — superseded says only that a
 // newer generation exists, and the route decides what a checkout reads.
-func servableGeneration(state store_sqlite.ViewGenerationState) bool {
-	return state == store_sqlite.ViewGenerationReady || state == store_sqlite.ViewGenerationSuperseded
+func servableGeneration(state store_turso.ViewGenerationState) bool {
+	return state == store_turso.ViewGenerationReady || state == store_turso.ViewGenerationSuperseded
 }
 
 // indexConfigHash digests the index configuration a generation was built
@@ -5039,7 +5039,7 @@ type commitLayerBase struct {
 	// The clone follow-up uses the pinned ancestry's per-generation corpus
 	// sidecars with the same ownership layers as Reader's composition.
 	cloneSources    []graphview.GenerationSource
-	cloneCorpusBase *store_sqlite.Store
+	cloneCorpusBase *store_turso.Store
 	// facts serves the reference-fact hints from the whole materialized
 	// ancestry. A base assembled with one takes it; a base assembled with a
 	// single corpus handle below keeps the older scope. See ancestryRefFacts
@@ -5047,7 +5047,7 @@ type commitLayerBase struct {
 	facts ancestryRefFacts
 	// corpus is the single-generation fact handle the older callers hand in.
 	// It is consulted only when no ancestry was composed.
-	corpus *store_sqlite.Store
+	corpus *store_turso.Store
 	// stack is the view's generation ancestry, bottom first, when every
 	// generation in it is immutable (the view does not compose the mutable
 	// generation zero); nil otherwise. Equal stacks read equal rows, so a
@@ -5186,13 +5186,13 @@ func (b commitLayerBase) RefFactsSplitAt(chainLayers int) (graph.RefFactsReader,
 // reading through them is bounded by the caller's view lifetime and needs no
 // pin of its own.
 type ancestryRefFacts struct {
-	handles []*store_sqlite.Store
+	handles []*store_turso.Store
 }
 
 // newAncestryRefFacts composes the fact readers for one materialized view:
 // generation zero first, then every generation the view stacks on it, bottom
 // first.
-func newAncestryRefFacts(corpus *store_sqlite.Store, view *graphview.RepoView) ancestryRefFacts {
+func newAncestryRefFacts(corpus *store_turso.Store, view *graphview.RepoView) ancestryRefFacts {
 	var out ancestryRefFacts
 	if corpus != nil {
 		if base := corpus.AtGeneration(0); base != nil {

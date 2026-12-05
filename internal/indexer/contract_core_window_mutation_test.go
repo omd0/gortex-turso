@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
@@ -127,7 +127,7 @@ func TestContractOvertakenApplySettlesInOneEvent(t *testing.T) {
 						}
 						stale := *current
 						stale.Fingerprint = "refused"
-						if err := f.store.AcceptContractBoundaryReceiptsContext(context.Background(), []graph.ContractBoundaryReceipt{stale}); !errors.Is(err, store_sqlite.ErrCatalogStaleGuard) {
+						if err := f.store.AcceptContractBoundaryReceiptsContext(context.Background(), []graph.ContractBoundaryReceipt{stale}); !errors.Is(err, store_turso.ErrCatalogStaleGuard) {
 							t.Errorf("an accept of another row is refused: %v", err)
 						}
 					}

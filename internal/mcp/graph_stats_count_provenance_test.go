@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // A cached-count response must not trigger the expensive audit or fall back to
@@ -37,7 +37,7 @@ func requireCachedRepoCountProvenance(t *testing.T, payload map[string]any) {
 
 func TestGraphStatsCachedCountProvenanceUsesSelectedGeneration(t *testing.T) {
 	srv := setupMultiRepoStatsServer(t)
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "counts.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "counts.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	require.NoError(t, base.SetRepoIndexState(graph.RepoIndexState{
@@ -87,7 +87,7 @@ func TestGraphStatsMaintainedAndComposedCountsAreNotCachedEstimates(t *testing.T
 	_, cached := perRepoTotalsWithCacheProvenance(maintained)
 	require.False(t, cached, "core wrapping must preserve maintained counter classification")
 
-	base, err := store_sqlite.Open(filepath.Join(t.TempDir(), "overlay.sqlite"))
+	base, err := store_turso.Open(filepath.Join(t.TempDir(), "overlay.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = base.Close() })
 	base.AddBatch([]*graph.Node{

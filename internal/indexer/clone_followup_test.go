@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -70,7 +70,7 @@ func cloneFollowupAllRelations(reader graph.Reader) []string {
 	return out
 }
 
-func cloneFollowupCorpusRow(t *testing.T, store *store_sqlite.Store, id string) graph.CloneCorpusRow {
+func cloneFollowupCorpusRow(t *testing.T, store *store_turso.Store, id string) graph.CloneCorpusRow {
 	t.Helper()
 	after := ""
 	for {
@@ -197,7 +197,7 @@ func TestEnrichmentFollowupCloneCrossFilePairs(t *testing.T) {
 			}
 			complete := false
 			for _, row := range states {
-				if row.Producer == string(graphview.CapSimilarity) && row.State == store_sqlite.ProducerStateComplete {
+				if row.Producer == string(graphview.CapSimilarity) && row.State == store_turso.ProducerStateComplete {
 					complete = true
 				}
 			}
@@ -398,7 +398,7 @@ func TestCloneFollowupProjectionDetachedPartner(t *testing.T) {
 		t.Errorf("identity-only projection acquired file masks: %v, %v", masks, err)
 	}
 	if claims, err := handle.NodeIdentityMasksContext(ctx); err != nil || len(claims) != 1 ||
-		claims[0].NodeID != id || claims[0].Kind != store_sqlite.NodeIdentityMaskReplace {
+		claims[0].NodeID != id || claims[0].Kind != store_turso.NodeIdentityMaskReplace {
 		t.Errorf("identity-only projection claims = %+v, %v", claims, err)
 	}
 }

@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -172,7 +172,7 @@ func newBasePublishingMutationFixture(t *testing.T) (*realCheckoutMutationFixtur
 	checkoutMutationGit(t, primary, "worktree", "add", "-b", "feature", worktree)
 	require.NoError(t, os.WriteFile(filepath.Join(worktree, "edit.go"), []byte(primitiveWorktreeSource), 0o644))
 
-	store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	cfgPath := filepath.Join(base, "config.yaml")
@@ -215,7 +215,7 @@ func newBasePublishingMutationFixture(t *testing.T) (*realCheckoutMutationFixtur
 	require.True(t, lifecycle.ActivateCheckout(checkoutID, "mutation-test"))
 	require.Eventually(t, func() bool {
 		route, found, routeErr := store.Catalog().GetCheckoutRoute(ctx, checkoutID)
-		return routeErr == nil && found && route.State == store_sqlite.RouteActive &&
+		return routeErr == nil && found && route.State == store_turso.RouteActive &&
 			route.CommitGenerationID > 0 && route.DirtyGenerationID > 0
 	}, 30*time.Second, 20*time.Millisecond, "automatic worktree did not publish its initial route")
 

@@ -10,13 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search/rerank"
 )
 
 type quotedRecallCountingStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	hits         map[string][]graph.ContentHit
 	searchLimits []int
 	searchRows   []int
@@ -40,7 +40,7 @@ func (s *quotedRecallCountingStore) GetNodesByIDs(ids []string) map[string]*grap
 
 func newQuotedRecallCountingServer(t testing.TB, hits map[string][]graph.ContentHit) (*Server, *quotedRecallCountingStore) {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestIntendedWorktreeExpiryBecomesUnavailable(t *testing.T) {
@@ -26,15 +26,15 @@ func TestIntendedWorktreeExpiryBecomesUnavailable(t *testing.T) {
 				clock := &steppedClock{now: time.Unix(1900000000, 0)}
 				f := newFixture(t, Default(), WithClock(clock.Now))
 				f.seedPrimaryGraph("base")
-				mode := store_sqlite.CheckoutModeAutomatic
+				mode := store_turso.CheckoutModeAutomatic
 				if owned {
-					mode = store_sqlite.CheckoutModeDedicated
+					mode = store_turso.CheckoutModeDedicated
 				}
 				f.seedCheckout("wanted", "inc", "work", mode)
 				if owned {
 					f.seedOwnedGraph("wanted-graph", "wanted")
 				} else {
-					if err := f.catalog.UpsertTrackingIntent(context.Background(), store_sqlite.TrackingIntent{IntentID: "manual", CheckoutID: "wanted", SourceKind: store_sqlite.IntentSourceManualConfig, SourceLocator: "config", Active: true}); err != nil {
+					if err := f.catalog.UpsertTrackingIntent(context.Background(), store_turso.TrackingIntent{IntentID: "manual", CheckoutID: "wanted", SourceKind: store_turso.IntentSourceManualConfig, SourceLocator: "config", Active: true}); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -54,7 +54,7 @@ func TestIntendedWorktreeExpiryBecomesUnavailable(t *testing.T) {
 				clock.advance(31 * time.Second)
 				f.reconcile()
 				row, ok, err := f.catalog.GetCheckout(context.Background(), "wanted")
-				if err != nil || !ok || row.State != store_sqlite.CheckoutStateUnavailable {
+				if err != nil || !ok || row.State != store_turso.CheckoutStateUnavailable {
 					t.Fatalf("intended checkout not retained unavailable: %+v found=%v err=%v", row, ok, err)
 				}
 				for _, call := range f.hooks.snapshot() {

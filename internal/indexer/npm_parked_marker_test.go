@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
@@ -33,7 +33,7 @@ func TestNpmParkedImportsDropMarker(t *testing.T) {
 			writeWorkspaceFile(t, app, "src/app.ts", "import { f, g as gg } from 'p';\nexport function run(): number { gg(); return f(); }\n")
 			var g graph.Store = graph.New()
 			if backend == "sqlite" {
-				db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+				db, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 				require.NoError(t, err)
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				g = db

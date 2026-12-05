@@ -20,7 +20,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/platform"
 	"github.com/zzet/gortex/internal/serverstack"
 	"github.com/zzet/gortex/internal/testenv"
@@ -232,7 +232,7 @@ func TestDaemonExitGuardActualMainFinalizerAndIndependentDeadline(t *testing.T) 
 			free, err := lock.probe()
 			require.NoError(t, err)
 			require.True(t, free)
-			st, err := store_sqlite.Open(filepath.Join(root, "store.sqlite"))
+			st, err := store_turso.Open(filepath.Join(root, "store.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = st.Close() })
 			node := st.GetNode("exit-guard-fixture")

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/zzet/gortex/internal/gitstate"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"go.uber.org/zap"
 )
@@ -55,8 +55,8 @@ const maxChainWalkDepth = min(maxPhysicalChainDepth, graphview.MaxDirtyChainDept
 //
 // It performs at most maxDepth point reads and caches nothing.
 func (c *CheckoutCoordinator) dirtyChainRoot(
-	ctx context.Context, top int64, commit store_sqlite.ViewGeneration, maxDepth int,
-) (chain []store_sqlite.ViewGeneration, ok bool, reason string, err error) {
+	ctx context.Context, top int64, commit store_turso.ViewGeneration, maxDepth int,
+) (chain []store_turso.ViewGeneration, ok bool, reason string, err error) {
 	row, found, err := c.catalog.GetViewGeneration(ctx, top)
 	if err != nil {
 		return nil, false, "", err
@@ -69,8 +69,8 @@ func (c *CheckoutCoordinator) dirtyChainRoot(
 
 // dirtyChainRootFrom is dirtyChainRoot for a top row the caller already read.
 func (c *CheckoutCoordinator) dirtyChainRootFrom(
-	ctx context.Context, top store_sqlite.ViewGeneration, commit store_sqlite.ViewGeneration, maxDepth int,
-) (chain []store_sqlite.ViewGeneration, ok bool, reason string, err error) {
+	ctx context.Context, top store_turso.ViewGeneration, commit store_turso.ViewGeneration, maxDepth int,
+) (chain []store_turso.ViewGeneration, ok bool, reason string, err error) {
 	if maxDepth <= 0 {
 		maxDepth = maxChainWalkDepth
 	}
@@ -122,7 +122,7 @@ func (c *CheckoutCoordinator) dirtyChainRootFrom(
 // checkout and layer. The commit generation contributes only its graph and
 // tree — it may be another checkout's layer the coordinator adopted
 // (sharedCommit), so its checkout says nothing about the chain's.
-func dirtyChainHopMatches(hop, top, commit store_sqlite.ViewGeneration) bool {
+func dirtyChainHopMatches(hop, top, commit store_turso.ViewGeneration) bool {
 	return servableGeneration(hop.State) &&
 		hop.GenerationKind == DirtyLayerGenerationKind &&
 		hop.CheckoutID == top.CheckoutID &&
@@ -140,7 +140,7 @@ func dirtyChainHopMatches(hop, top, commit store_sqlite.ViewGeneration) bool {
 // commitID? A row built direct over that commit generation is accepted exactly
 // as before (servable and sitting on it); anything deeper must pass the full
 // chain walk. It reads the commit row only for a chained row.
-func (c *CheckoutCoordinator) dirtyRootedAt(ctx context.Context, dirty store_sqlite.ViewGeneration, commitID int64) (bool, error) {
+func (c *CheckoutCoordinator) dirtyRootedAt(ctx context.Context, dirty store_turso.ViewGeneration, commitID int64) (bool, error) {
 	if !servableGeneration(dirty.State) || commitID <= 0 {
 		return false, nil
 	}
@@ -156,7 +156,7 @@ func (c *CheckoutCoordinator) dirtyRootedAt(ctx context.Context, dirty store_sql
 
 // dirtyRootedAtCommit is dirtyRootedAt for a commit row the caller already
 // read.
-func (c *CheckoutCoordinator) dirtyRootedAtCommit(ctx context.Context, dirty, commit store_sqlite.ViewGeneration) (bool, error) {
+func (c *CheckoutCoordinator) dirtyRootedAtCommit(ctx context.Context, dirty, commit store_turso.ViewGeneration) (bool, error) {
 	if !servableGeneration(dirty.State) {
 		return false, nil
 	}
@@ -176,7 +176,7 @@ func (c *CheckoutCoordinator) dirtyRootedAtCommit(ctx context.Context, dirty, co
 // (generationIdentityKey), because two builds over different parents are not
 // the same physical build. For a generation built direct the two keys are
 // equal.
-func logicalDirtyKey(row store_sqlite.ViewGeneration, rootID int64) string {
+func logicalDirtyKey(row store_turso.ViewGeneration, rootID int64) string {
 	row.BaseGenerationID = rootID
 	return generationRowKey(row)
 }
@@ -184,7 +184,7 @@ func logicalDirtyKey(row store_sqlite.ViewGeneration, rootID int64) string {
 // dirtyRowRendersKey reports whether a retained working-tree row still renders
 // the reuse key it was filed under: its physical key (a direct generation), or
 // its logical key over the commit generation its chain is rooted at.
-func (c *CheckoutCoordinator) dirtyRowRendersKey(ctx context.Context, row store_sqlite.ViewGeneration, key string) bool {
+func (c *CheckoutCoordinator) dirtyRowRendersKey(ctx context.Context, row store_turso.ViewGeneration, key string) bool {
 	if generationRowKey(row) == key {
 		return true
 	}
@@ -196,7 +196,7 @@ func (c *CheckoutCoordinator) dirtyRowRendersKey(ctx context.Context, row store_
 // is not a working-tree generation and returns its id, provided the walk is a
 // well-formed chain of this row's layer within the bound. The terminal is then
 // checked as a root by the caller's key comparison, which carries its id.
-func (c *CheckoutCoordinator) dirtyChainTerminal(ctx context.Context, row store_sqlite.ViewGeneration) (int64, bool) {
+func (c *CheckoutCoordinator) dirtyChainTerminal(ctx context.Context, row store_turso.ViewGeneration) (int64, bool) {
 	if row.GenerationKind != DirtyLayerGenerationKind || row.BaseGenerationID <= 0 {
 		return 0, false
 	}
@@ -209,7 +209,7 @@ func (c *CheckoutCoordinator) dirtyChainTerminal(ctx context.Context, row store_
 	}
 	// Walk the chain as a predicate over a synthetic commit that carries the
 	// top's layer coordinates; the terminal is wherever it lands.
-	probe := store_sqlite.ViewGeneration{CheckoutID: row.CheckoutID, GraphID: row.GraphID, TreeOID: row.TreeOID}
+	probe := store_turso.ViewGeneration{CheckoutID: row.CheckoutID, GraphID: row.GraphID, TreeOID: row.TreeOID}
 	current := parent
 	seen := map[int64]struct{}{row.GenerationID: {}}
 	for depth := 2; depth <= maxChainWalkDepth; depth++ {
@@ -258,8 +258,8 @@ type dirtyParentSelection struct {
 // itself and may still refuse it.
 func (c *CheckoutCoordinator) selectDirtyParent(
 	ctx context.Context,
-	route store_sqlite.CheckoutRoute,
-	commit store_sqlite.ViewGeneration,
+	route store_turso.CheckoutRoute,
+	commit store_turso.ViewGeneration,
 	sample gitstate.DirtySnapshot,
 ) (int64, resolvedManifest, string) {
 	sel := c.selectDirtyParentDetail(ctx, route, commit, sample, maxDirtyChainDepth)
@@ -270,8 +270,8 @@ func (c *CheckoutCoordinator) selectDirtyParent(
 // explicit depth bound (production passes maxDirtyChainDepth).
 func (c *CheckoutCoordinator) selectDirtyParentDetail(
 	ctx context.Context,
-	route store_sqlite.CheckoutRoute,
-	commit store_sqlite.ViewGeneration,
+	route store_turso.CheckoutRoute,
+	commit store_turso.ViewGeneration,
 	sample gitstate.DirtySnapshot,
 	maxDepth int,
 ) dirtyParentSelection {
@@ -326,7 +326,7 @@ func (c *CheckoutCoordinator) selectDirtyParentDetail(
 	if parentManifest.policy != policy {
 		return fallback(dirtyChainFallbackPolicyChanged)
 	}
-	admit := func(p string) store_sqlite.InputManifestAdmission {
+	admit := func(p string) store_turso.InputManifestAdmission {
 		// Same bytes under the same policy get the same verdict; anything else
 		// is in the delta whatever its admission, so it cannot change the plan.
 		for _, content := range sample.Contents {
@@ -338,7 +338,7 @@ func (c *CheckoutCoordinator) selectDirtyParentDetail(
 			}
 			break
 		}
-		return store_sqlite.InputManifestAdmitted
+		return store_turso.InputManifestAdmitted
 	}
 	nextMeta, nextEntries := admittedManifest(sample, admit, policy)
 	next := resolvedFromFull(nextMeta, nextEntries)
@@ -358,7 +358,7 @@ func (c *CheckoutCoordinator) selectDirtyParentDetail(
 // can use, or why none, and returns the selection. It routes nothing.
 func (c *CheckoutCoordinator) reportDirtyParent(
 	ctx context.Context,
-	route store_sqlite.CheckoutRoute,
+	route store_turso.CheckoutRoute,
 	commitGeneration int64,
 	sample gitstate.DirtySnapshot,
 	out *CheckoutCycle,
@@ -510,7 +510,7 @@ func (c *CheckoutCoordinator) dirtyChainMembers(ctx context.Context, top int64) 
 // refuses with closure_truncated_parent when any link declared a truncated
 // closure, and with the resolveChainLinks codes (parent_manifest_missing,
 // policy_changed) when the manifests cannot be folded.
-func loadDirtyChainManifest(ctx context.Context, store *store_sqlite.Store, oldestFirst []int64) (resolvedManifest, string) {
+func loadDirtyChainManifest(ctx context.Context, store *store_turso.Store, oldestFirst []int64) (resolvedManifest, string) {
 	if store == nil || len(oldestFirst) == 0 {
 		return resolvedManifest{}, dirtyChainFallbackParentManifestMissing
 	}
@@ -533,7 +533,7 @@ func loadDirtyChainManifest(ctx context.Context, store *store_sqlite.Store, olde
 // resolution or incoming-edge producer incomplete — what a build whose
 // affected closure was truncated declares. A generation whose producer states
 // cannot be read is treated the same way.
-func truncatedClosureProducers(handle *store_sqlite.Store) bool {
+func truncatedClosureProducers(handle *store_turso.Store) bool {
 	rows, err := handle.ProducerStates()
 	if err != nil {
 		return true
@@ -548,10 +548,10 @@ func truncatedClosureProducers(handle *store_sqlite.Store) bool {
 
 // truncatedClosureRow reports whether row is a resolution or incoming-edge
 // producer declared incomplete, the row a truncated closure leaves.
-func truncatedClosureRow(row store_sqlite.ProducerCompleteness) bool {
+func truncatedClosureRow(row store_turso.ProducerCompleteness) bool {
 	switch row.Producer {
 	case string(graphview.CapResolutionLocal), string(graphview.CapIncomingEdges):
-		return row.State == store_sqlite.ProducerStateIncomplete
+		return row.State == store_turso.ProducerStateIncomplete
 	}
 	return false
 }
@@ -562,18 +562,18 @@ func truncatedClosureRow(row store_sqlite.ProducerCompleteness) bool {
 // without bytes is absent from HEAD. A path neither sample recorded as
 // HEAD-relative is assumed held, which only decides between modified and
 // deleted for an undo — both of which are in the delta either way.
-func sampledHeadHolds(parent resolvedManifest, next []store_sqlite.InputManifestEntry) func(string) bool {
+func sampledHeadHolds(parent resolvedManifest, next []store_turso.InputManifestEntry) func(string) bool {
 	known := map[string]bool{}
 	for _, e := range next {
 		switch e.State {
-		case store_sqlite.InputManifestAbsent:
+		case store_turso.InputManifestAbsent:
 			known[e.FilePath] = true
-		case store_sqlite.InputManifestHeadEqual:
+		case store_turso.InputManifestHeadEqual:
 			known[e.FilePath] = e.ContentSHA256 != ""
 		}
 	}
 	for p, e := range parent.entries {
-		if _, ok := known[p]; !ok && e.State == store_sqlite.InputManifestAbsent {
+		if _, ok := known[p]; !ok && e.State == store_turso.InputManifestAbsent {
 			known[p] = true
 		}
 	}

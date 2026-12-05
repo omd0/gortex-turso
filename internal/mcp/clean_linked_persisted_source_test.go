@@ -22,7 +22,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -36,10 +36,10 @@ import (
 type cleanLinkedSourceFixture struct {
 	roots     []string
 	symbol    string
-	store     *store_sqlite.Store
+	store     *store_turso.Store
 	srv       *Server
 	extractor *pendingBudgetExtractor
-	ids       []store_sqlite.Checkout
+	ids       []store_turso.Checkout
 	close     func()
 	observed  map[string]any
 }
@@ -75,7 +75,7 @@ func newCleanLinkedSourceFixtureWithSource(t *testing.T, source []byte, symbol s
 	open := func() {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
-		store, err := store_sqlite.Open(filepath.Join(base, "store.sqlite"))
+		store, err := store_turso.Open(filepath.Join(base, "store.sqlite"))
 		require.NoError(t, err)
 		cm, err := config.NewConfigManager(cfgPath)
 		require.NoError(t, err)
@@ -105,7 +105,7 @@ func newCleanLinkedSourceFixtureWithSource(t *testing.T, source []byte, symbol s
 		f.ids = nil
 		for _, root := range roots {
 			checkout, present, err := observeCleanLinkedSourceCheckout(ctx, root,
-				func(ctx context.Context, path string) (store_sqlite.Checkout, bool, error) {
+				func(ctx context.Context, path string) (store_turso.Checkout, bool, error) {
 					return srv.lifecycle.ObserveCheckoutPath(ctx, path)
 				}, func(err error) {
 					t.Logf("ACTUAL_FIXTURE_DISCOVERY_PENDING root=%q error=%v", root, err)
@@ -139,7 +139,7 @@ func newCleanLinkedSourceFixtureWithSource(t *testing.T, source []byte, symbol s
 		require.True(t, matched, "canonical content identity must be established before comparison")
 	}
 	open()
-	before := append([]store_sqlite.Checkout(nil), f.ids...)
+	before := append([]store_turso.Checkout(nil), f.ids...)
 	f.close()
 	open()
 	for i := range before {
@@ -153,12 +153,12 @@ func newCleanLinkedSourceFixtureWithSource(t *testing.T, source []byte, symbol s
 // metadata worker continues. Fixture setup joins that work within its original
 // context; only the API's typed pending refusal authorizes another attempt.
 func observeCleanLinkedSourceCheckout(ctx context.Context, path string,
-	observe func(context.Context, string) (store_sqlite.Checkout, bool, error),
+	observe func(context.Context, string) (store_turso.Checkout, bool, error),
 	recordPending func(error),
-) (store_sqlite.Checkout, bool, error) {
+) (store_turso.Checkout, bool, error) {
 	for {
 		if err := ctx.Err(); err != nil {
-			return store_sqlite.Checkout{}, false, err
+			return store_turso.Checkout{}, false, err
 		}
 		checkout, found, err := observe(ctx, path)
 		var pending *indexer.CheckoutDiscoveryPendingError

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestContractWorkCoverageRequiresActualReaderProof(t *testing.T) {
@@ -310,7 +310,7 @@ func TestContractWorkCoverageIncludesRecordedSemanticSiteOwners(t *testing.T) {
 // changing this source's bytes or receipt. Use the production identity/work
 // builders and accepted journal transition, so real capture sees a missing
 // key while forced work still owes a read of unchanged source inputs.
-func advanceContractCoverageInputs(t *testing.T, store *store_sqlite.Store, repo, path string, scope graph.ContractWorkScope) (graph.ContractWork, graph.ContractInputState) {
+func advanceContractCoverageInputs(t *testing.T, store *store_turso.Store, repo, path string, scope graph.ContractWorkScope) (graph.ContractWork, graph.ContractInputState) {
 	t.Helper()
 	ctx := t.Context()
 	previous, found, err := store.ContractInputStateContext(ctx, repo, "")

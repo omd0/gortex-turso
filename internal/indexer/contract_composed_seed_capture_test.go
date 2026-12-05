@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 )
 
@@ -39,7 +39,7 @@ func TestContractComposedCaptureSeedsStaySparseAndMatchCold(t *testing.T) {
 		return read(ctx, file)
 	}
 	snapshot.Work = targets[0].Work
-	_, payload, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-linked-seeds", LayerID: "seed-job", GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: time.Now().UnixNano()})
+	_, payload, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "contract-linked-seeds", LayerID: "seed-job", GenerationKind: "contract_analysis", ConfigHash: "job-config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "contract-only", CreatedAt: time.Now().UnixNano()})
 	require.NoError(t, err)
 	report, err := RunContractFollowup(ctx, ContractFollowupRequest{RebuildReason: ContractFollowupUnknownInterval, Snapshot: snapshot, Payload: payload, Catalog: targets[0].Catalog, Registry: f.options.Registry, Config: f.options.Config, RepoConfigs: snapshot.RepoConfigs, Leases: f.options.Materializer.Leases, Logger: zap.NewNop(), Yield: f.options.Yield, PublishedEpoch: f.epoch.Load, WaitPublished: f.waitPublished, convergenceHooks: &contractConvergenceHooks{guard: func(value *contractReadGuard) { guard = value }}})
 	require.NoError(t, err)

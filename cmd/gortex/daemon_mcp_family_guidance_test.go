@@ -14,7 +14,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -54,7 +54,7 @@ type familyGuidanceFixture struct {
 	primary, linked string
 }
 
-func newFamilyGuidanceFixture(t *testing.T, registered bool, state store_sqlite.CheckoutState) familyGuidanceFixture {
+func newFamilyGuidanceFixture(t *testing.T, registered bool, state store_turso.CheckoutState) familyGuidanceFixture {
 	t.Helper()
 	primary, linked := guidanceGitFamily(t)
 	gc := &config.GlobalConfig{Repos: []config.RepoEntry{{Path: primary, Name: "primary"}}}
@@ -62,7 +62,7 @@ func newFamilyGuidanceFixture(t *testing.T, registered bool, state store_sqlite.
 	require.NoError(t, gc.Save())
 	cm, err := config.NewConfigManager(gc.ConfigPath())
 	require.NoError(t, err)
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	registry := parser.NewRegistry()
@@ -79,14 +79,14 @@ func newFamilyGuidanceFixture(t *testing.T, registered bool, state store_sqlite.
 	srv := gortexmcp.NewServer(query.NewEngine(store), store, nil, nil, zap.NewNop(), nil, gortexmcp.MultiRepoOptions{MultiIndexer: mi, ConfigManager: cm, CheckoutLifecycle: lifecycle})
 	if state != "" {
 		catalog := store.Catalog()
-		require.NoError(t, catalog.UpsertRepositoryFamily(t.Context(), store_sqlite.RepositoryFamily{FamilyID: "family", CommonDirIdentity: filepath.Join(primary, ".git"), State: reconcile.FamilyStateReady}))
-		for _, checkout := range []store_sqlite.Checkout{
-			{CheckoutID: "primary", Incarnation: "primary-v1", FamilyID: "family", RootPath: primary, GitDir: filepath.Join(primary, ".git"), AdminName: "primary", State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated, EffectiveMode: store_sqlite.CheckoutModeDedicated},
-			{CheckoutID: "linked", Incarnation: "linked-v1", FamilyID: "family", RootPath: linked, GitDir: filepath.Join(primary, ".git", "worktrees", "linked"), AdminName: "linked", State: state, DesiredMode: store_sqlite.CheckoutModeAutomatic, EffectiveMode: store_sqlite.CheckoutModeAutomatic},
+		require.NoError(t, catalog.UpsertRepositoryFamily(t.Context(), store_turso.RepositoryFamily{FamilyID: "family", CommonDirIdentity: filepath.Join(primary, ".git"), State: reconcile.FamilyStateReady}))
+		for _, checkout := range []store_turso.Checkout{
+			{CheckoutID: "primary", Incarnation: "primary-v1", FamilyID: "family", RootPath: primary, GitDir: filepath.Join(primary, ".git"), AdminName: "primary", State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated, EffectiveMode: store_turso.CheckoutModeDedicated},
+			{CheckoutID: "linked", Incarnation: "linked-v1", FamilyID: "family", RootPath: linked, GitDir: filepath.Join(primary, ".git", "worktrees", "linked"), AdminName: "linked", State: state, DesiredMode: store_turso.CheckoutModeAutomatic, EffectiveMode: store_turso.CheckoutModeAutomatic},
 		} {
 			require.NoError(t, catalog.UpsertCheckout(t.Context(), checkout))
 		}
-		require.NoError(t, catalog.UpsertDedicatedGraph(t.Context(), store_sqlite.DedicatedGraph{GraphID: indexer.GraphIDFor("primary"), OwnerCheckoutID: "primary", RepoPrefix: "primary", FamilyID: "family", IsPrimaryBase: true, State: reconcile.GraphStateReady}))
+		require.NoError(t, catalog.UpsertDedicatedGraph(t.Context(), store_turso.DedicatedGraph{GraphID: indexer.GraphIDFor("primary"), OwnerCheckoutID: "primary", RepoPrefix: "primary", FamilyID: "family", IsPrimaryBase: true, State: reconcile.GraphStateReady}))
 		srv.SetMaterializer(&graphview.Materializer{Store: store, Catalog: catalog})
 	}
 	return familyGuidanceFixture{newMCPDispatcher(srv, mi, zap.NewNop()), mi, cm.Global(), primary, linked}
@@ -96,7 +96,7 @@ func TestNotTrackedErrorFamilyMemberDiscoveryPending(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		registered bool
-		state      store_sqlite.CheckoutState
+		state      store_turso.CheckoutState
 		finished   bool
 		direct     bool
 	}{
@@ -104,8 +104,8 @@ func TestNotTrackedErrorFamilyMemberDiscoveryPending(t *testing.T) {
 		{"configured_primary_unregistered_sibling", false, "", true, false},
 		{"direct_configured_primary_unregistered", false, "", false, true},
 		{"direct_primary_failed_registration", false, "", true, true},
-		{"availability_grace", true, store_sqlite.CheckoutStateAvailabilityGrace, false, false},
-		{"reconciling", true, store_sqlite.CheckoutStateReconciling, false, false},
+		{"availability_grace", true, store_turso.CheckoutStateAvailabilityGrace, false, false},
+		{"reconciling", true, store_turso.CheckoutStateReconciling, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFamilyGuidanceFixture(t, tc.registered, tc.state)

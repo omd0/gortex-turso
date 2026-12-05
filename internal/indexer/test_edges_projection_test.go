@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestMarkTestSymbolsAndEmitEdges_SQLiteProjectionMatchesFallback(t *testing.T) {
@@ -63,7 +63,7 @@ func TestMarkTestSymbolsAndEmitEdges_SQLiteProjectionMatchesFallback(t *testing.
 	}
 
 	fallback := run(t, graph.New())
-	sqliteStore, err := store_sqlite.Open(filepath.Join(t.TempDir(), "projection.sqlite"))
+	sqliteStore, err := store_turso.Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	if err != nil {
 		t.Fatalf("open sqlite store: %v", err)
 	}

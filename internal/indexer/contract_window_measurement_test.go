@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
@@ -101,10 +101,10 @@ func TestContractWindowScopeRecordsTheCompletePostExtractionInterval(t *testing.
 	since := time.Now().Add(-time.Second)
 	c := &contractConvergence{logger: zap.New(core), snap: ContractFollowupSnapshot{Key: graph.ContractAttachmentKey{RepoPrefix: "repo", CheckoutID: "checkout"}}, repos: map[string]bool{"repo": true}, blocked: map[string]bool{"repo/z.go": true, "repo/a.go": true}, blockedSince: since}
 	var queried time.Time
-	c.snap.WindowLastCloses = func(paths []string, before time.Time) ([]store_sqlite.ContractCoreWindowClose, []string) {
+	c.snap.WindowLastCloses = func(paths []string, before time.Time) ([]store_turso.ContractCoreWindowClose, []string) {
 		require.Equal(t, []string{"repo/a.go", "repo/z.go"}, paths)
 		queried = before
-		return []store_sqlite.ContractCoreWindowClose{{Repo: "repo", Path: "repo/a.go", OpenerSeq: 7, ClosedAtNS: since.Add(time.Millisecond).UnixNano()}}, []string{"repo/z.go"}
+		return []store_turso.ContractCoreWindowClose{{Repo: "repo", Path: "repo/a.go", OpenerSeq: 7, ClosedAtNS: since.Add(time.Millisecond).UnixNano()}}, []string{"repo/z.go"}
 	}
 	before := time.Now()
 	c.noteWindowGaps()

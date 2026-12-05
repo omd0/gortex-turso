@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type initialYieldCopyProbe struct {
@@ -27,10 +27,10 @@ func TestClaimedInitialCopyYieldFallsBackOnceAndCompletesSameReservation(t *test
 	b, req, claim, logs := claimedCopyFixture(t)
 	indexGenerationZero(t, b, req)
 	assertGenerationZeroMatchesTheReservedExtractors(t, b, req)
-	probe := &initialYieldCopyProbe{err: store_sqlite.ErrGenerationCopyYielded}
+	probe := &initialYieldCopyProbe{err: store_turso.ErrGenerationCopyYielded}
 	probe.before = func() {
 		row, ok, err := b.Store.Catalog().GetViewGeneration(t.Context(), claim.GenerationID)
-		if err != nil || !ok || row.State != store_sqlite.ViewGenerationBuilding {
+		if err != nil || !ok || row.State != store_turso.ViewGenerationBuilding {
 			t.Errorf("copy was not building: %+v %v", row, err)
 		}
 	}
@@ -57,13 +57,13 @@ func TestClaimedInitialCopyParentCancellationDoesNotStartFallback(t *testing.T) 
 	assertGenerationZeroMatchesTheReservedExtractors(t, b, req)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	probe := &initialYieldCopyProbe{err: store_sqlite.ErrGenerationCopyYielded, before: cancel}
+	probe := &initialYieldCopyProbe{err: store_turso.ErrGenerationCopyYielded, before: cancel}
 	_, _, err := b.BuildClaimedDedicatedBase(ctx, ClaimedDedicatedBaseRequest{Claim: claim, RootPath: req.RootPath, WorkspaceID: req.WorkspaceID, ProjectID: req.ProjectID, CopySource: probe})
-	if !errors.Is(err, context.Canceled) || errors.Is(err, store_sqlite.ErrGenerationCopyYielded) || probe.calls != 1 || logs.FilterMessage("claimed dedicated base source plan").Len() != 1 {
+	if !errors.Is(err, context.Canceled) || errors.Is(err, store_turso.ErrGenerationCopyYielded) || probe.calls != 1 || logs.FilterMessage("claimed dedicated base source plan").Len() != 1 {
 		t.Fatalf("cancellation retried: %v calls=%d", err, probe.calls)
 	}
 	row, ok, stateErr := b.Store.Catalog().GetViewGeneration(t.Context(), claim.GenerationID)
-	if stateErr != nil || !ok || row.State != store_sqlite.ViewGenerationBuilding {
+	if stateErr != nil || !ok || row.State != store_turso.ViewGenerationBuilding {
 		t.Fatalf("canceled reservation lost: %+v %v", row, stateErr)
 	}
 }
@@ -84,9 +84,9 @@ func TestClaimedInitialCopyCloseFailureDoesNotStartFallback(t *testing.T) {
 	assertGenerationZeroMatchesTheReservedExtractors(t, b, req)
 	broken := errors.New("bulk close refused")
 	loader := &initialCopyCloseFailure{failure: broken}
-	probe := &initialYieldCopyProbe{err: store_sqlite.ErrGenerationCopyYielded}
+	probe := &initialYieldCopyProbe{err: store_turso.ErrGenerationCopyYielded}
 	_, _, err := b.BuildClaimedDedicatedBase(t.Context(), ClaimedDedicatedBaseRequest{Claim: claim, RootPath: req.RootPath, WorkspaceID: req.WorkspaceID, ProjectID: req.ProjectID, CopySource: probe, BulkLoad: loader})
-	if !errors.Is(err, broken) || errors.Is(err, store_sqlite.ErrGenerationCopyYielded) || probe.calls != 1 || logs.FilterMessage("claimed dedicated base source plan").Len() != 1 {
+	if !errors.Is(err, broken) || errors.Is(err, store_turso.ErrGenerationCopyYielded) || probe.calls != 1 || logs.FilterMessage("claimed dedicated base source plan").Len() != 1 {
 		t.Fatalf("close failure hidden by fallback: %v calls=%d", err, probe.calls)
 	}
 }

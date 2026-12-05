@@ -16,7 +16,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/resolver"
 	"github.com/zzet/gortex/internal/search"
 )
@@ -129,7 +129,7 @@ func Caller() { library.Hello(); child.Nested() }
 				}
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					g = s
@@ -348,7 +348,7 @@ func TestMultiIndexer_GoModuleRuntimeTestProjection(t *testing.T) {
 	writeFile(t, filepath.Join(caller, "main_test.go"), "package caller\nimport \"example.org/library\"\nfunc TestHello() { library.Hello() }\n")
 	writeFile(t, filepath.Join(library, "go.mod"), "module example.org/library\n")
 	writeFile(t, filepath.Join(library, "lib.go"), "package library\nfunc Hello() {}\n")
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	cm := newTestConfigManager(t)
@@ -383,7 +383,7 @@ func TestMultiIndexer_GoModuleSameRepoProvenance(t *testing.T) {
 				writeFile(t, filepath.Join(repo, "util", "u.go"), "package util\nfunc Help() {}\n")
 				var g graph.Store = graph.New()
 				if backend == "sqlite" {
-					s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+					s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 					require.NoError(t, err)
 					t.Cleanup(func() { require.NoError(t, s.Close()) })
 					g = s
@@ -423,7 +423,7 @@ func TestMultiIndexer_GoModuleIdentityEdit(t *testing.T) {
 	writeFile(t, filepath.Join(caller, "main.go"), "package caller\nimport \"example.org/library\"\nfunc Caller() { library.Hello() }\n")
 	writeFile(t, filepath.Join(library, "go.mod"), "module example.org/library\n")
 	writeFile(t, filepath.Join(library, "lib.go"), "package library\nfunc Hello() {}\n")
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	cm := newTestConfigManager(t)
@@ -466,7 +466,7 @@ func TestMultiIndexer_GoModuleProviderAddsSymbol(t *testing.T) {
 			writeFile(t, filepath.Join(caller, "main.go"), "package caller\nimport \"example.org/library\"\nfunc Caller() { library.NewFn() }\n")
 			writeFile(t, filepath.Join(library, "go.mod"), "module example.org/library\n")
 			writeFile(t, filepath.Join(library, "lib.go"), "package library\nfunc Hello() {}\n")
-			s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+			s, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 			cm := newTestConfigManager(t)
@@ -627,7 +627,7 @@ func TestMultiIndexer_GoModuleColdShadowPrecise(t *testing.T) {
 				writeFile(t, filepath.Join(caller, tc.local), "package local\nfunc "+tc.name+"() {}\n")
 			}
 			writeFile(t, filepath.Join(provider, tc.remote), "package lib\nfunc "+tc.name+"() {}\n")
-			s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "g.sqlite"))
+			s, err := store_turso.Open(filepath.Join(t.TempDir(), "g.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, s.Close()) })
 			cm := newTestConfigManager(t)
@@ -707,7 +707,7 @@ func (s *goModulePublishDuringScanStore) ReadUnresolvedEdgePage(ctx context.Cont
 	return s.Store.(graph.UnresolvedEdgePager).ReadUnresolvedEdgePage(ctx, scan, after, rows, bytes)
 }
 func TestMultiIndexer_GoModuleDeferredPublishDuringPass(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	g := &goModulePublishDuringScanStore{Store: db}
@@ -750,7 +750,7 @@ func TestMultiIndexer_GoModuleDeferredPublishDuringPass(t *testing.T) {
 }
 
 func TestMultiIndexer_GoModuleDeferredBeforeCancelledGlobalPass(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	library := t.TempDir()
@@ -808,7 +808,7 @@ func (s *goModulePublishScanCountingStore) ExternalCallCandidateEdgesSeq() iter.
 }
 
 func TestMultiIndexer_GoModuleNonModulePublishRetries(t *testing.T) {
-	db, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	db, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	g := &goModulePublishScanCountingStore{Store: db}

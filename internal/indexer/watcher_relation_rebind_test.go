@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/parser/languages"
 	"go.uber.org/zap"
@@ -26,7 +26,7 @@ type watcherRelationRebindObservation struct {
 // Every operation uses the real SQLite store. Hold its writer gate only for
 // the first application of the exact rebind selected by the real resolver.
 type watcherRelationRebindStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	ctx                context.Context
 	deny               bool
 	first              chan watcherRelationRebindObservation
@@ -86,7 +86,7 @@ func TestWatcherRelationTierRequiresAppliedRebind(t *testing.T) {
 			const after = before + "func NewCaller() { Target() }\n"
 			const repaired = before + "func NewCaller() { Replacement() }\n"
 			require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-			store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "relations.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })
 			registry := parser.NewRegistry()

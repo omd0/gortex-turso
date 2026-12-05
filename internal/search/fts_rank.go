@@ -41,6 +41,7 @@ package search
 import (
 	"container/list"
 	"context"
+	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -48,8 +49,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"modernc.org/libc"
 
 	"github.com/zzet/gortex/internal/graph"
 )
@@ -119,13 +118,27 @@ func FTSRankTerms(query string) ([]string, bool) {
 	return out, len(out) > 0
 }
 
-// FTSRankMatch is the FTS5 MATCH expression for terms, as the store builds it.
+// FTSRankMatch formats terms into a Tantivy FTS prefix query string.
 func FTSRankMatch(terms []string) string {
 	parts := make([]string, 0, len(terms))
 	for _, t := range terms {
-		parts = append(parts, `"`+strings.ReplaceAll(t, `"`, `""`)+`"*`)
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t == "" {
+			continue
+		}
+		var b strings.Builder
+		for _, r := range t {
+			switch r {
+			case '\\', '+', '-', '!', '(', ')', '{', '}', '[', ']', '^', '"', '~', '*', '?', ':', '/':
+				b.WriteByte('\\')
+			}
+			b.WriteRune(r)
+		}
+		if b.Len() > 0 {
+			parts = append(parts, "symbol_tokens:"+b.String()+"*")
+		}
 	}
-	return strings.Join(parts, " OR ")
+	return strings.Join(parts, " ")
 }
 
 // foldTerm is unicode61's view of a quoted term: one token when it is made of
@@ -917,7 +930,7 @@ func (r *FTSRanker) idfHits(ctx context.Context, terms []string, allowSnapshot b
 // bm25IDF is fts5Bm25GetData's IDF: log((N - nHit + 0.5)/(nHit + 0.5)),
 // floored at 1e-6, through the driver's own log.
 func ftsBM25IDF(nRow, nHit int64) float64 {
-	idf := libc.Xlog(nil, (float64(nRow-nHit)+float64(0.5))/(float64(nHit)+float64(0.5)))
+	idf := math.Log((float64(nRow-nHit) + float64(0.5)) / (float64(nHit) + float64(0.5)))
 	if idf <= float64(0) {
 		idf = float64(1e-06)
 	}

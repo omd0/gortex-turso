@@ -12,7 +12,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/parser"
 	"go.uber.org/zap"
 )
@@ -207,7 +207,7 @@ func TestRepositoryMutationCoordinatorReturnsStoragePanicAndRunsDirtyFollowup(t 
 	if got := <-first; got.result != nil {
 		t.Fatalf("storage panic result = %#v, want nil", got.result)
 	} else {
-		var typed *store_sqlite.StorageError
+		var typed *store_turso.StorageError
 		if !errors.As(got.err, &typed) || typed != storageErr {
 			t.Fatalf("storage panic error = %T %v, want original StorageError %p", got.err, got.err, storageErr)
 		}
@@ -261,7 +261,7 @@ func TestRepositoryMutationCoordinatorDeliversStoragePanicToCoalescedWaiters(t *
 
 	for range 2 {
 		err := <-results
-		var typed *store_sqlite.StorageError
+		var typed *store_turso.StorageError
 		if !errors.As(err, &typed) || typed != storageErr {
 			t.Fatalf("coalesced storage panic error = %T %v, want original StorageError %p", err, err, storageErr)
 		}
@@ -291,7 +291,7 @@ func TestRepositoryMutationExclusiveReturnsStoragePanicAndReleasesLane(t *testin
 	err := coordinator.runExclusive(context.Background(), func() error {
 		panic(storageErr)
 	})
-	var typed *store_sqlite.StorageError
+	var typed *store_turso.StorageError
 	if !errors.As(err, &typed) || typed != storageErr {
 		t.Fatalf("exclusive storage panic error = %T %v, want original StorageError %p", err, err, storageErr)
 	}

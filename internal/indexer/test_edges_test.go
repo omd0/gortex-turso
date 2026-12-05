@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/search"
 )
 
@@ -283,7 +283,7 @@ func TestMarkTestSymbolsAndEmitEdges_DedupesParallelCalls(t *testing.T) {
 
 func TestMarkTestSymbolsAndEmitEdges_PersistsMetadataAcrossSQLiteReload(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "store.sqlite")
-	g, err := store_sqlite.Open(dbPath)
+	g, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("open sqlite store: %v", err)
 	}
@@ -311,7 +311,7 @@ func TestMarkTestSymbolsAndEmitEdges_PersistsMetadataAcrossSQLiteReload(t *testi
 		t.Fatalf("close sqlite store: %v", err)
 	}
 
-	reloaded, err := store_sqlite.Open(dbPath)
+	reloaded, err := store_turso.Open(dbPath)
 	if err != nil {
 		t.Fatalf("reopen sqlite store: %v", err)
 	}

@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // seedRetirementPayload leaves one failed generation carrying nodes rows and
 // the payload size its publication would have recorded.
-func seedRetirementPayload(t *testing.T, store *store_sqlite.Store, template store_sqlite.PayloadGenerationRequest, layer string, nodes int, bytes int64) int64 {
+func seedRetirementPayload(t *testing.T, store *store_turso.Store, template store_turso.PayloadGenerationRequest, layer string, nodes int, bytes int64) int64 {
 	t.Helper()
 	ctx := context.Background()
 	request := template
@@ -30,14 +30,14 @@ func seedRetirementPayload(t *testing.T, store *store_sqlite.Store, template sto
 	}
 	require.NoError(t, handle.AddBatchChecked(batch, nil))
 	require.NoError(t, store.Catalog().UpdateViewGenerationRollup(ctx, id, 1, 1, bytes))
-	require.NoError(t, store.Catalog().SetViewGenerationState(ctx, id, store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationBuilding))
+	require.NoError(t, store.Catalog().SetViewGenerationState(ctx, id, store_turso.ViewGenerationFailed, store_turso.ViewGenerationBuilding))
 	return id
 }
 
-func retiringGenerationCount(t *testing.T, store *store_sqlite.Store) int {
+func retiringGenerationCount(t *testing.T, store *store_turso.Store) int {
 	t.Helper()
-	rows, err := store.Catalog().ListViewGenerations(context.Background(), store_sqlite.ViewGenerationFilter{
-		States: []store_sqlite.ViewGenerationState{store_sqlite.ViewGenerationRetiring},
+	rows, err := store.Catalog().ListViewGenerations(context.Background(), store_turso.ViewGenerationFilter{
+		States: []store_turso.ViewGenerationState{store_turso.ViewGenerationRetiring},
 	})
 	require.NoError(t, err)
 	return len(rows)
@@ -84,9 +84,9 @@ func TestRetirementBurstsFinishAFencedGenerationBeforeRotating(t *testing.T) {
 	served := 0
 	removedAt := 0
 	burst := 0
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		if served == quantaPerBurst {
-			return store_sqlite.PayloadRetirementProgress{}, store_sqlite.ErrPayloadRetirementWriteWanted
+			return store_turso.PayloadRetirementProgress{}, store_turso.ErrPayloadRetirementWriteWanted
 		}
 		served++
 		// Ordinary 16-row quanta, as calibrated: a fresh context with the
@@ -127,11 +127,11 @@ func TestRetirementActivePriorityIsCappedAndTheCursorGetsTurns(t *testing.T) {
 	l := &CheckoutLifecycle{}
 	now := time.Now()
 	ordered := []int64{9, 7, 5, 3}
-	shapes := map[int64]store_sqlite.RetirementCandidateShape{
-		9: {State: store_sqlite.ViewGenerationFailed},
-		7: {State: store_sqlite.ViewGenerationFailed},
-		5: {State: store_sqlite.ViewGenerationRetiring, StorageBytes: 1 << 30},
-		3: {State: store_sqlite.ViewGenerationFailed, HasChildren: true},
+	shapes := map[int64]store_turso.RetirementCandidateShape{
+		9: {State: store_turso.ViewGenerationFailed},
+		7: {State: store_turso.ViewGenerationFailed},
+		5: {State: store_turso.ViewGenerationRetiring, StorageBytes: 1 << 30},
+		3: {State: store_turso.ViewGenerationFailed, HasChildren: true},
 	}
 	// A fenced generation is chosen over smaller leaves.
 	require.EqualValues(t, 5, l.pickDeferredRetirement(ordered, shapes, now))
@@ -142,8 +142,8 @@ func TestRetirementActivePriorityIsCappedAndTheCursorGetsTurns(t *testing.T) {
 	require.NotEqualValues(t, 5, got)
 	// Without fenced work, leaves go smallest first and a based parent last.
 	delete(shapes, 5)
-	shapes[9] = store_sqlite.RetirementCandidateShape{State: store_sqlite.ViewGenerationFailed, StorageBytes: 2 << 20}
-	shapes[7] = store_sqlite.RetirementCandidateShape{State: store_sqlite.ViewGenerationFailed, StorageBytes: 1 << 10}
+	shapes[9] = store_turso.RetirementCandidateShape{State: store_turso.ViewGenerationFailed, StorageBytes: 2 << 20}
+	shapes[7] = store_turso.RetirementCandidateShape{State: store_turso.ViewGenerationFailed, StorageBytes: 1 << 10}
 	l.deferredRetirementPicks = 0
 	require.EqualValues(t, 7, l.pickDeferredRetirement([]int64{9, 7, 3}, shapes, now))
 	// Every cursor turn goes to the cursor whatever the shapes say: from a
@@ -178,14 +178,14 @@ func TestABurstRotatesOffAGenerationRefusedAfterItCommitted(t *testing.T) {
 	referenced := seedRetirementPayload(t, store, template, "referenced", 40, 4<<10)
 	l.owed[other], l.owed[referenced] = struct{}{}, struct{}{}
 	attempts := map[int64]int{}
-	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_sqlite.PayloadRetirementProgress, error) {
+	l.retireQuantum = func(ctx context.Context, id int64, inUse func(int64) bool) (store_turso.PayloadRetirementProgress, error) {
 		attempts[id]++
 		if id == referenced {
 			// The final delete's refusal names a layer built on it, as the
 			// Store's does; a park on that waits for a release naming it, so
 			// the other generation's removal below does not lift it.
-			return store_sqlite.PayloadRetirementProgress{ChunksCommitted: 1},
-				&store_sqlite.GenerationReferencedError{GenerationID: id, Refs: store_sqlite.ViewGenerationReferences{Based: true}}
+			return store_turso.PayloadRetirementProgress{ChunksCommitted: 1},
+				&store_turso.GenerationReferencedError{GenerationID: id, Refs: store_turso.ViewGenerationReferences{Based: true}}
 		}
 		return store.RetirePayloadGenerationQuantum(ctx, id, inUse)
 	}

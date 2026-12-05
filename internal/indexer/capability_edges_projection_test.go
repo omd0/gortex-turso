@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type capabilityEdgeSnapshot struct {
@@ -18,7 +18,7 @@ type capabilityEdgeSnapshot struct {
 
 func TestScopedCapabilityProjectionMatchesInMemoryAndPreservesProvenance(t *testing.T) {
 	memory := graph.New()
-	sqlite, err := store_sqlite.Open(filepath.Join(t.TempDir(), "graph.db"))
+	sqlite, err := store_turso.Open(filepath.Join(t.TempDir(), "graph.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

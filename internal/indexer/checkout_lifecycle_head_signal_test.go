@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // newHeadSignalCoordinator starts the real coordinator loop with polling
@@ -59,18 +59,18 @@ func requireNoHeadSignalCycle(t *testing.T, cycles <-chan struct{}) {
 func TestLifecycleAcceptedHeadChangeSignalsCoordinatorWithoutPolling(t *testing.T) {
 	tests := []struct {
 		name   string
-		mutate func(*store_sqlite.Checkout)
+		mutate func(*store_turso.Checkout)
 	}{
 		{
 			name: "branch switch",
-			mutate: func(checkout *store_sqlite.Checkout) {
+			mutate: func(checkout *store_turso.Checkout) {
 				checkout.HeadRef = "refs/heads/feature"
 				checkout.HeadCommit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 			},
 		},
 		{
 			name: "active ref advance",
-			mutate: func(checkout *store_sqlite.Checkout) {
+			mutate: func(checkout *store_turso.Checkout) {
 				checkout.HeadCommit = "cccccccccccccccccccccccccccccccccccccccc"
 			},
 		},
@@ -84,9 +84,9 @@ func TestLifecycleAcceptedHeadChangeSignalsCoordinatorWithoutPolling(t *testing.
 				coordinators:     map[string]*CheckoutCoordinator{},
 				coordinatorHeads: map[string]checkoutHeadIdentity{},
 			}
-			checkout := store_sqlite.Checkout{
+			checkout := store_turso.Checkout{
 				CheckoutID:    checkoutID,
-				EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+				EffectiveMode: store_turso.CheckoutModeAutomatic,
 				HeadRef:       "refs/heads/main",
 				HeadCommit:    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			}
@@ -122,15 +122,15 @@ func TestLifecycleDedicatedHeadChangeDoesNotSignalAutomaticLane(t *testing.T) {
 		coordinators:     map[string]*CheckoutCoordinator{},
 		coordinatorHeads: map[string]checkoutHeadIdentity{},
 	}
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:    checkoutID,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		HeadRef:       "refs/heads/main",
 		HeadCommit:    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 	}
 	require.True(t, lifecycle.installCoordinatorAtHead(checkout, coordinator))
 
-	checkout.EffectiveMode = store_sqlite.CheckoutModeDedicated
+	checkout.EffectiveMode = store_turso.CheckoutModeDedicated
 	checkout.HeadRef = "refs/heads/dedicated"
 	checkout.HeadCommit = "dddddddddddddddddddddddddddddddddddddddd"
 	lifecycle.ensureCoordinator(context.Background(), graphID, checkout)
@@ -138,7 +138,7 @@ func TestLifecycleDedicatedHeadChangeDoesNotSignalAutomaticLane(t *testing.T) {
 
 	// The dedicated observation still advances the baseline. Demoting the same
 	// accepted identity cannot replay a stale automatic-lane wake.
-	checkout.EffectiveMode = store_sqlite.CheckoutModeAutomatic
+	checkout.EffectiveMode = store_turso.CheckoutModeAutomatic
 	lifecycle.ensureCoordinator(context.Background(), graphID, checkout)
 	requireNoHeadSignalCycle(t, cycles)
 }
@@ -159,9 +159,9 @@ func BenchmarkCheckoutLifecycleStableHeadIdentity(b *testing.B) {
 		coordinators:     map[string]*CheckoutCoordinator{checkoutID: coordinator},
 		coordinatorHeads: map[string]checkoutHeadIdentity{checkoutID: identity},
 	}
-	checkout := store_sqlite.Checkout{
+	checkout := store_turso.Checkout{
 		CheckoutID:    checkoutID,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		HeadRef:       identity.ref,
 		HeadCommit:    identity.commit,
 	}

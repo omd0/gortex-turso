@@ -14,7 +14,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
@@ -37,7 +37,7 @@ func checkoutCWDSetup(t *testing.T, loading bool) (d *mcpDispatcher, primaryRoot
 	primaryRoot = filepath.Join(dir, "repos", "app")
 	worktreeRoot = filepath.Join(dir, "worktrees", "feature")
 
-	store, err := store_sqlite.Open(filepath.Join(dir, "store.sqlite"))
+	store, err := store_turso.Open(filepath.Join(dir, "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -82,38 +82,38 @@ func checkoutCWDSetup(t *testing.T, loading bool) (d *mcpDispatcher, primaryRoot
 
 	catalog := store.Catalog()
 	const familyID = "family-checkout-cwd"
-	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_sqlite.RepositoryFamily{
+	require.NoError(t, catalog.UpsertRepositoryFamily(ctx, store_turso.RepositoryFamily{
 		FamilyID:          familyID,
 		CommonDirIdentity: filepath.Join(primaryRoot, ".git"),
 		State:             reconcile.FamilyStateReady,
 		CreatedAt:         100,
 		LastSeen:          100,
 	}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    "chk-primary",
 		Incarnation:   "inc-primary",
 		FamilyID:      familyID,
 		RootPath:      primaryRoot,
 		GitDir:        filepath.Join(primaryRoot, ".git"),
 		AdminName:     "primary",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeDedicated,
-		EffectiveMode: store_sqlite.CheckoutModeDedicated,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeDedicated,
+		EffectiveMode: store_turso.CheckoutModeDedicated,
 		LastSeen:      101,
 	}))
-	require.NoError(t, catalog.UpsertCheckout(ctx, store_sqlite.Checkout{
+	require.NoError(t, catalog.UpsertCheckout(ctx, store_turso.Checkout{
 		CheckoutID:    "chk-worktree",
 		Incarnation:   "inc-worktree",
 		FamilyID:      familyID,
 		RootPath:      worktreeRoot,
 		GitDir:        filepath.Join(primaryRoot, ".git", "worktrees", "feature"),
 		AdminName:     "feature",
-		State:         store_sqlite.CheckoutStateReady,
-		DesiredMode:   store_sqlite.CheckoutModeAutomatic,
-		EffectiveMode: store_sqlite.CheckoutModeAutomatic,
+		State:         store_turso.CheckoutStateReady,
+		DesiredMode:   store_turso.CheckoutModeAutomatic,
+		EffectiveMode: store_turso.CheckoutModeAutomatic,
 		LastSeen:      101,
 	}))
-	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_sqlite.DedicatedGraph{
+	require.NoError(t, catalog.UpsertDedicatedGraph(ctx, store_turso.DedicatedGraph{
 		GraphID:         indexer.GraphIDFor(prefix),
 		OwnerCheckoutID: "chk-primary",
 		RepoPrefix:      prefix,

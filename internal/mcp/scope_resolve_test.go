@@ -19,7 +19,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/search"
@@ -829,7 +829,7 @@ func newTwoRepoServer(t *testing.T) (*Server, string) {
 	// A real sqlite store: search runs off its native symbol FTS, the same
 	// corpus the daemon serves, so the scope narrowing is applied to
 	// production-shaped hits.
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "fts.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 

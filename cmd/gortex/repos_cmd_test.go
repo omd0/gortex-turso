@@ -16,7 +16,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // gitInitRepo creates a real git repository at dir with one commit and
@@ -105,7 +105,7 @@ func seedIndexState(t *testing.T, prefix, sha string, dirty bool, indexedAt time
 func seedIndexStateAt(t *testing.T, path, prefix, sha string, dirty bool, indexedAt time.Time) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
-	st, err := store_sqlite.Open(path)
+	st, err := store_turso.Open(path)
 	require.NoError(t, err)
 	require.NoError(t, st.SetRepoIndexState(graph.RepoIndexState{
 		RepoPrefix: prefix,
@@ -564,7 +564,7 @@ func TestRunWorkspaceList_JSON(t *testing.T) {
 // limitation.
 //
 // `gortex repos` reads repo_index_state through a door that is base-only by
-// construction (store_sqlite.RepoIndexStateBaseViewGen), so a daemon serving
+// construction (store_turso.RepoIndexStateBaseViewGen), so a daemon serving
 // routed worktree views reports those working copies from their family's BASE
 // rows. That is deliberate and stays. What must not happen is presenting it as
 // the checkout's own freshness, so every output shape says what it is:
@@ -620,7 +620,7 @@ func TestRunRepos_DeclaresItsFreshnessIsBaseOnly(t *testing.T) {
 // the SQL predicate is built with, so a door that started reading a different
 // generation would relabel itself rather than keep saying "base".
 func TestReposFreshnessScopeIsDerivedFromTheReadDoor(t *testing.T) {
-	assert.Equal(t, daemon.ProbeViewBase, reposScopeName(store_sqlite.RepoIndexStateBaseViewGen))
+	assert.Equal(t, daemon.ProbeViewBase, reposScopeName(store_turso.RepoIndexStateBaseViewGen))
 	assert.Equal(t, "view_gen:7", reposScopeName(7),
 		"a non-base generation must not keep the base label")
 }

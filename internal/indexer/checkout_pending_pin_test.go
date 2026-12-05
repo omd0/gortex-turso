@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestCheckoutMutationRefreshPreservesPendingPinnedCommit(t *testing.T) {
@@ -34,7 +34,7 @@ func TestCheckoutMutationRefreshPreservesPendingPinnedCommit(t *testing.T) {
 		t.Fatalf("commit generation changed: got %d want %d", cycle.CommitGenerationID, fixture.route.CommitGenerationID)
 	}
 	after := fixture.family.route()
-	if after.State != store_sqlite.RouteActive ||
+	if after.State != store_turso.RouteActive ||
 		after.CommitGenerationID != fixture.route.CommitGenerationID ||
 		after.DirtyGenerationID == 0 || after.DirtyGenerationID == fixture.route.DirtyGenerationID {
 		t.Fatalf("unexpected refreshed route: before=%+v after=%+v", fixture.route, after)
@@ -61,7 +61,7 @@ func TestCheckoutMutationRefreshRejectsInvalidPendingPinnedBase(t *testing.T) {
 				t.Helper()
 				undo := doctorGenerationColumn(
 					t, fixture.family.storePath, fixture.route.CommitGenerationID,
-					"state", string(store_sqlite.ViewGenerationFailed),
+					"state", string(store_turso.ViewGenerationFailed),
 				)
 				t.Cleanup(undo)
 			},
@@ -96,7 +96,7 @@ func TestCheckoutMutationRefreshRejectsInvalidPendingPinnedBase(t *testing.T) {
 				t.Fatalf("invalid pin did not rebuild over current base: %+v", cycle)
 			}
 			after := fixture.family.route()
-			if after.State != store_sqlite.RouteActive ||
+			if after.State != store_turso.RouteActive ||
 				after.CommitGenerationID == fixture.route.CommitGenerationID || after.DirtyGenerationID == 0 {
 				t.Fatalf("invalid pin left an unexpected route: before=%+v after=%+v", fixture.route, after)
 			}
@@ -111,7 +111,7 @@ func TestCheckoutMutationRefreshRejectsInvalidPendingPinnedBase(t *testing.T) {
 func requireWithdrawnPinnedRoute(t *testing.T, fixture pinnedBaseMutationFixture) {
 	t.Helper()
 	pending := fixture.family.route()
-	if pending.State != store_sqlite.RoutePending ||
+	if pending.State != store_turso.RoutePending ||
 		pending.CommitGenerationID != fixture.route.CommitGenerationID || pending.DirtyGenerationID != 0 {
 		t.Fatalf("Prepare did not leave Pending/COMMIT/0: before=%+v after=%+v", fixture.route, pending)
 	}

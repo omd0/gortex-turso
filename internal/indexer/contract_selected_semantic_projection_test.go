@@ -5,13 +5,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
-func selectedSemanticGeneration(t *testing.T, store *store_sqlite.Store, kind, layer string, parent int64) *store_sqlite.Store {
+func selectedSemanticGeneration(t *testing.T, store *store_turso.Store, kind, layer string, parent int64) *store_turso.Store {
 	t.Helper()
-	_, handle, err := store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	_, handle, err := store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: "semantic-fixture", CheckoutID: "fixture-checkout",
 		LayerID: layer, GenerationKind: kind, BaseGenerationID: parent, CreatedAt: 1,
 	})
@@ -19,7 +19,7 @@ func selectedSemanticGeneration(t *testing.T, store *store_sqlite.Store, kind, l
 	return handle
 }
 
-func selectedSemanticFile(t *testing.T, store *store_sqlite.Store, path, hash string) {
+func selectedSemanticFile(t *testing.T, store *store_turso.Store, path, hash string) {
 	t.Helper()
 	require.NoError(t, store.AddBatchChecked([]*graph.Node{{ID: path, FilePath: path, RepoPrefix: "fixture", Kind: graph.KindFile}}, nil))
 	require.NoError(t, store.SetFileMetas("fixture", []graph.FileMetaRow{{FilePath: path, ContentHash: hash, NodeCount: 1}}))
@@ -45,7 +45,7 @@ func TestContractSelectedComposedSemanticInputsExcludeMutableLatest(t *testing.T
 	upper := selectedSemanticGeneration(t, store, "dirty", "semantic-upper", base.ViewGeneration())
 	selectedSemanticFile(t, upper, changed.FilePath, "accepted-current")
 	require.NoError(t, upper.ReplaceSemanticBindingTypes("fixture", []graph.SemanticBindingType{{Site: changed, TypeName: "SelectedResponse"}}))
-	require.NoError(t, upper.SetFileMasks([]store_sqlite.FileMask{{FilePath: changed.FilePath, RepoPrefix: "fixture", Mode: store_sqlite.OwnershipReplace}}))
+	require.NoError(t, upper.SetFileMasks([]store_turso.FileMask{{FilePath: changed.FilePath, RepoPrefix: "fixture", Mode: store_turso.OwnershipReplace}}))
 	require.NoError(t, store.PublishPayloadGeneration(t.Context(), upper.ViewGeneration(), 3))
 	layer, err := graphview.NewGenerationLayer(upper)
 	require.NoError(t, err)
@@ -71,7 +71,7 @@ func TestContractSelectedSemanticFileOwnershipAndAcceptedAbsence(t *testing.T) {
 			require.NoError(t, base.ReplaceSemanticBindingTypes("fixture", []graph.SemanticBindingType{{Site: site, TypeName: "SelectedParent"}}))
 			require.NoError(t, store.PublishPayloadGeneration(t.Context(), base.ViewGeneration(), 2))
 			upper := selectedSemanticGeneration(t, store, "dirty", "ownership-upper", base.ViewGeneration())
-			mask := store_sqlite.FileMask{FilePath: site.FilePath, RepoPrefix: "fixture", Mode: store_sqlite.OwnershipReplace}
+			mask := store_turso.FileMask{FilePath: site.FilePath, RepoPrefix: "fixture", Mode: store_turso.OwnershipReplace}
 			switch mode {
 			case "replace", "empty":
 				selectedSemanticFile(t, upper, site.FilePath, "current")
@@ -79,16 +79,16 @@ func TestContractSelectedSemanticFileOwnershipAndAcceptedAbsence(t *testing.T) {
 					require.NoError(t, upper.ReplaceSemanticBindingTypes("fixture", []graph.SemanticBindingType{{Site: site, TypeName: "Current"}}))
 				}
 			case "delete":
-				mask.Mode = store_sqlite.OwnershipDelete
+				mask.Mode = store_turso.OwnershipDelete
 			case "context":
-				mask.Mode = store_sqlite.OwnershipContext
+				mask.Mode = store_turso.OwnershipContext
 			case "unclaimed":
 				mask.FilePath = "fixture/other.go"
 				selectedSemanticFile(t, upper, mask.FilePath, "other")
 			case "missing_inventory":
 				require.NoError(t, upper.AddBatchChecked([]*graph.Node{{ID: site.FilePath, FilePath: site.FilePath, RepoPrefix: "fixture", Kind: graph.KindFile}}, nil))
 			}
-			require.NoError(t, upper.SetFileMasks([]store_sqlite.FileMask{mask}))
+			require.NoError(t, upper.SetFileMasks([]store_turso.FileMask{mask}))
 			require.NoError(t, store.PublishPayloadGeneration(t.Context(), upper.ViewGeneration(), 3))
 			layer, err := graphview.NewGenerationLayer(upper)
 			require.NoError(t, err)
@@ -125,9 +125,9 @@ func TestContractSelectedSemanticTombstoneChecksRevisionAndHandleLifetime(t *tes
 	selectedSemanticFile(t, upper, other, "accepted-other")
 	constant := &graph.Node{ID: other + "::C", Kind: graph.KindConstant, FilePath: other, RepoPrefix: "fixture", Name: "C"}
 	require.NoError(t, upper.AddBatchChecked([]*graph.Node{constant}, nil))
-	require.NoError(t, upper.SetFileMasks([]store_sqlite.FileMask{
-		{FilePath: site.FilePath, RepoPrefix: "fixture", Mode: store_sqlite.OwnershipDelete},
-		{FilePath: other, RepoPrefix: "fixture", Mode: store_sqlite.OwnershipReplace},
+	require.NoError(t, upper.SetFileMasks([]store_turso.FileMask{
+		{FilePath: site.FilePath, RepoPrefix: "fixture", Mode: store_turso.OwnershipDelete},
+		{FilePath: other, RepoPrefix: "fixture", Mode: store_turso.OwnershipReplace},
 	}))
 	require.NoError(t, store.PublishPayloadGeneration(t.Context(), upper.ViewGeneration(), 3))
 	layer, err := graphview.NewGenerationLayer(upper)
@@ -138,7 +138,7 @@ func TestContractSelectedSemanticTombstoneChecksRevisionAndHandleLifetime(t *tes
 	rows, err := reader.SemanticBindingTypes([]graph.SemanticBindingSite{site})
 	require.NoError(t, err)
 	require.Empty(t, rows)
-	correction, err := store.BeginDerivedCorrection(t.Context(), store_sqlite.DerivedCorrectionRequest{
+	correction, err := store.BeginDerivedCorrection(t.Context(), store_turso.DerivedCorrectionRequest{
 		GenerationID: upper.ViewGeneration(), Pass: "capability", FromVersion: 0, ToVersion: 1, EdgeKinds: []graph.EdgeKind{graph.EdgeAccessesField},
 	})
 	require.NoError(t, err)

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/testdsn"
+	"github.com/zzet/gortex/internal/tursonative/tursotest"
 )
 
 // sustainedIOJudgedWindows maps a frozen phase name onto the sub-window that reproduces
@@ -2288,7 +2289,7 @@ func TestSustainedIOCollectDiagnosticsAsksTheExplainingQuestions(t *testing.T) {
 
 func TestSustainedIOStoreCensusSurvivesAMissingSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "empty.sqlite")
-	db, err := sql.Open("sqlite", testdsn.FileURI(path, ""))
+	db, err := tursotest.Open(testdsn.FileURI(path, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2448,7 +2449,7 @@ func TestSustainedIONewRunSamplerWiresEveryProductionReader(t *testing.T) {
 	root := t.TempDir()
 	f := &issue767Fixture{t: t, root: root, primary: filepath.Join(root, "repo"), store: filepath.Join(root, "store.sqlite")}
 
-	db, err := sql.Open("sqlite", testdsn.FileURI(f.store, ""))
+	db, err := tursotest.Open(testdsn.FileURI(f.store, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2548,7 +2549,7 @@ func TestSustainedIOExecuteLabelsItsSamplesWithThePhaseItIsRunning(t *testing.T)
 	if err := os.MkdirAll(f.primary, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", testdsn.FileURI(f.store, ""))
+	db, err := tursotest.Open(testdsn.FileURI(f.store, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2598,7 +2599,7 @@ func TestSustainedIOClosePhaseFilesAFailedPhaseAndFinishStillWritesTheRun(t *tes
 	}
 	// The closing half reads the store census, so it needs a database handle;
 	// an empty one exercises the same "name what is missing" path.
-	db, err := sql.Open("sqlite", testdsn.FileURI(f.store, ""))
+	db, err := tursotest.Open(testdsn.FileURI(f.store, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2768,7 +2769,7 @@ func sustainedIORunIsolationChild(t *testing.T, dir string) {
 	if err := os.MkdirAll(f.primary, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", testdsn.FileURI(f.store, ""))
+	db, err := tursotest.Open(testdsn.FileURI(f.store, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2803,7 +2804,7 @@ func sustainedIORunFailingPhaseChild(t *testing.T, dir string) {
 	if err := os.MkdirAll(f.primary, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", testdsn.FileURI(f.store, ""))
+	db, err := tursotest.Open(testdsn.FileURI(f.store, ""))
 	if err != nil {
 		t.Fatal(err)
 	}

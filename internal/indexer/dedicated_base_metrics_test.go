@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/viewmetrics"
 )
 
@@ -368,7 +368,7 @@ func TestClosingPublisherAdmissionCountsWhetherShutdownWaited(t *testing.T) {
 		runtime := installStartupPublisherRuntime(t, f)
 
 		// One admitted actor, exactly as a running publication holds one.
-		owner := store_sqlite.DedicatedBaseOwner{CheckoutID: "chk-metrics", Incarnation: "inc-1"}
+		owner := store_turso.DedicatedBaseOwner{CheckoutID: "chk-metrics", Incarnation: "inc-1"}
 		release, _, err := runtime.admitOwnerState(
 			context.Background(), "graph-metrics", owner, nil)
 		require.NoError(t, err)
@@ -416,9 +416,9 @@ func TestATruncatedClosureIsCountedOnAPublish(t *testing.T) {
 	t.Run("a truncated publish is counted", func(t *testing.T) {
 		before := readViewCounters()
 		recordDedicatedBaseAdoption(dedicatedBaseResult{
-			Claim:    store_sqlite.DedicatedBaseBuildClaim{BaseGenerationID: 7},
+			Claim:    store_turso.DedicatedBaseBuildClaim{BaseGenerationID: 7},
 			Report:   BuildReport{ClosureTruncated: true, ClosureCap: 200},
-			Adoption: store_sqlite.DedicatedBaseAdoption{GenerationID: 8},
+			Adoption: store_turso.DedicatedBaseAdoption{GenerationID: 8},
 		})
 		after := readViewCounters()
 
@@ -431,7 +431,7 @@ func TestATruncatedClosureIsCountedOnAPublish(t *testing.T) {
 		before := readViewCounters()
 		recordDedicatedBaseAdoption(dedicatedBaseResult{
 			Report:   BuildReport{ClosureTruncated: true, Coalesced: true},
-			Adoption: store_sqlite.DedicatedBaseAdoption{GenerationID: 8, AlreadyAdopted: true},
+			Adoption: store_turso.DedicatedBaseAdoption{GenerationID: 8, AlreadyAdopted: true},
 		})
 		after := readViewCounters()
 
@@ -446,7 +446,7 @@ func TestATruncatedClosureIsCountedOnAPublish(t *testing.T) {
 		before := readViewCounters()
 		recordDedicatedBaseAdoption(dedicatedBaseResult{
 			Report:   BuildReport{Coalesced: true},
-			Adoption: store_sqlite.DedicatedBaseAdoption{GenerationID: 9},
+			Adoption: store_turso.DedicatedBaseAdoption{GenerationID: 9},
 		})
 		after := readViewCounters()
 

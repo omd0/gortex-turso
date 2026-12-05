@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 )
 
@@ -202,7 +202,7 @@ func TestDaemonWarmupPublishesTheInitialCommittedBase(t *testing.T) {
 		t.Fatalf("publication adopted no generation: %+v", published)
 	}
 
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	if !ok {
 		t.Fatal("the daemon's backend is not the sqlite store")
 	}
@@ -218,7 +218,7 @@ func TestDaemonWarmupPublishesTheInitialCommittedBase(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read the published generation: found=%v err=%v", found, err)
 	}
-	if row.State != store_sqlite.ViewGenerationReady || row.GenerationKind != "dedicated" ||
+	if row.State != store_turso.ViewGenerationReady || row.GenerationKind != "dedicated" ||
 		row.BaseGenerationID != 0 || row.TreeOID == "" || row.DependencyRevision == "" ||
 		row.ConfigHash == "" || row.ResolverVersion == "" {
 		t.Fatalf("the published generation is not a complete committed root: %+v", row)
@@ -303,7 +303,7 @@ func TestDaemonWarmupPublishesNothingWithoutAConsumer(t *testing.T) {
 		t.Fatalf("an owner-only family was not declined: %+v", attempted)
 	}
 
-	store, ok := state.graph.(*store_sqlite.Store)
+	store, ok := state.graph.(*store_turso.Store)
 	if !ok {
 		t.Fatal("the daemon's backend is not the sqlite store")
 	}
@@ -314,7 +314,7 @@ func TestDaemonWarmupPublishesNothingWithoutAConsumer(t *testing.T) {
 	if graph.ActiveGenerationID != 0 {
 		t.Fatalf("an owner-only family adopted committed generation %d", graph.ActiveGenerationID)
 	}
-	rows, err := store.Catalog().ListViewGenerations(ctx, store_sqlite.ViewGenerationFilter{})
+	rows, err := store.Catalog().ListViewGenerations(ctx, store_turso.ViewGenerationFilter{})
 	if err != nil {
 		t.Fatalf("list the view generations: %v", err)
 	}

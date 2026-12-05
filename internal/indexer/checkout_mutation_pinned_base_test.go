@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type pinnedBaseMutationFixture struct {
 	family         *committedBaseFixture
 	coordinator    *CheckoutCoordinator
 	lifecycle      *CheckoutLifecycle
-	route          store_sqlite.CheckoutRoute
+	route          store_turso.CheckoutRoute
 	baseGeneration int64
 }
 
@@ -97,7 +97,7 @@ func TestCheckoutMutationRejectsReleasedOrUnservablePinnedBase(t *testing.T) {
 		fixture := newPinnedBaseMutationFixture(t)
 		undo := doctorGenerationColumn(
 			t, fixture.family.storePath, fixture.baseGeneration,
-			"state", string(store_sqlite.ViewGenerationFailed),
+			"state", string(store_turso.ViewGenerationFailed),
 		)
 		defer undo()
 		mutation, err := fixture.lifecycle.BeginCheckoutMutation(

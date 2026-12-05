@@ -8,7 +8,7 @@ import (
 
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/query"
 	"go.uber.org/zap"
 )
@@ -33,7 +33,7 @@ func runRegisteredRelationLateFacts(t *testing.T, sourceEvent bool) {
 			before := "package probe\n\nfunc Caller() int { return Callee() }\n\nfunc Callee() int { return 7 }\n"
 			after := "package probe\n\nfunc Caller() int {\n value := 0\n return value + Callee()\n}\n\nfunc Callee() int { return 7 }\n"
 			require.NoError(t, os.WriteFile(path, []byte(before), 0600))
-			sql, err := store_sqlite.Open(filepath.Join(t.TempDir(), "late.sqlite"))
+			sql, err := store_turso.Open(filepath.Join(t.TempDir(), "late.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, sql.Close()) })
 			idx := newProjectionTestIndexer(t, sql)

@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // The selected production visitor is synchronous/read-only. This observer
@@ -39,7 +39,7 @@ func (r *namePageObservedReader) VisitNodesByNamesContext(ctx context.Context, n
 func TestContractNameImportPagesPreserveSelectedRows(t *testing.T) {
 	s := newFTSStore(t)
 	require.NoError(t, s.AddBatchChecked([]*graph.Node{{ID: "a/old.go::Match", Name: "Match", Kind: graph.KindFunction, FilePath: "a/old.go", RepoPrefix: "a"}, {ID: "outside/f.go::Match", Name: "Match", Kind: graph.KindFunction, FilePath: "outside/f.go", RepoPrefix: "outside"}}, nil))
-	_, selected, err := s.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "name-pages", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
+	_, selected, err := s.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "name-pages", LayerID: "selected", GenerationKind: "dirty", ConfigHash: "config", ExtractorVersions: `{"go":"1"}`, ResolverVersion: "test", CreatedAt: 1})
 	require.NoError(t, err)
 	var nodes []*graph.Node
 	var ids []string

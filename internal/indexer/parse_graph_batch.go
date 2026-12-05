@@ -33,13 +33,19 @@ type stagedParseGraph struct {
 	onDurable func()
 }
 
+type detachedParseBatch struct {
+	nodes     []*graph.Node
+	edges     []*graph.Edge
+	callbacks []func()
+}
+
 // parseGraphBatch amortises direct-to-SQLite parse writes without building a
 // repository-sized in-memory graph. Parsed files are retained only until the
-// first file/node/edge/byte threshold is reached, then committed by one
-// AddBatch. Callbacks run strictly after AddBatch returns, preserving the
-// invariant that a persisted mtime never advertises graph rows that are not yet
-// durable. The original slice order and duplicates are retained so backend
-// upsert/dedup semantics are unchanged.
+// first file/node/edge/byte threshold is reached, then detached under mu and
+// committed outside mu so parallel parse workers can drive concurrent MVCC
+// AddBatch writes simultaneously. Callbacks run strictly after AddBatch
+// returns, preserving the invariant that a persisted mtime never advertises
+// graph rows that are not yet durable.
 type parseGraphBatch struct {
 	store  graph.Store
 	limits parseGraphBatchLimits
@@ -49,6 +55,7 @@ type parseGraphBatch struct {
 	nodeCount int
 	edgeCount int
 	bytes     int64
+	inFlight  sync.WaitGroup
 }
 
 // newParseGraphBatch enables the accumulator only for the direct durable path.
@@ -77,10 +84,10 @@ func (b *parseGraphBatch) add(nodes []*graph.Node, edges []*graph.Edge, onDurabl
 		return false
 	}
 	entryBytes := estimateParseGraphBytes(nodes, edges)
+	var ready []detachedParseBatch
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if len(b.pending) > 0 && b.wouldExceed(len(nodes), len(edges), entryBytes) {
-		b.flushLocked()
+		ready = append(ready, b.detachLocked())
 	}
 	b.pending = append(b.pending, stagedParseGraph{
 		nodes: nodes, edges: edges, onDurable: onDurable,
@@ -89,7 +96,15 @@ func (b *parseGraphBatch) add(nodes []*graph.Node, edges []*graph.Edge, onDurabl
 	b.edgeCount += len(edges)
 	b.bytes += entryBytes
 	if b.atLimit() {
-		b.flushLocked()
+		ready = append(ready, b.detachLocked())
+	}
+	if len(ready) > 0 {
+		b.inFlight.Add(len(ready))
+	}
+	b.mu.Unlock()
+
+	for _, batch := range ready {
+		b.commitDetached(batch)
 	}
 	return true
 }
@@ -98,9 +113,18 @@ func (b *parseGraphBatch) flush() {
 	if b == nil {
 		return
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.flushLocked()
+	for {
+		b.inFlight.Wait()
+		b.mu.Lock()
+		if len(b.pending) == 0 {
+			b.mu.Unlock()
+			return
+		}
+		batch := b.detachLocked()
+		b.inFlight.Add(1)
+		b.mu.Unlock()
+		b.commitDetached(batch)
+	}
 }
 
 func (b *parseGraphBatch) wouldExceed(nodes, edges int, bytes int64) bool {
@@ -117,20 +141,15 @@ func (b *parseGraphBatch) atLimit() bool {
 		b.bytes >= b.limits.bytes
 }
 
-func (b *parseGraphBatch) flushLocked() {
-	if len(b.pending) == 0 {
-		return
-	}
+func (b *parseGraphBatch) detachLocked() detachedParseBatch {
 	nodes := make([]*graph.Node, 0, b.nodeCount)
 	edges := make([]*graph.Edge, 0, b.edgeCount)
+	callbacks := make([]func(), 0, len(b.pending))
 	for _, entry := range b.pending {
 		nodes = append(nodes, entry.nodes...)
 		edges = append(edges, entry.edges...)
-	}
-	b.store.AddBatch(nodes, edges)
-	for _, entry := range b.pending {
 		if entry.onDurable != nil {
-			entry.onDurable()
+			callbacks = append(callbacks, entry.onDurable)
 		}
 	}
 	clear(b.pending)
@@ -138,6 +157,19 @@ func (b *parseGraphBatch) flushLocked() {
 	b.nodeCount = 0
 	b.edgeCount = 0
 	b.bytes = 0
+	return detachedParseBatch{
+		nodes:     nodes,
+		edges:     edges,
+		callbacks: callbacks,
+	}
+}
+
+func (b *parseGraphBatch) commitDetached(batch detachedParseBatch) {
+	defer b.inFlight.Done()
+	b.store.AddBatch(batch.nodes, batch.edges)
+	for _, cb := range batch.callbacks {
+		cb()
+	}
 }
 
 func estimateParseGraphBytes(nodes []*graph.Node, edges []*graph.Edge) int64 {

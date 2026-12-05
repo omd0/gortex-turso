@@ -17,7 +17,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -40,7 +40,7 @@ type daemonContractFixture struct {
 	ctx     context.Context
 	state   *daemonState
 	runtime *daemonContractAnalysis
-	store   *store_sqlite.Store
+	store   *store_turso.Store
 	logs    *observer.ObservedLogs
 	roots   map[string]string
 	repos   []string
@@ -70,7 +70,7 @@ func newDaemonContractFixture(t *testing.T, sources map[string]map[string]string
 	state, err := buildDaemonState(zap.NewNop())
 	require.NoError(t, err)
 	f.state = state
-	f.store = state.graph.(*store_sqlite.Store)
+	f.store = state.graph.(*store_turso.Store)
 	t.Cleanup(func() {
 		closeCtx, stop := context.WithTimeout(context.Background(), time.Minute)
 		defer stop()

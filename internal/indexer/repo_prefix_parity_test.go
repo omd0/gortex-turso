@@ -31,7 +31,7 @@ import (
 //   - a node stamped with one repo's prefix whose id carries another's, or
 //     none (the desync `daemon status` used to reconstruct around)
 //
-// graph.ClassifyNodePrefix is the shared definition; store_sqlite transcribes
+// graph.ClassifyNodePrefix is the shared definition; store_turso transcribes
 // it into SQL and a storetest conformance case fences the two against drift.
 // This test is the end of that chain: it runs a real index and asserts the
 // audit comes back clean.

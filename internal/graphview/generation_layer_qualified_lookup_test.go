@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 type qualifiedBatchBase struct {
@@ -135,7 +135,7 @@ func TestOverlaidQualifiedNameBatchPreservesVisibilityAndOrder(t *testing.T) {
 }
 
 func TestGenerationQualifiedNameBatchStaysBoundedAndIsolated(t *testing.T) {
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "qualified.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "qualified.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

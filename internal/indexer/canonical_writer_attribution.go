@@ -4,12 +4,12 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // SQLite writer time of one physical attempt.
 //
-// An observed point attempt runs inside a store_sqlite writer attribution, so
+// An observed point attempt runs inside a store_turso writer attribution, so
 // the receipt's accepted physical attempt reports the SQLite xWrite time of
 // the write-gate holds its own goroutine took, rather than a process-wide
 // counter that every concurrent writer adds to. Other editors' attempts and
@@ -19,13 +19,13 @@ import (
 // writerAttributionState is the attempt's attribution and its reading when
 // the derived lap began. Guarded by PublicationStamps.mu.
 type writerAttributionState struct {
-	attribution   *store_sqlite.WriterAttribution
-	beforeDerived *store_sqlite.WriterAttributionSnapshot
+	attribution   *store_turso.WriterAttribution
+	beforeDerived *store_turso.WriterAttributionSnapshot
 }
 
 // openWriterAttribution creates the attempt's attribution; nil when the
 // attempt is unobserved or already has one.
-func (s *PublicationStamps) openWriterAttribution() *store_sqlite.WriterAttribution {
+func (s *PublicationStamps) openWriterAttribution() *store_turso.WriterAttribution {
 	if s == nil {
 		return nil
 	}
@@ -35,7 +35,7 @@ func (s *PublicationStamps) openWriterAttribution() *store_sqlite.WriterAttribut
 	if p == nil || p.writer.attribution != nil {
 		return nil
 	}
-	p.writer.attribution = &store_sqlite.WriterAttribution{}
+	p.writer.attribution = &store_turso.WriterAttribution{}
 	return p.writer.attribution
 }
 
@@ -48,7 +48,7 @@ func (s *PublicationStamps) bindWriterGraph(g graph.Store) {
 		return
 	}
 	s.mu.Lock()
-	var a *store_sqlite.WriterAttribution
+	var a *store_turso.WriterAttribution
 	if s.patchLaps != nil {
 		a = s.patchLaps.writer.attribution
 	}
@@ -56,7 +56,7 @@ func (s *PublicationStamps) bindWriterGraph(g graph.Store) {
 	if a == nil {
 		return
 	}
-	store, _ := g.(*store_sqlite.Store)
+	store, _ := g.(*store_turso.Store)
 	a.BindStore(store)
 }
 
@@ -73,8 +73,8 @@ func (p *canonicalPatchLaps) cutWriterBeforeDerivedLocked() {
 // return, with hold boundaries as offsets from the receipt origin.
 type canonicalWriterEvidence struct {
 	opened                  bool
-	total                   store_sqlite.WriterAttributionSnapshot
-	beforeDerived           store_sqlite.WriterAttributionSnapshot
+	total                   store_turso.WriterAttributionSnapshot
+	beforeDerived           store_turso.WriterAttributionSnapshot
 	derivedCut              bool
 	firstHoldNS, lastHoldNS int64
 }

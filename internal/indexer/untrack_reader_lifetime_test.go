@@ -11,7 +11,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -239,7 +239,7 @@ func TestAConstructorAdmittedIntoAClosingRepositoryClosesWhatItStarted(t *testin
 // budgetYieldingPayload makes the first retirement attempt of every generation
 // stop the way a real sweep stops when it spends its budget: the fence stays,
 // the rows are a strict subset of what they were, and the next pass continues
-// (store_sqlite/payload_generation_sweep.go:72-85).
+// (store_turso/payload_generation_sweep.go:72-85).
 type budgetYieldingPayload struct {
 	graph.Store
 
@@ -255,21 +255,21 @@ func (p *budgetYieldingPayload) RetirePayloadGeneration(ctx context.Context, id 
 	p.yielded[id] = true
 	p.mu.Unlock()
 	if first {
-		return fmt.Errorf("%w: generation %d", store_sqlite.ErrPayloadSweepBudgetExhausted, id)
+		return fmt.Errorf("%w: generation %d", store_turso.ErrPayloadSweepBudgetExhausted, id)
 	}
-	return p.Store.(*store_sqlite.Store).RetirePayloadGeneration(ctx, id, inUse)
+	return p.Store.(*store_turso.Store).RetirePayloadGeneration(ctx, id, inUse)
 }
 
 func (p *budgetYieldingPayload) WaitPayloadBuildFlights(ctx context.Context, ids ...int64) error {
-	return p.Store.(*store_sqlite.Store).WaitPayloadBuildFlights(ctx, ids...)
+	return p.Store.(*store_turso.Store).WaitPayloadBuildFlights(ctx, ids...)
 }
 
 func (p *budgetYieldingPayload) PayloadBuildFlightActive(id int64) bool {
-	return p.Store.(*store_sqlite.Store).PayloadBuildFlightActive(id)
+	return p.Store.(*store_turso.Store).PayloadBuildFlightActive(id)
 }
 
 func (p *budgetYieldingPayload) PurgeRepo(prefix string) error {
-	return p.Store.(*store_sqlite.Store).PurgeRepo(prefix)
+	return p.Store.(*store_turso.Store).PurgeRepo(prefix)
 }
 
 func (p *budgetYieldingPayload) yieldCount() int {
@@ -296,7 +296,7 @@ func TestASweepBudgetYieldLeavesTheUntrackPendingAndResumes(t *testing.T) {
 
 	// One positive generation for the graph, so the untrack has something to
 	// retire before it can purge payload.
-	generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generation, handle, err := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:      checkoutLayerOwnerKind,
 		GraphID:        tracked.GraphID,
 		CheckoutID:     tracked.CheckoutID,

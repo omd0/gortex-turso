@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
 type nodeMaskFixture struct {
-	control, lower, upper *store_sqlite.Store
+	control, lower, upper *store_turso.Store
 	raw                   *sql.DB
 	upperID               int64
 	id, sibling           string
@@ -23,20 +23,16 @@ type nodeMaskFixture struct {
 func newNodeMaskFixture(t testing.TB) nodeMaskFixture {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "explicit-mask.sqlite")
-	s, err := store_sqlite.Open(path)
+	s, err := store_turso.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
-	raw, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = raw.Close() })
+	raw := s.DB()
 	newGeneration := func(base int64) int64 {
-		id, err := s.Catalog().CreateViewGeneration(context.Background(), store_sqlite.ViewGeneration{
+		id, err := s.Catalog().CreateViewGeneration(context.Background(), store_turso.ViewGeneration{
 			OwnerKind: "dedicated_graph", GraphID: "explicit-mask-fixture", GenerationKind: "dedicated", BaseGenerationID: base,
-			TreeOID: "same-bytes", ConfigHash: "same-policy", State: store_sqlite.ViewGenerationBuilding, CreatedAt: 1,
+			TreeOID: "same-bytes", ConfigHash: "same-policy", State: store_turso.ViewGenerationBuilding, CreatedAt: 1,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -182,7 +178,7 @@ func TestGenerationLayerIdentityAndExplicitOutgoingClaimsCompose(t *testing.T) {
 	f := newNodeMaskFixture(t)
 	f.upper.AddBatch([]*graph.Node{f.lower.GetNode(f.id)}, nil)
 	setExplicitMaskFixtureRow(t, f, f.id, "identity_replace")
-	if err := f.upper.SetEdgeSourceMasks([]store_sqlite.EdgeSourceMask{{SourceID: f.id, Mode: store_sqlite.OwnershipReplace}}); err != nil {
+	if err := f.upper.SetEdgeSourceMasks([]store_turso.EdgeSourceMask{{SourceID: f.id, Mode: store_turso.OwnershipReplace}}); err != nil {
 		t.Fatal(err)
 	}
 	view, layer := explicitMaskView(t, f)
@@ -241,10 +237,10 @@ func BenchmarkGenerationLayerExplicitIdentityMaskPreparation(b *testing.B) {
 		b.Run(fmt.Sprintf("upper_%d_identity_%d_files_%d", tc.masked, tc.identities, map[bool]int{true: 32, false: 0}[tc.masked > 0]), func(b *testing.B) {
 			f := newNodeMaskFixture(b)
 			nodes := make([]*graph.Node, 0, tc.masked+tc.identities)
-			var masks []store_sqlite.FileMask
+			var masks []store_turso.FileMask
 			if tc.masked > 0 {
 				for file := 0; file < 32; file++ {
-					masks = append(masks, store_sqlite.FileMask{RepoPrefix: "alpha", FilePath: fmt.Sprintf("alpha/delta%d.cs", file), Mode: store_sqlite.OwnershipReplace})
+					masks = append(masks, store_turso.FileMask{RepoPrefix: "alpha", FilePath: fmt.Sprintf("alpha/delta%d.cs", file), Mode: store_turso.OwnershipReplace})
 				}
 			}
 			for n := 0; n < tc.masked; n++ {

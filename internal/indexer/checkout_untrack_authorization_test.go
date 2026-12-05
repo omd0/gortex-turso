@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/reconcile"
 )
 
@@ -33,7 +33,7 @@ func TestApplyUntrackStalePrimaryPreviewKeepsIntent(t *testing.T) {
 	// Reinstalling the same graph is enough to advance the compare-and-set
 	// epoch without changing what should remain live after the refused confirm.
 	require.NoError(t, f.catalog.SetPrimaryDedicatedGraph(ctx,
-		store_sqlite.SetPrimaryDedicatedGraphRequest{
+		store_turso.SetPrimaryDedicatedGraphRequest{
 			FamilyID:             f.familyID,
 			GraphID:              f.primaryGraph,
 			ExpectedPrimaryEpoch: family.PrimaryEpoch,
@@ -42,7 +42,7 @@ func TestApplyUntrackStalePrimaryPreviewKeepsIntent(t *testing.T) {
 
 	result, err := f.lc.ApplyUntrack(ctx, preview)
 	require.Error(t, err)
-	assert.True(t, errors.Is(err, store_sqlite.ErrCatalogStaleGuard), "got %v", err)
+	assert.True(t, errors.Is(err, store_turso.ErrCatalogStaleGuard), "got %v", err)
 	assert.Empty(t, result.Revoked)
 	assert.NotNil(t, f.mi.GetMetadata(f.mainPrefix), "stale confirm evicted the primary corpus")
 	_, found, graphErr := f.catalog.GetDedicatedGraph(ctx, f.primaryGraph)
@@ -74,10 +74,10 @@ func TestApplyUntrackIntentAddedAfterPreviewBlocksEverything(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, UntrackPlanDemote, preview.Plan)
 
-	require.NoError(t, f.catalog.UpsertTrackingIntent(ctx, store_sqlite.TrackingIntent{
+	require.NoError(t, f.catalog.UpsertTrackingIntent(ctx, store_turso.TrackingIntent{
 		IntentID:      "intent-project-after-preview",
 		CheckoutID:    tracked.CheckoutID,
-		SourceKind:    store_sqlite.IntentSourceProjectMembership,
+		SourceKind:    store_turso.IntentSourceProjectMembership,
 		SourceLocator: "project:test",
 		Active:        true,
 		CreatedAt:     200,
@@ -91,7 +91,7 @@ func TestApplyUntrackIntentAddedAfterPreviewBlocksEverything(t *testing.T) {
 	checkout, found, readErr := f.catalog.GetCheckout(ctx, tracked.CheckoutID)
 	require.NoError(t, readErr)
 	require.True(t, found)
-	assert.Equal(t, store_sqlite.CheckoutModeDedicated, checkout.EffectiveMode)
+	assert.Equal(t, store_turso.CheckoutModeDedicated, checkout.EffectiveMode)
 	assert.Empty(t, checkout.ActiveIntentTransitionID)
 	intents, err := f.catalog.ListTrackingIntents(ctx, tracked.CheckoutID)
 	require.NoError(t, err)

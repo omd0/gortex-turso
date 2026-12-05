@@ -21,7 +21,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
@@ -48,7 +48,7 @@ func TestFreshnessLifecycleCrashWorker(t *testing.T) {
 	}
 	root := filepath.Join(base, "repo")
 	fmt.Fprintln(os.Stdout, "FRESHNESS_WORKER_STAGE before_open")
-	store, err := store_sqlite.Open(filepath.Join(base, "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	fmt.Fprintln(os.Stdout, "FRESHNESS_WORKER_STAGE before_tracked_server")
@@ -180,7 +180,7 @@ waitingForReady:
 
 	// Restart in a different process from the killed worker, opening precisely
 	// the same durable store and preserving its acknowledged physical write.
-	store, err := store_sqlite.Open(filepath.Join(base, "graph.sqlite"))
+	store, err := store_turso.Open(filepath.Join(base, "graph.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	after, err := os.Stat(filepath.Join(base, "graph.sqlite"))

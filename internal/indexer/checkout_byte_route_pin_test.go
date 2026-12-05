@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -67,9 +67,9 @@ func TestByteAnchorPinMotionRetainsTypedCauseAndReleasesCustody(t *testing.T) {
 		require.True(t, f.leases.InUse(id))
 	}
 	// Even an ABA publication of the identical payload is a different route.
-	require.NoError(t, f.catalog.FlipCheckoutRouteSlot(t.Context(), store_sqlite.FlipCheckoutRouteSlotRequest{
-		CheckoutID: f.checkoutID, Slot: store_sqlite.RouteSlotDirty,
-		GenerationID: before.DirtyGenerationID, ExpectedRouteEpoch: before.RouteEpoch, State: store_sqlite.RouteActive,
+	require.NoError(t, f.catalog.FlipCheckoutRouteSlot(t.Context(), store_turso.FlipCheckoutRouteSlotRequest{
+		CheckoutID: f.checkoutID, Slot: store_turso.RouteSlotDirty,
+		GenerationID: before.DirtyGenerationID, ExpectedRouteEpoch: before.RouteEpoch, State: store_turso.RouteActive,
 	}))
 	release()
 	var err error

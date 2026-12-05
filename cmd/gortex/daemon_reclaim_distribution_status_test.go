@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestStatusStorageCarriesReclaimDistributions(t *testing.T) {
-	data, err := json.Marshal(walReclaimStatus(store_sqlite.WALReclaimStats{}))
+	data, err := json.Marshal(walReclaimStatus(store_turso.WALReclaimStats{}))
 	require.NoError(t, err)
 	var fields map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(data, &fields))
@@ -24,7 +24,7 @@ func TestStatusStorageCarriesReclaimDistributions(t *testing.T) {
 			}
 			require.NoError(t, json.Unmarshal(fields[name], &histogram))
 			require.Zero(t, histogram.Count)
-			require.Len(t, histogram.Bounds, len(store_sqlite.DurationHistogramBounds))
+			require.Len(t, histogram.Bounds, len(store_turso.DurationHistogramBounds))
 			require.Len(t, histogram.Counts, len(histogram.Bounds)+1)
 			require.Contains(t, histogram.Bounds, float64(50), "the 50 ms acceptance boundary must remain exact")
 		})
@@ -32,11 +32,11 @@ func TestStatusStorageCarriesReclaimDistributions(t *testing.T) {
 }
 
 func TestStatusReclaimDistributionCopiesBucketData(t *testing.T) {
-	hold := store_sqlite.DurationHistogram{Total: 75 * time.Millisecond, Max: 50 * time.Millisecond}
+	hold := store_turso.DurationHistogram{Total: 75 * time.Millisecond, Max: 50 * time.Millisecond}
 	hold.Counts[5] = 2 // two observations in the (20 ms,50 ms] bucket
-	wait := store_sqlite.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
+	wait := store_turso.DurationHistogram{Total: time.Millisecond, Max: time.Millisecond}
 	wait.Counts[0] = 1
-	stats := store_sqlite.WALReclaimStats{WriterHold: hold, WriterWait: wait}
+	stats := store_turso.WALReclaimStats{WriterHold: hold, WriterWait: wait}
 	got := walReclaimStatus(stats)
 	require.EqualValues(t, 2, got.WriterHold.Count)
 	require.Equal(t, float64(75), got.WriterHold.TotalMS)

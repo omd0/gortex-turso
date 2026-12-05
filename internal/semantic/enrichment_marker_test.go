@@ -9,16 +9,16 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // newMarkerStore opens an on-disk SQLite store — the only backend that
 // persists the enrichment completion marker (graph.EnrichmentStateStore). A
 // memory graph does not implement it, which is what makes the gate a no-op
 // there (see TestEnrichAll_MemoryBackendNeverGates).
-func newMarkerStore(t *testing.T) *store_sqlite.Store {
+func newMarkerStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "store.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "store.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	return s

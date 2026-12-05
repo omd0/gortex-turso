@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // checkoutCensusStore is a persisting store whose language census is fixed, so
@@ -18,7 +18,7 @@ import (
 // SQLite store underneath is what makes the enrichment markers real — the
 // memory graph does not persist them at all.
 type checkoutCensusStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	rows []graph.RepoLanguageFileCount
 }
 

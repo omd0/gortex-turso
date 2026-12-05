@@ -15,7 +15,7 @@ import (
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/contracts"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 	"github.com/zzet/gortex/internal/parser"
@@ -54,7 +54,7 @@ func TestContractsHTTPPermanentParseFailureWithoutMutation(t *testing.T) {
 	for _, name := range []string{"good.go", "failed.go"} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, name), []byte("package fixture\nfunc Handler() {}\n"), 0o644))
 	}
-	g, err := store_sqlite.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
+	g, err := store_turso.Open(filepath.Join(t.TempDir(), "fixture.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = g.Close() })
 	reg := parser.NewRegistry()

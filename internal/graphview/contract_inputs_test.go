@@ -6,12 +6,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func contractInputGeneration(t *testing.T, store *store_sqlite.Store, kind string, parent int64, inputs ...graph.ContractInputState) int64 {
+func contractInputGeneration(t *testing.T, store *store_turso.Store, kind string, parent int64, inputs ...graph.ContractInputState) int64 {
 	t.Helper()
-	generation, handle, err := store.BeginPayloadGeneration(t.Context(), store_sqlite.PayloadGenerationRequest{
+	generation, handle, err := store.BeginPayloadGeneration(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: "dedicated_graph", GraphID: testGraphID, CheckoutID: testCheckoutID,
 		LayerID: "contract-inputs", GenerationKind: kind, BaseGenerationID: parent,
 		TreeOID: "tree-contract-inputs", CreatedAt: 500,
@@ -28,16 +28,16 @@ func acceptedContractInput(repo, actor, fingerprint string) graph.ContractInputS
 	return graph.ContractInputState{RepoPrefix: repo, CheckoutID: actor, InputVersion: "contract-input-v1", InputFingerprint: fingerprint, Accepted: true}
 }
 
-func acceptPrimaryContractInput(t *testing.T, store *store_sqlite.Store, previous *graph.ContractInputState, next graph.ContractInputState) {
+func acceptPrimaryContractInput(t *testing.T, store *store_turso.Store, previous *graph.ContractInputState, next graph.ContractInputState) {
 	t.Helper()
 	require.NoError(t, store.BeginContractInputMutationContext(t.Context(), previous, next, nil))
 	require.NoError(t, store.AcceptContractInputMutationContext(t.Context(), next))
 }
 
-func materializeContractInputs(t *testing.T, store *store_sqlite.Store, generation int64) (*Materializer, *RepoView) {
+func materializeContractInputs(t *testing.T, store *store_turso.Store, generation int64) (*Materializer, *RepoView) {
 	t.Helper()
 	seedStackControlPlane(t, store, generation)
-	routeStack(t, store, generation, 0, store_sqlite.RouteActive)
+	routeStack(t, store, generation, 0, store_turso.RouteActive)
 	m := newTestMaterializer(store)
 	view, err := m.MaterializeCheckout(t.Context(), testCheckoutID)
 	require.NoError(t, err)
@@ -102,7 +102,7 @@ func TestSelectedContractInputsCannotLaunderLegacyPositiveLayers(t *testing.T) {
 	root := contractInputGeneration(t, store, "commit", 0)
 	upper := contractInputGeneration(t, store, "dirty", root)
 	seedStackControlPlane(t, store, root)
-	routeStack(t, store, root, upper, store_sqlite.RouteActive)
+	routeStack(t, store, root, upper, store_turso.RouteActive)
 	m := newTestMaterializer(store)
 	view, err := m.MaterializeCheckout(t.Context(), testCheckoutID)
 	require.NoError(t, err)

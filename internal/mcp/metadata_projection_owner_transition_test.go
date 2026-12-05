@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/zzet/gortex/internal/config"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/query"
 	"github.com/zzet/gortex/internal/tokens"
@@ -40,7 +40,7 @@ func runRegisteredMetadataOwnerTransition(t *testing.T, duringPhysicalCheck bool
 			path := filepath.Join(root, "main.go")
 			const before = "package probe\n\nfunc Target() int { return 1 }\n\nfunc Neighbor() int { return 9 }\n"
 			require.NoError(t, os.WriteFile(path, []byte(before), 0o600))
-			backend, err := store_sqlite.Open(filepath.Join(t.TempDir(), "metadata.sqlite"))
+			backend, err := store_turso.Open(filepath.Join(t.TempDir(), "metadata.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, backend.Close()) })
 			idx := newProjectionTestIndexer(t, backend)

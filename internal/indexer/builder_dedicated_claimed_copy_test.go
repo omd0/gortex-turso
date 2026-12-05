@@ -17,7 +17,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -38,7 +38,7 @@ type copyProbeCall struct {
 // can reach, which is enough for the route, the masks and the composed view.
 type copyProbe struct {
 	mu    sync.Mutex
-	store *store_sqlite.Store
+	store *store_turso.Store
 	calls []copyProbeCall
 	fail  error
 
@@ -83,7 +83,7 @@ func (c *copyProbe) CopyPayloadGeneration(ctx context.Context, from, to int64, r
 }
 
 // bulkLoadProbe records the generation-scoped bulk-load bracket. Its shape is
-// *store_sqlite.Store's own: a compile-time assertion below keeps the two from
+// *store_turso.Store's own: a compile-time assertion below keeps the two from
 // drifting, because the production wiring is an optional interface assertion
 // and a drifted signature would silently stop taking the window.
 type bulkLoadProbe struct {
@@ -152,18 +152,18 @@ func (p *bulkLoadProbe) contentions() int {
 	return p.contended
 }
 
-// The production path resolves the bracket by asserting *store_sqlite.Store
+// The production path resolves the bracket by asserting *store_turso.Store
 // against GenerationBulkLoader. These assertions are what make that binding a
 // build-time fact instead of a runtime hope.
 var (
 	_ GenerationBulkLoader = (*bulkLoadProbe)(nil)
-	_ GenerationBulkLoader = (*store_sqlite.Store)(nil)
+	_ GenerationBulkLoader = (*store_turso.Store)(nil)
 )
 
 // claimedCopyFixture is the private claimed-base fixture with an observed
 // logger, so the route the build took can be read off the production log line
 // rather than inferred from a side effect.
-func claimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_sqlite.DedicatedBaseBuildClaim, *observer.ObservedLogs) {
+func claimedCopyFixture(t *testing.T) (*SparseGenerationBuilder, dedicatedBuilderFixtureRequest, store_turso.DedicatedBaseBuildClaim, *observer.ObservedLogs) {
 	t.Helper()
 	builder, request, claim := privateClaimedDedicatedFixture(t)
 	core, logs := observer.New(zap.InfoLevel)
@@ -284,7 +284,7 @@ func buildClaimedBaseWithReport(t *testing.T, builder *SparseGenerationBuilder, 
 		t.Fatal("a freshly allocated reservation reported reuse")
 	}
 	if _, err := builder.Store.Catalog().AdoptDedicatedBaseGeneration(ctx,
-		store_sqlite.AdoptDedicatedBaseGenerationRequest{Claim: request.Claim}); err != nil {
+		store_turso.AdoptDedicatedBaseGenerationRequest{Claim: request.Claim}); err != nil {
 		t.Fatalf("adopt claimed base %d: %v", id, err)
 	}
 	return id, report

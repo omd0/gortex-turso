@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestEdgeInResolveScope covers the three include-rules of the pending-edge
@@ -166,7 +166,7 @@ func TestResolveAll_ScopedEqualsFull(t *testing.T) {
 // warm-restart-of-repo-A state described on TestResolveAll_ScopedEqualsFull.
 func newTwoRepoWarmStore(t *testing.T) graph.Store {
 	t.Helper()
-	s, err := store_sqlite.Open(filepath.Join(t.TempDir(), "scope.sqlite"))
+	s, err := store_turso.Open(filepath.Join(t.TempDir(), "scope.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

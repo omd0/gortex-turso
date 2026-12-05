@@ -2,16 +2,15 @@ package graphview
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func contractRegistrySourceFixture(t *testing.T) (*store_sqlite.Store, *graph.Node, *graph.Node) {
+func contractRegistrySourceFixture(t *testing.T) (*store_turso.Store, *graph.Node, *graph.Node) {
 	t.Helper()
 	s := openTestStore(t)
 	source := &graph.Node{ID: "repo/source.go::Wire", Name: "Wire", Kind: graph.KindFunction, FilePath: "repo/source.go", RepoPrefix: "repo", StartLine: 3, EndLine: 8, Meta: map[string]any{"body": "original full body", "return_type": "Value"}}
@@ -50,7 +49,7 @@ func TestContractRegistrySourceReadScopeReusesOnePhysicalCut(t *testing.T) {
 }
 
 type contractRegistryCheckedSource struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	calls    int
 	failure  error
 	overflow bool
@@ -98,10 +97,8 @@ func TestContractRegistrySourceReadScopeExcludesOtherViewsAndCheckedWrappers(t *
 func TestContractRegistrySourceReadScopeKeepsErrorsLimitsAndCancellation(t *testing.T) {
 	s, source, _ := contractRegistrySourceFixture(t)
 	scope := contractRegistrySourceReadScope{ids: []string{source.ID}}
-	raw, err := sql.Open("sqlite", s.Path())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = raw.Close() })
-	_, err = raw.Exec(`UPDATE edges SET meta=x'0001FF' WHERE from_id=? AND view_gen=0`, source.ID)
+	raw := s.DB()
+	_, err := raw.Exec(`UPDATE edges SET meta=x'0001FF' WHERE from_id=? AND view_gen=0`, source.ID)
 	require.NoError(t, err)
 	rows, err := scope.read(t.Context(), s.AtGeneration(0))
 	require.Error(t, err)
@@ -121,7 +118,7 @@ func TestContractRegistrySourceReadScopeKeepsErrorsLimitsAndCancellation(t *test
 	rows, err = scope.read(t.Context(), limited)
 	require.ErrorIs(t, err, graph.ErrContractProjectionLimit)
 	require.Nil(t, rows)
-	var absent *store_sqlite.Store
+	var absent *store_turso.Store
 	rows, err = scope.read(t.Context(), absent)
 	require.Error(t, err)
 	require.Nil(t, rows)

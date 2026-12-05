@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Working-tree generation chains.
@@ -28,10 +28,10 @@ type dirtyChainSpec struct {
 	nodes      []*graph.Node
 	edges      []*graph.Edge
 	metas      []graph.FileMetaRow
-	masks      []store_sqlite.FileMask
+	masks      []store_turso.FileMask
 }
 
-func writeDirtyChainGeneration(t testing.TB, store *store_sqlite.Store, base int64, spec dirtyChainSpec) int64 {
+func writeDirtyChainGeneration(t testing.TB, store *store_turso.Store, base int64, spec dirtyChainSpec) int64 {
 	t.Helper()
 	ctx := context.Background()
 	if spec.checkoutID == "" {
@@ -40,7 +40,7 @@ func writeDirtyChainGeneration(t testing.TB, store *store_sqlite.Store, base int
 	if spec.layerID == "" {
 		spec.layerID = stackDirtyLayerID
 	}
-	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{
+	generationID, handle, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{
 		OwnerKind:        "dedicated_graph",
 		GraphID:          testGraphID,
 		LayerID:          spec.layerID,
@@ -87,13 +87,13 @@ func editChildSpec() dirtyChainSpec {
 			stackEdge(stackNewID, stackKeeperID, graph.EdgeCalls, stackEditFile, 43),
 		},
 		metas: []graph.FileMetaRow{stackFileMeta(stackEditFile, 2)},
-		masks: []store_sqlite.FileMask{{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_sqlite.OwnershipReplace}},
+		masks: []store_turso.FileMask{{RepoPrefix: stackRepo, FilePath: stackEditFile, Mode: store_turso.OwnershipReplace}},
 	}
 }
 
 // seedDirtyChainFlatCorpus indexes the tree the commit, the first dirty
 // generation and the edit child describe, as one plain corpus written by hand.
-func seedDirtyChainFlatCorpus(t *testing.T, store *store_sqlite.Store) {
+func seedDirtyChainFlatCorpus(t *testing.T, store *store_turso.Store) {
 	t.Helper()
 	store.AddBatch([]*graph.Node{
 		stackFileNode(stackKeepFile, 12),
@@ -121,16 +121,16 @@ func seedDirtyChainFlatCorpus(t *testing.T, store *store_sqlite.Store) {
 
 // seedDirtyChainStack writes corpus, commit C (legacy regime unless base > 0),
 // D1 over C and D2 over D1, and routes the checkout to [C, D2].
-func seedDirtyChainStack(t *testing.T, store *store_sqlite.Store, commitBase ...int64) (commit, d1, d2 int64) {
+func seedDirtyChainStack(t *testing.T, store *store_turso.Store, commitBase ...int64) (commit, d1, d2 int64) {
 	t.Helper()
 	commit = writeStackCommitGeneration(t, store, commitBase...)
 	d1 = writeStackDirtyGeneration(t, store, commit)
 	d2 = writeDirtyChainGeneration(t, store, d1, editChildSpec())
-	routeStack(t, store, commit, d2, store_sqlite.RouteActive)
+	routeStack(t, store, commit, d2, store_turso.RouteActive)
 	return commit, d1, d2
 }
 
-func manualChainReader(t *testing.T, store *store_sqlite.Store, bottom graph.Reader, generations ...int64) graph.Reader {
+func manualChainReader(t *testing.T, store *store_turso.Store, bottom graph.Reader, generations ...int64) graph.Reader {
 	t.Helper()
 	reader := bottom
 	for _, generationID := range generations {
@@ -214,7 +214,7 @@ func TestMaterializeCheckoutComposesDirtyChain(t *testing.T) {
 			t.Fatalf("generation %d still leased after Close", generationID)
 		}
 	}
-	routeStack(t, store, commit, d1, store_sqlite.RouteActive)
+	routeStack(t, store, commit, d1, store_turso.RouteActive)
 	direct, err := materializer.MaterializeCheckout(ctx, testCheckoutID)
 	if err != nil {
 		t.Fatalf("MaterializeCheckout(direct): %v", err)
@@ -315,31 +315,31 @@ func TestMaterializeCheckoutRefusesForeignDirtyChain(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name   string
-		parent func(t *testing.T, store *store_sqlite.Store, commit int64) int64
+		parent func(t *testing.T, store *store_turso.Store, commit int64) int64
 	}{
-		{name: "other_checkout", parent: func(t *testing.T, store *store_sqlite.Store, commit int64) int64 {
-			if err := store.Catalog().UpsertCheckout(ctx, store_sqlite.Checkout{
+		{name: "other_checkout", parent: func(t *testing.T, store *store_turso.Store, commit int64) int64 {
+			if err := store.Catalog().UpsertCheckout(ctx, store_turso.Checkout{
 				CheckoutID: "wt-2", Incarnation: "inc-2", FamilyID: testFamilyID,
 				RootPath: "/tmp/wt-2", GitDir: "/tmp/wt-2/.git", AdminName: "wt-2",
-				State: store_sqlite.CheckoutStateReady, DesiredMode: store_sqlite.CheckoutModeDedicated,
-				EffectiveMode: store_sqlite.CheckoutModeDedicated, HeadRef: "refs/heads/other",
+				State: store_turso.CheckoutStateReady, DesiredMode: store_turso.CheckoutModeDedicated,
+				EffectiveMode: store_turso.CheckoutModeDedicated, HeadRef: "refs/heads/other",
 				HeadCommit: "c0ffee", HeadTree: "7ee7", LastSeen: 101,
 			}); err != nil {
 				t.Fatalf("UpsertCheckout(wt-2): %v", err)
 			}
 			return writeDirtyChainGeneration(t, store, commit, dirtyChainSpec{checkoutID: "wt-2"})
 		}},
-		{name: "other_layer", parent: func(t *testing.T, store *store_sqlite.Store, commit int64) int64 {
+		{name: "other_layer", parent: func(t *testing.T, store *store_turso.Store, commit int64) int64 {
 			return writeDirtyChainGeneration(t, store, commit, dirtyChainSpec{layerID: "layer-dirty-other"})
 		}},
-		{name: "other_config", parent: func(t *testing.T, store *store_sqlite.Store, commit int64) int64 {
+		{name: "other_config", parent: func(t *testing.T, store *store_turso.Store, commit int64) int64 {
 			return writeDirtyChainGeneration(t, store, commit, dirtyChainSpec{configHash: "config-other"})
 		}},
-		{name: "other_commit", parent: func(t *testing.T, store *store_sqlite.Store, _ int64) int64 {
+		{name: "other_commit", parent: func(t *testing.T, store *store_turso.Store, _ int64) int64 {
 			other := writeBenchmarkGeneration(t, store, "commit", stackCommitLayerID, 0)
 			return writeDirtyChainGeneration(t, store, other, dirtyChainSpec{})
 		}},
-		{name: "commit_as_parent", parent: func(t *testing.T, store *store_sqlite.Store, _ int64) int64 {
+		{name: "commit_as_parent", parent: func(t *testing.T, store *store_turso.Store, _ int64) int64 {
 			return writeBenchmarkGeneration(t, store, "commit", stackCommitLayerID, 0)
 		}},
 	} {
@@ -350,7 +350,7 @@ func TestMaterializeCheckoutRefusesForeignDirtyChain(t *testing.T) {
 			commit := writeStackCommitGeneration(t, store)
 			parent := tc.parent(t, store, commit)
 			top := writeDirtyChainGeneration(t, store, parent, editChildSpec())
-			routeStack(t, store, commit, top, store_sqlite.RouteActive)
+			routeStack(t, store, commit, top, store_turso.RouteActive)
 
 			materializer := newTestMaterializer(store)
 			view, err := materializer.MaterializeCheckout(ctx, testCheckoutID)
@@ -368,7 +368,7 @@ func TestMaterializeCheckoutRefusesForeignDirtyChain(t *testing.T) {
 
 // writeEmptyDirtyChain publishes count empty dirty generations, each over the
 // previous one, starting over base. It returns them bottom first.
-func writeEmptyDirtyChain(t *testing.T, store *store_sqlite.Store, base int64, count int) []int64 {
+func writeEmptyDirtyChain(t *testing.T, store *store_turso.Store, base int64, count int) []int64 {
 	t.Helper()
 	chain := make([]int64, 0, count)
 	parent := base
@@ -390,7 +390,7 @@ func TestMaterializeCheckoutRefusesDirtyChainPastBound(t *testing.T) {
 		seedStackControlPlane(t, store)
 		commit := writeBenchmarkGeneration(t, store, "commit", stackCommitLayerID, 0)
 		chain := writeEmptyDirtyChain(t, store, commit, MaxDirtyChainDepth)
-		routeStack(t, store, commit, chain[len(chain)-1], store_sqlite.RouteActive)
+		routeStack(t, store, commit, chain[len(chain)-1], store_turso.RouteActive)
 		view, err := newTestMaterializer(store).MaterializeCheckout(ctx, testCheckoutID)
 		if err != nil {
 			t.Fatalf("a chain of exactly %d dirty generations: %v", MaxDirtyChainDepth, err)
@@ -406,7 +406,7 @@ func TestMaterializeCheckoutRefusesDirtyChainPastBound(t *testing.T) {
 		commit := writeBenchmarkGeneration(t, store, "commit", stackCommitLayerID, 0)
 		chain := writeEmptyDirtyChain(t, store, commit, MaxDirtyChainDepth+1)
 		top := chain[len(chain)-1]
-		routeStack(t, store, commit, top, store_sqlite.RouteActive)
+		routeStack(t, store, commit, top, store_turso.RouteActive)
 		materializer := newTestMaterializer(store)
 
 		for name, materialize := range map[string]func() (*RepoView, error){

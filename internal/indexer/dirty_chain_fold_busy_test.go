@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Keep bodies small and the accumulated dirty set larger than the next delta.
@@ -21,9 +21,9 @@ func inlineBusyWriteState(t *testing.T, f *coordinatorFixture, n int) {
 	builderWriteFile(t, f.worktree, "island.go", fmt.Sprintf("package fixture\n\nfunc Island() { _ = \"state-%04d\" }\n", n))
 }
 
-func inlineBusyReserve(t *testing.T, f *coordinatorFixture, head store_sqlite.ViewGeneration, label string) int64 {
+func inlineBusyReserve(t *testing.T, f *coordinatorFixture, head store_turso.ViewGeneration, label string) int64 {
 	t.Helper()
-	to, _, adopted, err := f.store.BeginPayloadGenerationWithStatus(t.Context(), store_sqlite.PayloadGenerationRequest{
+	to, _, adopted, err := f.store.BeginPayloadGenerationWithStatus(t.Context(), store_turso.PayloadGenerationRequest{
 		OwnerKind: head.OwnerKind, GraphID: head.GraphID, LayerID: head.LayerID, CheckoutID: head.CheckoutID,
 		GenerationKind: head.GenerationKind, BaseGenerationID: f.route().CommitGenerationID,
 		TreeOID: head.TreeOID, ProvenanceCommitOID: head.ProvenanceCommitOID,
@@ -42,12 +42,12 @@ func (f *coordinatorFixture) copiedGenerationCleanup(t *testing.T, to int64) {
 	t.Helper()
 	row, found, err := f.catalog.GetViewGeneration(context.Background(), to)
 	require.NoError(t, err)
-	if found && row.State == store_sqlite.ViewGenerationBuilding {
-		require.NoError(t, f.catalog.SetViewGenerationState(context.Background(), to, store_sqlite.ViewGenerationFailed, store_sqlite.ViewGenerationBuilding))
+	if found && row.State == store_turso.ViewGenerationBuilding {
+		require.NoError(t, f.catalog.SetViewGenerationState(context.Background(), to, store_turso.ViewGenerationFailed, store_turso.ViewGenerationBuilding))
 	}
 }
 
-func inlineBusyHoldRealFold(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator) (*store_sqlite.ChainFold, int64, []int64) {
+func inlineBusyHoldRealFold(t *testing.T, f *coordinatorFixture, c *CheckoutCoordinator) (*store_turso.ChainFold, int64, []int64) {
 	t.Helper()
 	route := f.route()
 	head, found := f.generation(route.DirtyGenerationID)
@@ -56,7 +56,7 @@ func inlineBusyHoldRealFold(t *testing.T, f *coordinatorFixture, c *CheckoutCoor
 	slices.Reverse(chain)
 	require.Greater(t, len(chain), 1)
 	to := inlineBusyReserve(t, f, head, "held-real-fold")
-	fold, err := f.store.BeginChainFold(t.Context(), store_sqlite.ChainFoldRequest{Chain: chain, To: to, Owner: "other-fold-owner"})
+	fold, err := f.store.BeginChainFold(t.Context(), store_turso.ChainFoldRequest{Chain: chain, To: to, Owner: "other-fold-owner"})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, fold.Abandon(context.Background())) })
 	require.True(t, f.store.PayloadBuildFlightActive(to))
@@ -81,7 +81,7 @@ func TestInlineBusyFoldRefusesWithoutMonolithicCopy(t *testing.T) {
 	if finish != nil {
 		defer finish(context.Background(), false)
 	}
-	require.ErrorIs(t, err, store_sqlite.ErrChainFoldBusy)
+	require.ErrorIs(t, err, store_turso.ErrChainFoldBusy)
 	require.Zero(t, counts)
 	require.Nil(t, finish)
 	require.Zero(t, copied, "Busy must not enter the monolithic-copy completion path")
@@ -130,7 +130,7 @@ func TestInlineBusyFoldAtTheCapPublishesTheExistingDirectFallback(t *testing.T) 
 	require.Zero(t, copied)
 	refused, found := f.generation(probe.destinations[0])
 	require.True(t, found)
-	require.Equal(t, store_sqlite.ViewGenerationFailed, refused.State, "the failed optional destination is never a selectable parent")
+	require.Equal(t, store_turso.ViewGenerationFailed, refused.State, "the failed optional destination is never a selectable parent")
 	require.NotEqual(t, refused.GenerationID, f.route().DirtyGenerationID)
 	require.Equal(t, at.DirtyGenerationID, f.route().DirtyGenerationID)
 	require.True(t, f.store.PayloadBuildFlightActive(owner), "direct fallback leaves the other fold's ownership intact")

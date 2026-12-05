@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
-func contractWorkGeneration(t *testing.T, store *store_sqlite.Store, rows ...graph.ContractWork) *store_sqlite.Store {
+func contractWorkGeneration(t *testing.T, store *store_turso.Store, rows ...graph.ContractWork) *store_turso.Store {
 	t.Helper()
 	id, handle := beginTestGeneration(t, store, "contract-work")
 	// The test passes physical selected handles directly; token composition
@@ -37,16 +37,16 @@ func TestContractReadinessScopedDebtAndExactAcknowledgments(t *testing.T) {
 	complete.State = graph.ContractWorkComplete
 	upper := contractWorkGeneration(t, s, complete)
 	selection := ContractSelection{RepoPrefixes: []string{"repo"}, FilePaths: []string{deleted.FilePath}}
-	r, err := readContractReadiness(context.Background(), s, []*store_sqlite.Store{lower, upper}, "repo", selection)
+	r, err := readContractReadiness(context.Background(), s, []*store_turso.Store{lower, upper}, "repo", selection)
 	require.NoError(t, err)
 	require.Equal(t, ContractReadiness{State: StateIncomplete, Pending: 1}, r, "old deletion acknowledgment cannot clear newer accepted work")
 	selection.FilePaths = []string{"/repo/unrelated.go"}
-	r, err = readContractReadiness(context.Background(), s, []*store_sqlite.Store{lower, upper}, "repo", selection)
+	r, err = readContractReadiness(context.Background(), s, []*store_turso.Store{lower, upper}, "repo", selection)
 	require.NoError(t, err)
 	require.Equal(t, StateComplete, r.State, "unrelated scoped contract data remains usable")
 	selection.FilePaths = nil
 	selection.Groups = newer.Scope.Groups
-	r, err = readContractReadiness(context.Background(), s, []*store_sqlite.Store{lower, upper}, "repo", selection)
+	r, err = readContractReadiness(context.Background(), s, []*store_turso.Store{lower, upper}, "repo", selection)
 	require.NoError(t, err)
 	require.Equal(t, StateIncomplete, r.State, "matching companions retain old/new group debt")
 }
@@ -75,7 +75,7 @@ func TestContractReadinessRejectsMismatchedCrossLayerAcknowledgment(t *testing.T
 				ack.State = graph.ContractWorkPending
 			}
 			upper := contractWorkGeneration(t, s, ack)
-			r, err := readContractReadiness(context.Background(), nil, []*store_sqlite.Store{lower, upper}, "repo", ContractSelection{RepoPrefixes: []string{"repo"}})
+			r, err := readContractReadiness(context.Background(), nil, []*store_turso.Store{lower, upper}, "repo", ContractSelection{RepoPrefixes: []string{"repo"}})
 			require.Error(t, err)
 			require.Equal(t, ContractReadiness{}, r)
 		})

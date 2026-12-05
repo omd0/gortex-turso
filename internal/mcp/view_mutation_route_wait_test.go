@@ -9,7 +9,7 @@ import (
 	mcplib "github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/stretchr/testify/require"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -40,13 +40,13 @@ func TestSourceMutationWaitsForARebuildingRoute(t *testing.T) {
 	if stack.srv.facades == nil || !stack.srv.facades.mutatesSource("edit_file") {
 		t.Fatal("fixture: the edit facade is not classified as a source mutation")
 	}
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	routed := make(chan error, 1)
 	go func() {
 		time.Sleep(200 * time.Millisecond)
-		routed <- stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{
+		routed <- stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{
 			CheckoutID: viewTestWorktree, GraphID: stack.graphID,
-			CommitGenerationID: stack.commit, DirtyGenerationID: stack.dirty, State: store_sqlite.RouteActive,
+			CommitGenerationID: stack.commit, DirtyGenerationID: stack.dirty, State: store_turso.RouteActive,
 		})
 	}()
 	defer func() {
@@ -76,7 +76,7 @@ func TestSourceMutationWaitsForARebuildingRoute(t *testing.T) {
 func TestSourceMutationRefusalAfterTheWaitIsAnErrorWithText(t *testing.T) {
 	shortenMutationRouteWait(t, 20*time.Millisecond)
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	ctx, cancel := context.WithTimeout(WithSessionCWD(WithSessionID(context.Background(), viewTestSession), stack.repoRoot),
 		transportDeadlineMargin+mutationRouteWaitMargin+400*time.Millisecond)
 	defer cancel()
@@ -107,7 +107,7 @@ func TestSourceMutationRefusalAfterTheWaitIsAnErrorWithText(t *testing.T) {
 func TestReadOnAnUnroutedWorktreeIsStillRefusedAtOnce(t *testing.T) {
 	shortenMutationRouteWait(t, 5*time.Second)
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	var ran bool
 	started := time.Now()
 	res, err := stack.callWithView(t, stack.repoRoot, "get_symbol", explicitWorktreeArgs(), okLeaf(&ran))
@@ -136,13 +136,13 @@ func TestMutationRouteWaitPollIsAFractionOfTheEditBudget(t *testing.T) {
 
 func TestAutomaticMutationWaitsBeyondLexicalReadForItsOwnRoute(t *testing.T) {
 	stack := newViewStack(t)
-	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_sqlite.RoutePending)
+	routeViewCheckout(t, stack.store, stack.graphID, stack.commit, stack.dirty, store_turso.RoutePending)
 	ctx, cancel := context.WithTimeout(WithSessionCWD(WithSessionID(context.Background(), viewTestSession), stack.worktreeRoot), 5*time.Second)
 	defer cancel()
 	published := make(chan error, 1)
 	go func() {
 		time.Sleep(350 * time.Millisecond)
-		published <- stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_sqlite.CheckoutRoute{CheckoutID: viewTestWorktree, GraphID: stack.graphID, CommitGenerationID: stack.commit, DirtyGenerationID: stack.dirty, State: store_sqlite.RouteActive})
+		published <- stack.store.Catalog().UpsertCheckoutRoute(context.Background(), store_turso.CheckoutRoute{CheckoutID: viewTestWorktree, GraphID: stack.graphID, CommitGenerationID: stack.commit, DirtyGenerationID: stack.dirty, State: store_turso.RouteActive})
 	}()
 	started := time.Now()
 	view, err := stack.srv.resolveRequestView(ctx, graphview.Selector{Kind: graphview.SelectorAuto}, requestViewPolicy{awaitRoute: true})

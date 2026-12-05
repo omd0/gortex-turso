@@ -16,7 +16,7 @@ untrimmed (stable checkout paths), so the two configurations do not share cache 
 
 `make test` (all packages when `PKGS` is unset) runs `go test -trimpath -race` with SQLite's transpiled C and libc left
 out of race instrumentation, as CI does (CI omits `-trimpath`). Plain `go test -race ./...` instruments them
-too, which makes `store_sqlite`, `indexer` and `mcp` several times slower and
+too, which makes `store_turso`, `indexer` and `mcp` several times slower and
 can trip package timeouts. To run a heavy package with one worker per CPU like
 CI: `TEST_RACE=true go run ./scripts/ci-test --partition indexer:1/2`.
 

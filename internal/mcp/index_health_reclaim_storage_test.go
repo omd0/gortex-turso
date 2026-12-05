@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 func TestIndexHealthCarriesLiveReclaimStorage(t *testing.T) {
@@ -46,16 +46,16 @@ func TestIndexHealthCarriesLiveReclaimStorage(t *testing.T) {
 
 type healthPassiveSpy struct {
 	*walObservationSpy
-	passive store_sqlite.WALPassiveStats
+	passive store_turso.WALPassiveStats
 }
 
-func (s *healthPassiveSpy) WALPassiveStats() store_sqlite.WALPassiveStats { return s.passive }
+func (s *healthPassiveSpy) WALPassiveStats() store_turso.WALPassiveStats { return s.passive }
 
 func TestIndexHealthCarriesLivePeriodicCheckpointCounters(t *testing.T) {
 	spy := &healthPassiveSpy{walObservationSpy: &walObservationSpy{Store: graph.New()}}
 	server := &Server{graph: spy}
 	for _, attempts := range []int64{3, 9} {
-		spy.passive = store_sqlite.WALPassiveStats{Attempts: attempts, Incomplete: 2, ZeroProgress: 1, LastOutcome: "zero_progress"}
+		spy.passive = store_turso.WALPassiveStats{Attempts: attempts, Incomplete: 2, ZeroProgress: 1, LastOutcome: "zero_progress"}
 		spy.stats.UrgentAttempts = attempts - 1
 		result := server.refreshIndexHealthFileFailures(context.Background(), map[string]any{"storage": "old"})
 		data, err := json.Marshal(result)

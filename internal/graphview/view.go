@@ -12,7 +12,7 @@
 // them depends on more than the standard library and internal/graph. That is a
 // property of the files, not of the import. Go links whole packages, so
 // generation_layer.go, compose.go and materialize.go put the storage layer —
-// store_sqlite and the CGo SQLite driver under it — into the binary of every
+// store_turso and the CGo SQLite driver under it — into the binary of every
 // graphview importer. A consumer that has to stay storage-free needs the
 // vocabulary lifted into a package of its own; what the split buys today is
 // that every layer speaking about views — the server, the query engine, the

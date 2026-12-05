@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestLeaseHandoffOutlivesTheAcquirersRelease is the core of the handoff
@@ -356,8 +356,8 @@ func TestViewHandoffKeepsTheStackReadableAfterClose(t *testing.T) {
 	// Un-route the working-tree generation so only the lease can refuse the
 	// retire, then prove the sweep is refused.
 	unrouteDirty(t, store)
-	if err := store.RetirePayloadGeneration(ctx, dirty, materializer.Leases.InUse); !errors.Is(err, store_sqlite.ErrPayloadGenerationInUse) {
-		t.Fatalf("retire while the handoff is open = %v, want %v", err, store_sqlite.ErrPayloadGenerationInUse)
+	if err := store.RetirePayloadGeneration(ctx, dirty, materializer.Leases.InUse); !errors.Is(err, store_turso.ErrPayloadGenerationInUse) {
+		t.Fatalf("retire while the handoff is open = %v, want %v", err, store_turso.ErrPayloadGenerationInUse)
 	}
 	bounded, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()

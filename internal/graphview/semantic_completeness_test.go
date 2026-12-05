@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // TestSemanticCompletenessFollowsTheOrdinaryRule pins that graph.semantic
@@ -15,20 +15,20 @@ import (
 // re-parsed at upgrade because the capability joined the vocabulary, so no
 // silent generation is left to read as holding rows it lacks.
 func TestSemanticCompletenessFollowsTheOrdinaryRule(t *testing.T) {
-	semantic := func(state store_sqlite.ProducerState) store_sqlite.ProducerCompleteness {
-		return store_sqlite.ProducerCompleteness{Producer: string(CapSemantic), State: state, Reason: "test"}
+	semantic := func(state store_turso.ProducerState) store_turso.ProducerCompleteness {
+		return store_turso.ProducerCompleteness{Producer: string(CapSemantic), State: state, Reason: "test"}
 	}
-	complete := semantic(store_sqlite.ProducerStateComplete)
-	incomplete := semantic(store_sqlite.ProducerStateIncomplete)
+	complete := semantic(store_turso.ProducerStateComplete)
+	incomplete := semantic(store_turso.ProducerStateIncomplete)
 	cases := []struct {
 		name          string
-		commit, dirty []store_sqlite.ProducerCompleteness
+		commit, dirty []store_turso.ProducerCompleteness
 		want          CapabilityState
 	}{
 		{"no layer declares it", nil, nil, StateComplete},
-		{"both declare it complete", []store_sqlite.ProducerCompleteness{complete}, []store_sqlite.ProducerCompleteness{complete}, StateComplete},
-		{"the base declares it incomplete", []store_sqlite.ProducerCompleteness{incomplete}, []store_sqlite.ProducerCompleteness{complete}, StateIncomplete},
-		{"the dirty layer declares it incomplete", []store_sqlite.ProducerCompleteness{complete}, []store_sqlite.ProducerCompleteness{incomplete}, StateIncomplete},
+		{"both declare it complete", []store_turso.ProducerCompleteness{complete}, []store_turso.ProducerCompleteness{complete}, StateComplete},
+		{"the base declares it incomplete", []store_turso.ProducerCompleteness{incomplete}, []store_turso.ProducerCompleteness{complete}, StateIncomplete},
+		{"the dirty layer declares it incomplete", []store_turso.ProducerCompleteness{complete}, []store_turso.ProducerCompleteness{incomplete}, StateIncomplete},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -36,7 +36,7 @@ func TestSemanticCompletenessFollowsTheOrdinaryRule(t *testing.T) {
 			seedStackControlPlane(t, store)
 			commit := writeProducerGeneration(t, store, "commit", stackCommitLayerID, 0, 1000, tc.commit...)
 			dirty := writeProducerGeneration(t, store, "dirty", stackDirtyLayerID, commit, 3000, tc.dirty...)
-			routeStack(t, store, commit, dirty, store_sqlite.RouteActive)
+			routeStack(t, store, commit, dirty, store_turso.RouteActive)
 
 			view, err := newTestMaterializer(store).MaterializeCheckout(context.Background(), testCheckoutID)
 			if err != nil {

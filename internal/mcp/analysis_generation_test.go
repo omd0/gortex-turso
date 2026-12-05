@@ -10,7 +10,7 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	"github.com/zzet/gortex/internal/parser"
 	"github.com/zzet/gortex/internal/query"
@@ -33,9 +33,9 @@ const analysisWiringViewGeneration = int64(5)
 // seedAnalysisWiringStore writes one small connected corpus into the base
 // generation and a different one into analysisWiringViewGeneration, so a
 // cache stamped with the wrong generation describes visibly wrong content.
-func seedAnalysisWiringStore(t *testing.T) *store_sqlite.Store {
+func seedAnalysisWiringStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "analysis_view_gen.sqlite"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "analysis_view_gen.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 
@@ -60,11 +60,11 @@ func seedAnalysisWiringStore(t *testing.T) *store_sqlite.Store {
 // newAnalysisWiringServer builds the real divergence: an indexer holding the
 // base handle (what backendStore returns) and a server graph pinned to the
 // routed generation (what the analysis passes walk).
-func newAnalysisWiringServer(t *testing.T, store *store_sqlite.Store) (*Server, *store_sqlite.Store) {
+func newAnalysisWiringServer(t *testing.T, store *store_turso.Store) (*Server, *store_turso.Store) {
 	t.Helper()
 	overlay := store.AtGeneration(analysisWiringViewGeneration)
 	idx := indexer.New(store, parser.NewRegistry(), config.Default().Index, zap.NewNop())
-	require.Equal(t, int64(0), idx.Graph().(*store_sqlite.Store).ViewGeneration(),
+	require.Equal(t, int64(0), idx.Graph().(*store_turso.Store).ViewGeneration(),
 		"the indexer must hold the base handle for this case to mean anything")
 
 	server := NewServer(query.NewEngine(overlay), overlay, idx, nil, zap.NewNop(), nil)
@@ -91,24 +91,24 @@ func TestAnalysisGenerationBackendsFollowTheSelectedViewGeneration(t *testing.T)
 	require.NotNil(t, writer)
 	require.NotNil(t, queryStore)
 
-	writerHandle, ok := writer.(*store_sqlite.Store)
+	writerHandle, ok := writer.(*store_turso.Store)
 	require.True(t, ok, "analysis writer must be the sqlite store")
 	require.Equal(t, analysisWiringViewGeneration, writerHandle.ViewGeneration(),
 		"the analysis writer is pinned to the base corpus, not to the selected view")
 
-	queryHandle, ok := queryStore.(*store_sqlite.Store)
+	queryHandle, ok := queryStore.(*store_turso.Store)
 	require.True(t, ok, "analysis query store must be the sqlite store")
 	require.Equal(t, analysisWiringViewGeneration, queryHandle.ViewGeneration())
 
 	for name, selected := range map[string]*Server{"base": {graph: store}, "selected-view": server} {
 		t.Run(name+"-context-binding", func(t *testing.T) {
 			writer, _ := selected.analysisGenerationBackends()
-			handle, ok := writer.(*store_sqlite.Store)
+			handle, ok := writer.(*store_turso.Store)
 			require.True(t, ok, "production selector must retain a concrete bindable SQLite handle")
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 			bound := bindAnalysisWriteContext(writer, ctx)
-			require.Equal(t, handle.ViewGeneration(), bound.(*store_sqlite.Store).ViewGeneration())
+			require.Equal(t, handle.ViewGeneration(), bound.(*store_turso.Store).ViewGeneration())
 			_, accepted, err := bound.BeginAnalysisGeneration(writer.AnalysisMutationRevision(), graph.AnalysisGenerationHeader{FormatVersion: 77})
 			require.False(t, accepted)
 			require.ErrorIs(t, err, context.Canceled, "selected production writer did not receive the operation context")

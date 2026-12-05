@@ -18,7 +18,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/indexer"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
 )
@@ -409,7 +409,7 @@ func TestViewsStatusStatesWhyAGenerationIsStillThere(t *testing.T) {
 		Families:     1,
 		Coordinators: 1,
 		Generations:  map[string]int{"retiring": 2},
-		StorageFailures: []store_sqlite.StorageFailure{
+		StorageFailures: []store_turso.StorageFailure{
 			{GenerationID: 41, Reason: "the store volume is full"},
 			{GenerationID: 42, Reason: "the store volume is full"},
 		},

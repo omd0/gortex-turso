@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 )
 
@@ -133,7 +133,7 @@ func checkoutPublicationRun(b *testing.B, scale checkoutPublicationScale, pressu
 		b.Fatalf("establish dirty baseline: %+v", baseline)
 	}
 	baselineRoute := f.route()
-	if baselineRoute.State != store_sqlite.RouteActive || baselineRoute.CommitGenerationID != cleanRoute.CommitGenerationID || baselineRoute.DirtyGenerationID == cleanRoute.DirtyGenerationID {
+	if baselineRoute.State != store_turso.RouteActive || baselineRoute.CommitGenerationID != cleanRoute.CommitGenerationID || baselineRoute.DirtyGenerationID == cleanRoute.DirtyGenerationID {
 		b.Fatalf("unexpected dirty baseline route: clean=%+v dirty=%+v", cleanRoute, baselineRoute)
 	}
 	lifecycle := &CheckoutLifecycle{
@@ -225,7 +225,7 @@ func checkoutPublicationRun(b *testing.B, scale checkoutPublicationScale, pressu
 	b.ReportMetric(float64(pressureEdges), "pressure-edges")
 }
 
-func checkoutPublicationAdmit(b *testing.B, lifecycle *CheckoutLifecycle, f *coordinatorFixture, before store_sqlite.CheckoutRoute, scale checkoutPublicationScale, version string) (*CheckoutRefreshTicket, checkoutPublicationAdmission) {
+func checkoutPublicationAdmit(b *testing.B, lifecycle *CheckoutLifecycle, f *coordinatorFixture, before store_turso.CheckoutRoute, scale checkoutPublicationScale, version string) (*CheckoutRefreshTicket, checkoutPublicationAdmission) {
 	b.Helper()
 	ctx := context.Background()
 	timing := checkoutPublicationAdmission{started: time.Now()}
@@ -289,7 +289,7 @@ func checkoutPublicationAwait(b *testing.B, ticket *CheckoutRefreshTicket, barri
 	return observation
 }
 
-func checkoutPublicationAssertCycle(b *testing.B, before, after store_sqlite.CheckoutRoute, ticket *CheckoutRefreshTicket, observation checkoutPublicationObservation) {
+func checkoutPublicationAssertCycle(b *testing.B, before, after store_turso.CheckoutRoute, ticket *CheckoutRefreshTicket, observation checkoutPublicationObservation) {
 	b.Helper()
 	cycle := observation.cycle
 	result := observation.result
@@ -302,7 +302,7 @@ func checkoutPublicationAssertCycle(b *testing.B, before, after store_sqlite.Che
 	if cycle.CommitGenerationID != before.CommitGenerationID || cycle.DirtyGenerationID == before.DirtyGenerationID {
 		b.Fatalf("unexpected generation transition: before=%+v cycle=%+v", before, cycle)
 	}
-	if after.State != store_sqlite.RouteActive || after.CommitGenerationID != before.CommitGenerationID || after.DirtyGenerationID != cycle.DirtyGenerationID || after.RouteEpoch <= before.RouteEpoch {
+	if after.State != store_turso.RouteActive || after.CommitGenerationID != before.CommitGenerationID || after.DirtyGenerationID != cycle.DirtyGenerationID || after.RouteEpoch <= before.RouteEpoch {
 		b.Fatalf("unexpected active route after publication: before=%+v after=%+v cycle=%+v", before, after, cycle)
 	}
 	if result.Err != nil || !result.Reindexed || result.RequestedGeneration != ticket.Ticket.Generation || result.AppliedGeneration != uint64(after.DirtyGenerationID) {

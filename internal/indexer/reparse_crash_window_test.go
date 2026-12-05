@@ -14,14 +14,14 @@ import (
 
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/semantic"
 )
 
 // discardCrashStore fails the discard of resume points and drops every node
 // write after it, as a crash right after the failed delete would.
 type discardCrashStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	crashed bool
 }
 
@@ -71,7 +71,7 @@ func TestCrashAfterFailedResumeDiscardKeepsFileOnLedger(t *testing.T) {
 // the indexer next writes a marker or discards the resume points, as a
 // crash right after the enrichment wrote its facts would.
 type enrichCrashStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	spy     *scopeSpyProvider
 	crashed bool
 }
@@ -134,7 +134,7 @@ func TestForcedReresolveCrashAfterEnrichKeepsFileOnLedger(t *testing.T) {
 // and every node and mtime write after it, as a crash between a re-parse's
 // eviction and its fact write would.
 type factWriteCrashStore struct {
-	*store_sqlite.Store
+	*store_turso.Store
 	path    string
 	crashed bool
 }
@@ -170,7 +170,7 @@ func (s *factWriteCrashStore) ReplaceFileMtimes(repoPrefix string, mtimes map[st
 
 // warmCensus reports what a restarted process, holding only the persisted
 // mtimes, would re-index.
-func warmCensus(t *testing.T, store *store_sqlite.Store, repo string) []string {
+func warmCensus(t *testing.T, store *store_turso.Store, repo string) []string {
 	t.Helper()
 	restarted := New(store, newTestRegistry(), config.Default().Index, zap.NewNop())
 	restarted.SetRepoPrefix("r")

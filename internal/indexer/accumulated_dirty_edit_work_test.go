@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // Strict clean-index parity for body and comment edits after accumulated changes.
@@ -50,7 +50,7 @@ type accumulatedEditRecord struct {
 	Fingerprint     string                                  `json:"lower_view_fingerprint"`
 	Report          accumulatedReportSummary                `json:"report"`
 	Work            *GenerationWorkCounters                 `json:"work"`
-	Census          store_sqlite.GenerationPayloadRowCensus `json:"census"`
+	Census          store_turso.GenerationPayloadRowCensus `json:"census"`
 	CensusTotal     int64                                   `json:"census_total"`
 	AccumulatedRead int                                     `json:"accumulated_dirty_files_parsed"`
 	ElapsedMS       float64                                 `json:"build_elapsed_ms"`

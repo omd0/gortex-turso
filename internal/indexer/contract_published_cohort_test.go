@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 	"github.com/zzet/gortex/internal/graphview"
 	"github.com/zzet/gortex/internal/search"
 	"github.com/zzet/gortex/internal/viewmetrics"
@@ -103,7 +103,7 @@ func TestContractPublishedCohortCaptureTimeMixedTargetsDoNotAdvanceProof(t *test
 	require.NoError(t, err)
 	require.Len(t, targets, 2)
 	require.Equal(t, "repo-a", targets[0].Key.RepoPrefix)
-	_, payload, err := store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "mixed-publication", LayerID: "first-a", GenerationKind: "contract_analysis", CreatedAt: 1})
+	_, payload, err := store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "mixed-publication", LayerID: "first-a", GenerationKind: "contract_analysis", CreatedAt: 1})
 	require.NoError(t, err)
 	first.Work = targets[0].Work
 	report, err := RunContractFollowup(ctx, ContractFollowupRequest{Snapshot: first, RebuildReason: ContractFollowupColdBaseline, Payload: payload, Catalog: targets[0].Catalog, Registry: registry, Config: options.Config, RepoConfigs: first.RepoConfigs, Leases: materializer.Leases, Yield: options.Yield})
@@ -136,8 +136,8 @@ func TestContractPublishedCohortDuplicateDoesNotBorrowNewerBodyOnlyStamps(t *tes
 	require.Len(t, firstTargets, 1)
 	require.Len(t, duplicateTargets, 1)
 	require.Equal(t, firstTargets[0].Work, duplicateTargets[0].Work)
-	reserve := func(layer string) *store_sqlite.Store {
-		_, payload, reserveErr := f.store.BeginPayloadGeneration(ctx, store_sqlite.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "body-stamp-provenance", LayerID: layer, GenerationKind: "contract_analysis", CreatedAt: 1})
+	reserve := func(layer string) *store_turso.Store {
+		_, payload, reserveErr := f.store.BeginPayloadGeneration(ctx, store_turso.PayloadGenerationRequest{OwnerKind: "dedicated_graph", GraphID: "body-stamp-provenance", LayerID: layer, GenerationKind: "contract_analysis", CreatedAt: 1})
 		require.NoError(t, reserveErr)
 		return payload
 	}

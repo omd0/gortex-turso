@@ -6,16 +6,16 @@ import (
 	"time"
 
 	"github.com/zzet/gortex/internal/graph"
-	"github.com/zzet/gortex/internal/graph/store_sqlite"
+	"github.com/zzet/gortex/internal/graph/store_turso"
 )
 
 // topologyScopeWait bounds the positive assertion below. The happy path never
 // spends it — a writer that is not queued behind anything arrives at once.
 const topologyScopeWait = 5 * time.Second
 
-func openTopologyScopeStore(t *testing.T) *store_sqlite.Store {
+func openTopologyScopeStore(t *testing.T) *store_turso.Store {
 	t.Helper()
-	store, err := store_sqlite.Open(filepath.Join(t.TempDir(), "scope.db"))
+	store, err := store_turso.Open(filepath.Join(t.TempDir(), "scope.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
