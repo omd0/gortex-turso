@@ -96,8 +96,6 @@ func (s *Store) BFSAdmissionFilteredContext(ctx context.Context, request graph.B
 		ExcludeKinds:   filter.ExcludeKinds,
 		ExcludeNodeIDs: filter.ExcludeNodeIDs,
 	}, "", "")
-	structural := strings.NewReplacer("kind", "e.kind", "to_id", "e.to_id").Replace(structuralTargetInvalidSQL)
-
 	walkedDepth := map[string]int{request.Seed: 0}
 	hydratedNodes := make(map[string]*graph.Node)
 	if seedNode != nil {
@@ -118,10 +116,7 @@ func (s *Store) BFSAdmissionFilteredContext(ctx context.Context, request graph.B
 		for i := 0; i < len(frontier); i += lookupChunkSize {
 			end := minInt(i+lookupChunkSize, len(frontier))
 			chunk := frontier[i:end]
-			q := `SELECT e.id, ` + lookupEdgeCols + ` FROM edges e INDEXED BY ` + edgeIdx + `
-				WHERE e.view_gen = ? AND ` + anchorCol + ` IN (` + inPlaceholders(len(chunk)) + `)
-				AND e.kind IN (` + inPlaceholders(len(request.Kinds)) + `)
-				AND NOT ` + structural + edgeMask
+			q := bfsAdmissionFrontierSQL(request, len(chunk), edgeMask)
 			args := make([]any, 0, 1+len(chunk)+len(kindArgs)+len(edgeMaskArgs))
 			args = append(args, s.viewGen)
 			args = append(args, toAnyArgs(chunk)...)
@@ -264,6 +259,21 @@ func (s *Store) BFSAdmissionFilteredContext(ctx context.Context, request graph.B
 		out.Adjacency[anchorID] = adj
 	}
 	return out, true, ctx.Err()
+}
+
+var bfsAdmissionStructuralSQL = strings.NewReplacer("kind", "e.kind", "to_id", "e.to_id").Replace(structuralTargetInvalidSQL)
+
+func bfsAdmissionFrontierSQL(request graph.BFSAdmissionRequest, anchors int, edgeMask string) string {
+	anchorCol, _, edgeIdx := bfsAdmissionColumns(request.Direction)
+	anchor := anchorCol + ` IN (` + inPlaceholders(anchors) + `)`
+	if anchors == 1 {
+		// Turso only seeks by view_gen for IN (?), even on the endpoint index.
+		anchor = anchorCol + ` = ?`
+	}
+	return `SELECT e.id, ` + lookupEdgeCols + ` FROM edges e INDEXED BY ` + edgeIdx + `
+		WHERE e.view_gen = ? AND ` + anchor + `
+		AND e.kind IN (` + inPlaceholders(len(request.Kinds)) + `)
+		AND NOT ` + bfsAdmissionStructuralSQL + edgeMask
 }
 
 func (s *Store) fetchSingleNodeByID(ctx context.Context, id string) (*graph.Node, error) {
