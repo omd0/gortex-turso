@@ -224,7 +224,8 @@ type Indexer struct {
 	pendingColdManifests *coldManifestCensus
 	deferredAttempt      *deferredPassAttempt
 
-	graph graph.Store
+	graph         graph.Store
+	isolatedStore bool
 	// primaryWatcherWriteIntent is captured from the original durable store at
 	// construction. Reading graph before repository-lane admission would race
 	// a cold index temporarily replacing it with an in-memory shadow.
@@ -2919,6 +2920,11 @@ func (idx *Indexer) IndexCtx(ctx context.Context, root string) (*IndexResult, er
 // indexCtxRaw performs full-tree indexing while the caller holds the
 // repository mutation lane.
 func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *IndexResult, retErr error) {
+	if !idx.isolatedStore {
+		if err := CheckSharedStoreRepoLimit(ctx, root); err != nil {
+			return nil, err
+		}
+	}
 	var inputs *resolutionInputs
 	inputsCertified := false
 	rootWalkFailed := false

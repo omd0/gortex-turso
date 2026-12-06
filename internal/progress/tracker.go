@@ -32,6 +32,7 @@ type Tracker struct {
 
 	animated bool
 	logo     bool
+	logoOnly bool
 	fps      time.Duration
 
 	title  string
@@ -101,6 +102,14 @@ type TrackerOption func(*Tracker)
 // (init, install) use it; short single-op commands keep the compact preset.
 func WithLogo() TrackerOption {
 	return func(t *Tracker) { t.logo = true }
+}
+
+// WithLogoActivity uses the compact nine-dot grid as the only loading indicator.
+func WithLogoActivity() TrackerOption {
+	return func(t *Tracker) {
+		t.logo = true
+		t.logoOnly = true
+	}
 }
 
 // WithoutAnimation forces plain line output regardless of terminal
@@ -634,19 +643,28 @@ func (t *Tracker) removeStepLocked(target *Step) {
 func (t *Tracker) buildLinesLocked(width int) []string {
 	var lines []string
 	if t.logo {
-		frac := t.logoFracLocked()
-		logo := logoLines(t.st.logoLit, t.st.logoDim, t.st.accent, t.st.g, frac, t.tick, -1)
 		title := ""
 		if t.title != "" {
 			title = "   " + t.st.title.Render(t.title)
 		}
-		lines = append(lines,
-			"  "+logo[0],
-			"  "+logo[1]+title,
-			"  "+logo[2]+"   "+t.statusRowLocked(),
-			"  "+logo[3],
-			"  "+logo[4],
-		)
+		if t.logoOnly {
+			grid := activityGrid(t.st, t.tick, t.finished, t.failed)
+			lines = append(lines,
+				"  "+grid[0]+title,
+				"  "+grid[1]+"   "+t.statusRowLocked(),
+				"  "+grid[2],
+			)
+		} else {
+			frac := t.logoFracLocked()
+			logo := logoLines(t.st.logoLit, t.st.logoDim, t.st.accent, t.st.g, frac, t.tick, -1)
+			lines = append(lines,
+				"  "+logo[0],
+				"  "+logo[1]+title,
+				"  "+logo[2]+"   "+t.statusRowLocked(),
+				"  "+logo[3],
+				"  "+logo[4],
+			)
+		}
 		if len(t.steps) > 0 {
 			lines = append(lines, "")
 		}
@@ -730,6 +748,9 @@ func (t *Tracker) statusRowLocked() string {
 		text := t.status
 		if text == "" {
 			text = t.defaultStatusLocked()
+		}
+		if t.logoOnly {
+			return t.st.dim.Render(text) + elapsed
 		}
 		spin := t.st.spin[t.tick%len(t.st.spin)]
 		return t.st.accentDim.Render(spin) + " " + t.st.dim.Render(text) + elapsed

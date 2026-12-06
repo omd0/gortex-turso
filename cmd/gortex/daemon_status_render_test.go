@@ -6,10 +6,40 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/zzet/gortex/internal/daemon"
 )
+
+func TestDaemonStatusKeepsManySingletonWorkspacesCompact(t *testing.T) {
+	st := sampleStatus()
+	const prefix = "oh-my-openagent-crates-omo-computer-engine-ab320ded"
+	st.TrackedRepos[0].Prefix = prefix
+	st.TrackedRepos[0].Path = "/src/oh-my-openagent/crates/omo-computer-engine"
+	st.TrackedRepos[0].Workspace = prefix
+	for range 40 {
+		st.Workspaces = append(st.Workspaces, daemon.WorkspaceSummary{Slug: prefix, Repos: []string{prefix}})
+	}
+	st.Workspaces = append(st.Workspaces, daemon.WorkspaceSummary{Slug: "shared-workspace", Repos: []string{"a", "b"}})
+
+	var out bytes.Buffer
+	renderDaemonWorkspaces(&out, st)
+	assert.Contains(t, out.String(), "40 single-repo")
+	assert.Contains(t, out.String(), "shared-workspace")
+	assert.NotContains(t, out.String(), prefix)
+
+	model, _ := newStatusTUI(time.Second).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	model, _ = model.Update(tuiStatusMsg(st))
+	view := model.View()
+	assert.Contains(t, view, "41 total · 1 shared")
+	assert.NotContains(t, view, prefix)
+	assert.Contains(t, view, "omo-computer-engine")
+	assert.Contains(t, view, "quit")
+	if assert.NotEmpty(t, view) {
+		assert.LessOrEqual(t, strings.Count(view, "\n")+1, 24)
+	}
+}
 
 // sampleStatus mimics a realistic StatusResponse so render functions
 // can be exercised without running a live daemon.

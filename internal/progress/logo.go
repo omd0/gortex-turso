@@ -15,6 +15,29 @@ type gDot struct {
 	accent bool
 }
 
+// activityGrid moves a highlight around the outside of a fixed nine-dot grid.
+func activityGrid(st styleSet, tick int, finished, failed bool) [3]string {
+	order := [3][3]int{{0, 1, 2}, {7, -1, 3}, {6, 5, 4}}
+	var rows [3]string
+	for r, row := range order {
+		var cells [3]string
+		for c, position := range row {
+			style := st.logoDim
+			switch {
+			case finished && !failed:
+				style = st.logoLit
+			case !finished && position == tick%8:
+				style = st.accent
+			case !finished && position == (tick+7)%8:
+				style = st.logoLit
+			}
+			cells[c] = style.Render(st.g.Dot)
+		}
+		rows[r] = strings.Join(cells[:], " ")
+	}
+	return rows
+}
+
 // gDots lists the mark's dots in row-major order — the order they light up.
 var gDots = buildGDots()
 

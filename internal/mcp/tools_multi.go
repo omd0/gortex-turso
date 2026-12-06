@@ -85,6 +85,10 @@ func (s *Server) registerMultiRepoTools() {
 }
 
 // handleTrackRepository validates the path, indexes the repo, and persists to GlobalConfig.
+func (s *Server) SetProjectStoreTrack(fn func(context.Context, config.RepoEntry) (bool, error)) {
+	s.projectStoreTrack = fn
+}
+
 func (s *Server) handleTrackRepository(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	path, err := req.RequireString("path")
 	if err != nil {
@@ -152,6 +156,15 @@ func (s *Server) handleTrackRepository(ctx context.Context, req mcp.CallToolRequ
 			if refusal := s.agentTrackRootRefusal(ctx, absPath); refusal != "" {
 				return mcp.NewToolResultError(refusal), nil
 			}
+		}
+	}
+	if s.projectStoreTrack != nil {
+		handled, trackErr := s.projectStoreTrack(ctx, entry)
+		if trackErr != nil {
+			return mcp.NewToolResultError(trackErr.Error()), nil
+		}
+		if handled {
+			return s.trackRepositoryAccepted(ctx, req, path)
 		}
 	}
 	key := trackRequestKey(absPath, entry)

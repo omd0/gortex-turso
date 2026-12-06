@@ -116,6 +116,7 @@ const (
 	ErrUnsupportedMode  = "unsupported_mode"
 	ErrRepoNotTracked   = "repo_not_tracked"
 	ErrPrefixCollision  = "prefix_collision"
+	ErrSharedStoreLimit = "shared_store_limit"
 	ErrRepoLoading      = "repo_loading"
 	ErrInternal         = "internal"
 	// ErrTimeout means the daemon accepted the control request but did not
@@ -1356,9 +1357,10 @@ type EnrichCochangeResult struct {
 
 // TrackedRepoStatus is one row in StatusResponse.TrackedRepos.
 type TrackedRepoStatus struct {
-	Prefix string `json:"prefix"`
-	Path   string `json:"path"`
-	Name   string `json:"name,omitempty"`
+	Prefix    string `json:"prefix"`
+	Path      string `json:"path"`
+	Name      string `json:"name,omitempty"`
+	StorePath string `json:"store_path,omitempty"`
 	// Project is the GlobalConfig active-project slug — a named
 	// grouping of repos in `~/.gortex/config.yaml::projects`.
 	// Distinct from `WorkspaceProject` below, which is the project

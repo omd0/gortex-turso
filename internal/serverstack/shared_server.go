@@ -80,6 +80,7 @@ type SharedServerConfig struct {
 	// Entry-point-resolved options (not part of the authoritative surface).
 	Config            *config.Config       // loaded .gortex.yaml (required)
 	Global            *config.GlobalConfig // loaded ~/.gortex/config.yaml
+	GlobalConfigPath  string               // private repository configuration for an isolated daemon stack
 	Logger            *zap.Logger
 	Version           string
 	MigrationObserver store_sqlite.MigrationObserver
@@ -704,7 +705,7 @@ func NewSharedServer(cfg SharedServerConfig) (*SharedServer, error) {
 		idx.SetEmbeddingAPIConcurrency(conf.Embedding.APIConcurrency)
 	}
 
-	cm, err := config.NewConfigManager("")
+	cm, err := config.NewConfigManager(cfg.GlobalConfigPath)
 	if err != nil {
 		logger.Warn("serverstack: could not load global config", zap.Error(err))
 	} else {

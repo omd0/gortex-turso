@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -11,6 +12,29 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zzet/gortex/internal/config"
 )
+
+func TestSharedStoreAdmissionRefusesLargeRepoBeforeRegistration(t *testing.T) {
+	f := newLifecycleFixture(t)
+	t.Cleanup(f.close)
+	root := f.gitRepo("large")
+	writeFile(t, filepath.Join(root, "first.go"), "package fixture\n")
+	writeFile(t, filepath.Join(root, "second.go"), "package fixture\n")
+	cmd := exec.CommandContext(t.Context(), "git", "add", "--", "first.go", "second.go")
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+
+	t.Setenv("GORTEX_SHARED_STORE_MAX_TRACKED_FILES", "1")
+	entry := config.RepoEntry{Path: root}
+	revision := f.cm.Revision()
+	require.ErrorIs(t, f.lc.PreflightTrack(t.Context(), entry), ErrSharedStoreRepoLimit)
+	_, err = f.lc.Register(t.Context(), entry, TrackSourceCLI)
+	require.ErrorIs(t, err, ErrSharedStoreRepoLimit)
+	require.Equal(t, revision, f.cm.Revision())
+
+	t.Setenv("GORTEX_SHARED_STORE_MAX_TRACKED_FILES", "")
+	require.NoError(t, f.lc.PreflightTrack(t.Context(), entry))
+}
 
 func TestTrackPreflightCollisionDoesNotPublishWorkspace(t *testing.T) {
 	f := newLifecycleFixture(t)

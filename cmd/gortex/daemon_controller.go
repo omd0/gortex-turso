@@ -41,7 +41,8 @@ import (
 // Methods are serialized via a mutex — track/reload can race with status
 // otherwise. The mutex is coarse; finer locking is a later optimization.
 type realController struct {
-	mu sync.Mutex
+	projectStores *projectStores
+	mu            sync.Mutex
 	// graph is assigned once when the controller is constructed and never
 	// reassigned, so reading it requires no synchronisation — and must not
 	// take mu. Taking mu for a handle that cannot change bought nothing and
@@ -179,9 +180,17 @@ func (c *realController) PreflightTrack(ctx context.Context, p daemon.TrackParam
 	if c.multiIndexer == nil || c.lifecycle == nil {
 		return fmt.Errorf("checkout lifecycle not initialized")
 	}
-	return c.lifecycle.PreflightTrack(ctx, config.RepoEntry{
+	entry := config.RepoEntry{
 		Path: p.Path, Name: p.Name, Ref: p.Ref, AsWorktree: p.AsWorktree,
-	})
+	}
+	if c.projectStores != nil {
+		root := pathkey.CanonicalExistingRoot(p.Path)
+		isolated, err := c.projectStores.placement(ctx, root)
+		if err != nil || isolated {
+			return err
+		}
+	}
+	return c.lifecycle.PreflightTrack(ctx, entry)
 }
 
 // Track indexes a new repository and persists it to the global config.
@@ -198,6 +207,28 @@ func (c *realController) Track(ctx context.Context, p daemon.TrackParams) (json.
 		return nil, fmt.Errorf("checkout lifecycle not initialized")
 	}
 	entry := config.RepoEntry{Path: absPath, Name: p.Name, Ref: p.Ref, AsWorktree: p.AsWorktree, Force: p.Force}
+	if c.projectStores != nil {
+		if configured := c.configManager.Global().FindRepoByPath(absPath); configured != nil {
+			entry = *configured
+			entry.Force = p.Force
+		}
+		if reason := indexer.UnsafeIndexRootReason(absPath); reason != "" {
+			if !entry.Force && !entry.AllowBroadRoot {
+				return nil, fmt.Errorf("%s", reason)
+			}
+			entry.AllowBroadRoot = true
+		}
+		target, err := c.reserveIsolatedRepo(ctx, entry)
+		if err != nil {
+			return nil, err
+		}
+		if target != nil {
+			if err := c.persistIsolatedRepo(entry); err != nil {
+				return nil, err
+			}
+			return c.projectStores.track(ctx, target)
+		}
+	}
 	if err := c.lifecycle.PreflightTrack(ctx, entry); err != nil {
 		return nil, err
 	}
@@ -599,6 +630,13 @@ func (c *realController) EnrichCochange(ctx context.Context, p daemon.EnrichCoch
 // retirement of the family's whole automatic lane because the daemon learned
 // how to do that.
 func (c *realController) Untrack(ctx context.Context, p daemon.UntrackParams) (json.RawMessage, error) {
+	if c.projectStores != nil {
+		if target := c.projectStores.routeRepo(p.PathOrPrefix); target != nil {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return c.untrackIsolated(ctx, target, p)
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -776,6 +814,13 @@ func (c *realController) Reload(ctx context.Context) (json.RawMessage, error) {
 	// a removed one goes through the reconciler's retirement rule instead of
 	// a direct eviction, so a config edit can no longer delete a corpus that
 	// nothing else can serve.
+	if c.projectStores != nil {
+		for _, entry := range c.configManager.Global().AllRepoEntries() {
+			if _, err := c.reserveIsolatedRepo(ctx, entry); err != nil {
+				return nil, err
+			}
+		}
+	}
 	result, err := c.lifecycle.ApplyReload(ctx)
 	if err != nil {
 		return nil, err
@@ -980,6 +1025,9 @@ func (c *realController) Probe(ctx context.Context) (daemon.ProbeResponse, error
 	// cleanup editing the lists concurrently neither races nor delays this.
 	for _, e := range gc.AllRepoEntries() {
 		add(e)
+	}
+	if c.projectStores != nil {
+		c.projectStores.addProbe(&resp)
 	}
 	return resp, nil
 }
@@ -1212,6 +1260,9 @@ func (c *realController) status(ctx context.Context, waitForAggregate bool) (dae
 		ToolPreset:         agg.toolPreset,
 		ToolPresetMode:     agg.toolPresetMode,
 		LearnedTools:       agg.learnedTools,
+	}
+	if c.projectStores != nil {
+		c.projectStores.addStatus(ctx, &resp)
 	}
 	if c.multiIndexer != nil {
 		resp.RepositoryLanes = c.multiIndexer.RepositoryLanes()
@@ -2157,6 +2208,23 @@ const (
 func (c *realController) SearchSymbols(ctx context.Context, p daemon.SearchSymbolsParams) (daemon.SearchSymbolsResult, error) {
 	if err := ctx.Err(); err != nil {
 		return daemon.SearchSymbolsResult{}, err
+	}
+	if c.projectStores != nil {
+		target := c.projectStores.routeCWD(p.Path)
+		if target == nil && p.Path == "" && p.Repo != "" {
+			target = c.projectStores.routeRepo(p.Repo)
+		}
+		if target != nil {
+			select {
+			case <-target.done:
+				if target.err != nil {
+					return daemon.SearchSymbolsResult{}, target.err
+				}
+				return target.controller.SearchSymbols(ctx, p)
+			default:
+				return daemon.SearchSymbolsResult{}, indexer.ErrRepoIdentityPending
+			}
+		}
 	}
 
 	// No mu: graph is write-once at construction (see the field comment), and

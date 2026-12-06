@@ -87,9 +87,11 @@ type repositoryUntrackState struct {
 
 // MultiIndexer orchestrates indexing across multiple repositories.
 type MultiIndexer struct {
-	graph               graph.Store
-	relationsPending    atomic.Bool // restart batch has not published its shared resolver tail
-	contractCoreRuntime atomic.Pointer[ContractCoreRuntimeHooks]
+	graph                graph.Store
+	isolatedStore        bool
+	configuredRepoFilter func(config.RepoEntry) bool
+	relationsPending     atomic.Bool // restart batch has not published its shared resolver tail
+	contractCoreRuntime  atomic.Pointer[ContractCoreRuntimeHooks]
 	// contractSources caches the accepted bytes each journal fingerprinted,
 	// by source fingerprint, for contract analysis reads.
 	contractSources      *contractAcceptedSourceCache
@@ -440,6 +442,7 @@ func (mi *MultiIndexer) newPerRepoIndexerGuardedWithMode(
 		factory = New
 	}
 	idx := factory(mi.graph, mi.registry, cfg, mi.logger)
+	idx.isolatedStore = mi.isolatedStore
 	idx.contractCoreRuntime.Store(mi.contractCoreRuntime.Load())
 	idx.shadowAdmission = mi.shadowAdmission
 	idx.parseAdmission.Store(mi.parseAdmission.Load())
@@ -4035,6 +4038,9 @@ func (mi *MultiIndexer) prepareTrackRepoContext(ctx context.Context, entry confi
 	}
 	if candidate.info == nil || !candidate.info.IsDir() {
 		return nil, fmt.Errorf("path is not a directory: %s", absPath)
+	}
+	if err := mi.checkSharedStoreRepoLimit(ctx, absPath); err != nil {
+		return nil, err
 	}
 
 	if reason, blocked := unsafeRootBlocked(absPath, false); blocked {

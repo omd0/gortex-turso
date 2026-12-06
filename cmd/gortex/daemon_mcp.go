@@ -29,6 +29,8 @@ import (
 // ID into ctx via gortexmcp.WithSessionID before HandleMessage runs.
 // Tool handlers resolve per-client state through Server.sessionFor(ctx).
 type mcpDispatcher struct {
+	projectStores   *projectStores
+	projectSessions sync.Map
 	// checkoutCWDProbe preserves discovery errors across the daemon admission
 	// boundary. Nil delegates to the server's checked checkout resolver.
 	checkoutCWDProbe func(context.Context, string) (bool, error)
@@ -124,6 +126,32 @@ func (d *mcpDispatcher) Dispatch(ctx context.Context, sess *daemon.Session, fram
 	// concurrent frame stamped elsewhere cannot move this one mid-dispatch.
 	sess.SetLiveCWD(peekFrameClientCWD(frame))
 	cwd := requestCWD(sess, frame)
+	if d.projectStores != nil {
+		method := peekFrameMethod(frame)
+		value, _ := d.projectSessions.Load(sess.ID)
+		binding, _ := value.(*projectMCPSession)
+		if method == "initialize" && binding != nil {
+			binding.mu.Lock()
+			binding.init = append([]byte(nil), frame...)
+			binding.mu.Unlock()
+		}
+		if target := d.projectStores.routeCWD(cwd); target != nil && method == "tools/call" {
+			select {
+			case <-target.done:
+				if target.err == nil {
+					if binding != nil {
+						if err := binding.bind(ctx, sess, target.dispatch); err != nil {
+							return nil, err
+						}
+					}
+					return target.dispatch.Dispatch(ctx, sess, frame)
+				}
+				return jsonRPCErrorFrame(frame, target.err.Error(), map[string]any{"error_code": "isolated_store_unavailable", "retryable": false, "path": cwd}), nil
+			default:
+				return jsonRPCErrorFrame(frame, "isolated store is loading", map[string]any{"error_code": string(gortexmcp.ErrCodeRepoLoading), "retryable": true, "path": cwd}), nil
+			}
+		}
+	}
 	ctx = gortexmcp.WithSessionID(ctx, sess.ID)
 	ctx = gortexmcp.WithSessionCWD(ctx, cwd)
 	// Every frame here comes from an MCP client (socket or Streamable HTTP),
@@ -403,6 +431,9 @@ func (d *mcpDispatcher) SessionStarted(sess *daemon.Session, write func([]byte) 
 		d.logger.Debug("daemon: notification session unavailable",
 			zap.String("session_id", sess.ID), zap.Error(err))
 	}
+	if d.projectStores != nil {
+		d.projectSessions.Store(sess.ID, &projectMCPSession{write: write, bound: make(map[*mcpDispatcher]bool)})
+	}
 }
 
 // SessionEnded implements daemon.SessionEndedHook. When a proxy
@@ -412,6 +443,15 @@ func (d *mcpDispatcher) SessionStarted(sess *daemon.Session, write func([]byte) 
 func (d *mcpDispatcher) SessionEnded(sess *daemon.Session) {
 	if sess == nil {
 		return
+	}
+	if value, ok := d.projectSessions.LoadAndDelete(sess.ID); ok {
+		binding := value.(*projectMCPSession)
+		binding.mu.Lock()
+		binding.closed = true
+		for target := range binding.bound {
+			target.SessionEnded(sess)
+		}
+		binding.mu.Unlock()
 	}
 	if d.srv != nil {
 		d.srv.DisconnectSession(sess.ID)

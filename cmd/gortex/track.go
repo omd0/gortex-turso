@@ -65,6 +65,8 @@ var trackCmd = &cobra.Command{
 	RunE:         runTrack,
 }
 
+var trackForceLarge bool
+
 var untrackCmd = &cobra.Command{
 	Use:   "untrack <path>",
 	Short: "Remove a repository from the tracked workspace",
@@ -81,6 +83,7 @@ to be demoted to — is previewed instead, and runs only with --confirm.`,
 }
 
 func init() {
+	trackCmd.Flags().BoolVar(&trackForceLarge, "force-large", false, "track a root with more than 500 indexable files as one repo")
 	trackCmd.Flags().StringVar(&trackName, "name", "",
 		"Explicit repo prefix override (default: directory basename)")
 	trackCmd.Flags().BoolVar(&trackAsWorktree, "as-worktree", false,
@@ -218,6 +221,14 @@ func runTrack(cmd *cobra.Command, args []string) error {
 	}
 	if refuseAutomaticWorktree(w, absPath, gc) {
 		return nil
+	}
+	if !trackForce && !trackForceLarge && gc.FindRepoByPath(absPath) == nil {
+		if err := checkNormalRootSize(commandContext(cmd), absPath, "track"); err != nil {
+			return err
+		}
+	}
+	if err := preflightDaemonTrack(commandContext(cmd), absPath, trackName); errors.Is(err, indexer.ErrSharedStoreRepoLimit) {
+		return err
 	}
 	emitTrackBanner(w, absPath, daemon.IsRunning())
 	// 1. Durable config write before handing an accepted track to the daemon.
@@ -919,6 +930,9 @@ func preflightDaemonTrack(ctx context.Context, path, name string) error {
 	if !response.OK {
 		if response.ErrorCode == daemon.ErrPrefixCollision {
 			return &trackPrefixCollisionError{message: response.ErrorMsg}
+		}
+		if response.ErrorCode == daemon.ErrSharedStoreLimit {
+			return fmt.Errorf("%w: %s", indexer.ErrSharedStoreRepoLimit, response.ErrorMsg)
 		}
 		return fmt.Errorf("track preflight rejected: %s %s", response.ErrorCode, response.ErrorMsg)
 	}

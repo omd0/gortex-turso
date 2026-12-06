@@ -20,6 +20,15 @@ func (mi *MultiIndexer) ResolveConfiguredRepos(ctx context.Context, entries []co
 	// A configured bare repository root is served by its HEAD worktree
 	// (#1746); every later step sees the worktree's path.
 	entries = mi.mapConfiguredBareRoots(ctx, entries)
+	if mi.configuredRepoFilter != nil {
+		filtered := make([]config.RepoEntry, 0, len(entries))
+		for _, entry := range entries {
+			if mi.configuredRepoFilter(entry) {
+				filtered = append(filtered, entry)
+			}
+		}
+		entries = filtered
+	}
 	canonicalize := mi.canonicalRoot
 	if canonicalize == nil {
 		canonicalize = pathkey.CanonicalPath

@@ -802,6 +802,9 @@ func (s *Server) handleControl(ctx context.Context, _ *Session, req ControlReque
 			return controlErr(ErrInternal, err.Error())
 		}
 		if err := preflight.PreflightTrack(ctx, p); err != nil {
+			if errors.Is(err, indexer.ErrSharedStoreRepoLimit) {
+				return controlErr(ErrSharedStoreLimit, err.Error())
+			}
 			var collision *indexer.PrefixCollisionError
 			if errors.As(err, &collision) {
 				return controlErr(ErrPrefixCollision, err.Error())
@@ -820,6 +823,9 @@ func (s *Server) handleControl(ctx context.Context, _ *Session, req ControlReque
 		}
 		result, err := controller.Track(ctx, p)
 		if err != nil {
+			if errors.Is(err, indexer.ErrSharedStoreRepoLimit) {
+				return controlErr(ErrSharedStoreLimit, err.Error())
+			}
 			if errors.Is(err, indexer.ErrTrackConfigPersistence) {
 				return controlErr(ErrTrackConfigPersistence, err.Error())
 			}

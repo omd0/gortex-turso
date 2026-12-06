@@ -132,9 +132,10 @@ func (sh *symbolHistory) All() map[string][]SymbolModification {
 
 // Server wraps the MCP server with Gortex-specific tools.
 type Server struct {
-	sharedIdentity   sharedServerIdentity
-	editAckMode      config.EditAckMode
-	editAckConfigErr error
+	projectStoreTrack func(context.Context, config.RepoEntry) (bool, error)
+	sharedIdentity    sharedServerIdentity
+	editAckMode       config.EditAckMode
+	editAckConfigErr  error
 
 	// operatorRedactConfigSecrets / operatorReviewAllowPublic carry the
 	// operator's mcp.redact_config_secrets and review.post.allow_public.

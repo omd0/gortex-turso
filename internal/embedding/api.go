@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -63,16 +64,20 @@ func truncateUTF8Head(text string, maxBytes int) string {
 // UTF-8 rune boundary so the JSON payload stays valid. Returns the same
 // slice when nothing needed trimming (the common case).
 func truncateEmbedInputs(texts []string) []string {
+	return truncateEmbedInputsTo(texts, maxEmbedInputBytes)
+}
+
+func truncateEmbedInputsTo(texts []string, maxBytes int) []string {
 	var out []string
 	for i, t := range texts {
-		if len(t) <= maxEmbedInputBytes {
+		if len(t) <= maxBytes {
 			continue
 		}
 		if out == nil {
 			out = make([]string, len(texts))
 			copy(out, texts)
 		}
-		out[i] = truncateUTF8Head(t, maxEmbedInputBytes)
+		out[i] = truncateUTF8Head(t, maxBytes)
 	}
 	if out == nil {
 		return texts
@@ -88,6 +93,9 @@ type APIProvider struct {
 	client *http.Client
 	dims   int
 	format apiFormat
+	// Learned from a compatible endpoint that advertises a smaller input
+	// budget in its error response. The embedding pool shares this provider.
+	openAIInputBytes atomic.Int64
 
 	// tokensUsed accumulates the `usage.total_tokens` reported by the
 	// embedding backend across every request, so the indexer can log the
@@ -534,6 +542,8 @@ func (p *APIProvider) embedOllamaOnce(ctx context.Context, texts []string) ([][]
 
 // --- OpenAI API ---
 
+const maxOpenAIBatchSize = 32
+
 type openAIRequest struct {
 	Model string   `json:"model"`
 	Input []string `json:"input"`
@@ -557,9 +567,61 @@ type openAIEmbedding struct {
 }
 
 func (p *APIProvider) embedOpenAI(ctx context.Context, texts []string) ([][]float32, error) {
+	if len(texts) == 0 {
+		return nil, nil
+	}
+	if len(texts) <= maxOpenAIBatchSize {
+		return p.embedOpenAIRequest(ctx, texts)
+	}
+	vecs := make([][]float32, 0, len(texts))
+	for chunk := range slices.Chunk(texts, maxOpenAIBatchSize) {
+		batch, err := p.embedOpenAIRequest(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		vecs = append(vecs, batch...)
+	}
+	return vecs, nil
+}
+
+func (p *APIProvider) embedOpenAIRequest(ctx context.Context, texts []string) ([][]float32, error) {
+	budget := int(p.openAIInputBytes.Load())
+	if budget == 0 {
+		budget = maxEmbedInputBytes
+	}
+	vecs, err := p.embedOpenAIRequestOnce(ctx, truncateEmbedInputsTo(texts, budget))
+	var limit openAIInputLimit
+	if !errors.As(err, &limit) || ctx.Err() != nil {
+		return vecs, err
+	}
+	// A byte cap is a conservative token bound for this compatible API.
+	// Leave room for model-added special tokens.
+	nextBudget := min(budget, int(limit)-min(64, int(limit)/4))
+	if nextBudget == budget {
+		return nil, err
+	}
+	budget = nextBudget
+	if !slices.ContainsFunc(texts, func(text string) bool { return len(text) > budget }) {
+		return nil, err
+	}
+	for old := p.openAIInputBytes.Load(); old == 0 || int(old) > budget; old = p.openAIInputBytes.Load() {
+		if p.openAIInputBytes.CompareAndSwap(old, int64(budget)) {
+			break
+		}
+	}
+	return p.embedOpenAIRequestOnce(ctx, truncateEmbedInputsTo(texts, budget))
+}
+
+type openAIInputLimit int
+
+func (limit openAIInputLimit) Error() string {
+	return fmt.Sprintf("embedding input exceeds the endpoint's %d-token limit", limit)
+}
+
+func (p *APIProvider) embedOpenAIRequestOnce(ctx context.Context, texts []string) ([][]float32, error) {
 	reqBody := openAIRequest{
 		Model: p.model,
-		Input: truncateEmbedInputs(texts),
+		Input: texts,
 	}
 
 	body, err := json.Marshal(reqBody)
@@ -595,6 +657,20 @@ func (p *APIProvider) embedOpenAI(ctx context.Context, texts []string) ([][]floa
 
 	if resp.StatusCode != http.StatusOK {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		if resp.StatusCode == http.StatusBadRequest {
+			var rejection struct {
+				Error struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			if json.Unmarshal(respBody, &rejection) == nil {
+				size, ok := strings.CutPrefix(rejection.Error.Message, "Input exceeds ")
+				size, units := strings.CutSuffix(size, " tokens")
+				if n, parseErr := strconv.Atoi(size); ok && units && parseErr == nil && n > 0 && n < maxEmbedInputBytes {
+					return nil, openAIInputLimit(n)
+				}
+			}
+		}
 		return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(respBody))
 	}
 
@@ -607,8 +683,14 @@ func (p *APIProvider) embedOpenAI(ctx context.Context, texts []string) ([][]floa
 		atomic.AddInt64(&p.tokensUsed, int64(result.Usage.TotalTokens))
 	}
 
-	vecs := make([][]float32, len(result.Data))
+	if len(result.Data) != len(texts) {
+		return nil, fmt.Errorf("API returned %d embeddings for %d inputs", len(result.Data), len(texts))
+	}
+	vecs := make([][]float32, len(texts))
 	for _, d := range result.Data {
+		if d.Index < 0 || d.Index >= len(vecs) || vecs[d.Index] != nil {
+			return nil, fmt.Errorf("API returned invalid embedding index %d for %d inputs", d.Index, len(texts))
+		}
 		vecs[d.Index] = d.Embedding
 	}
 

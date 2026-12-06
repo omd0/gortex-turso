@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"sort"
@@ -65,6 +66,20 @@ func DryRunIntake(ctx context.Context, root string, cfg config.IndexConfig, reg 
 	return newIntakeIndexer(cfg, reg, logger).dryRunIntake(ctx, root)
 }
 
+var errIntakeLimit = errors.New("intake file limit reached")
+
+// CountIndexableFiles counts admitted files, stopping at stopAt when positive.
+func CountIndexableFiles(ctx context.Context, root string, cfg config.IndexConfig, reg *parser.Registry, stopAt int) (int, error) {
+	manifest, err := newIntakeIndexer(cfg, reg, nil).scanIntake(ctx, root, stopAt)
+	if errors.Is(err, errIntakeLimit) {
+		return stopAt, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return manifest.FilesAdmitted, nil
+}
+
 // newIntakeIndexer builds an Indexer wired for the corpus-admission walk
 // only — the config, extension registry, transform pipeline and logger that
 // shouldPruneDir / shouldExclude / effectiveLanguage and the content and
@@ -84,6 +99,10 @@ func newIntakeIndexer(cfg config.IndexConfig, reg *parser.Registry, logger *zap.
 }
 
 func (idx *Indexer) dryRunIntake(ctx context.Context, root string) (*IntakeManifest, error) {
+	return idx.scanIntake(ctx, root, 0)
+}
+
+func (idx *Indexer) scanIntake(ctx context.Context, root string, stopAt int) (*IntakeManifest, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -109,7 +128,13 @@ func (idx *Indexer) dryRunIntake(ctx context.Context, root string) (*IntakeManif
 	largest := make([]FileBucket, 0, 16)
 
 	err = idx.walkDisk(absRoot, absRoot, func(path string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
+			if path == absRoot {
+				return walkErr
+			}
 			return nil
 		}
 		if d.IsDir() {
@@ -139,6 +164,9 @@ func (idx *Indexer) dryRunIntake(ctx context.Context, root string) (*IntakeManif
 		}
 
 		if reason != "" {
+			if stopAt > 0 {
+				return nil
+			}
 			manifest.FilesSkipped++
 			manifest.BytesSkipped += size
 			b := ensureIntakeBucket(skippedExt, extKey(path))
@@ -151,6 +179,12 @@ func (idx *Indexer) dryRunIntake(ctx context.Context, root string) (*IntakeManif
 		}
 
 		manifest.FilesAdmitted++
+		if stopAt > 0 {
+			if manifest.FilesAdmitted >= stopAt {
+				return errIntakeLimit
+			}
+			return nil
+		}
 		manifest.BytesAdmitted += size
 
 		ext := extKey(path)

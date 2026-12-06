@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ var (
 
 type repoItem struct {
 	name      string
+	label     string
 	workspace string
 	memory    string
 	memBytes  uint64
@@ -51,14 +53,19 @@ type repoItem struct {
 	// whose directory is gone renders as a row of zeros otherwise,
 	// which reads as an empty repo rather than an absent one (#312).
 	// "loading (warmup)" also replaces the counts while warmup is pending.
-	state string
+	state   string
+	members []daemon.TrackedRepoStatus
 }
 
 func (r repoItem) FilterValue() string {
 	// Concatenate every searchable field so users can match by name,
 	// workspace, path fragment, or inventory state (`/MISSING`) via the
 	// bubbles list's `/` filter.
-	return r.name + " " + r.workspace + " " + r.path + " " + r.state
+	fields := []string{r.name, r.workspace, r.path, r.state}
+	for _, member := range r.members {
+		fields = append(fields, member.Prefix, member.Path)
+	}
+	return strings.Join(fields, " ")
 }
 
 type repoDelegate struct{ width int }
@@ -79,37 +86,30 @@ func (d repoDelegate) Render(w io.Writer, m list.Model, index int, listItem list
 		style = tuiSelected
 	}
 
-	// Adaptive column widths: drop the path column entirely under ~120 cols.
-	nameW := 26
-	wsW := 18
-	memW := 10
-	statsW := 32
-	pathOK := d.width >= 120
-	pathW := 0
-	if pathOK {
-		pathW = d.width - (2 + nameW + 2 + wsW + 2 + memW + 3 + statsW + 3)
-		if pathW < 20 {
-			pathW = 20
-		}
+	stats := fmt.Sprintf("%df · %sn · %se", r.files, humanizeInt(r.nodes), humanizeInt(r.edges))
+	if len(r.members) > 0 {
+		stats = fmt.Sprintf("%d roots · %s", len(r.members), stats)
 	}
-
-	stats := fmt.Sprintf("%4df · %9sn · %9se", r.files, humanizeInt(r.nodes), humanizeInt(r.edges))
 	if r.state != "" {
-		// Padded to the counts cell's natural width so the path column
-		// below stays aligned with every other row.
-		stats = fmt.Sprintf("%-31s", r.state)
+		stats = r.state
 	}
-	row := fmt.Sprintf("%-*s  %-*s  %*s   %s",
-		nameW, truncate(r.name, nameW),
-		wsW, truncate(r.workspace, wsW),
-		memW, r.memory,
-		stats,
-	)
-	if pathOK {
-		row += "   " + tuiHint.Render(truncate(shortenPath(r.path), pathW))
+	width := maxInt(d.width-2, 1)
+	detail := r.memory + " · " + stats
+	nameW := min(maxInt(width/2, 1), maxInt(width-lipgloss.Width(detail)-2, 1))
+	name := firstNonEmpty(r.label, r.name)
+	// A long generated prefix often differs only at the end. Prefer the
+	// directory label when it fits; the original ID remains searchable.
+	if r.label == "" && len(r.members) == 0 && lipgloss.Width(name) > nameW && r.path != "" {
+		name = filepath.Base(r.path)
 	}
-
-	fmt.Fprint(w, cursor+style.Render(row))
+	row := padRight(truncate(name, nameW), nameW) + "  " + detail
+	if r.workspace != "" && r.workspace != r.name {
+		row += "  " + r.workspace
+	}
+	if d.width >= 120 && r.path != "" {
+		row += "  " + shortenPath(r.path)
+	}
+	fmt.Fprint(w, cursor+style.Render(truncate(row, width)))
 }
 
 // repoItemState renders a tracked repo's pending or problem state for the
@@ -137,6 +137,11 @@ func repoItemState(r daemon.TrackedRepoStatus) string {
 
 type tuiTickMsg time.Time
 type tuiStatusMsg daemon.StatusResponse
+type tuiGroupedStatusMsg struct {
+	status daemon.StatusResponse
+	groups map[string]string
+	expand bool
+}
 type tuiFetchErrMsg struct{ err error }
 
 type statusTUI struct {
@@ -149,6 +154,10 @@ type statusTUI struct {
 	err        error
 	lastUpdate time.Time
 	meshTick   int
+	groups     map[string]string
+	expand     bool
+	openGroup  string
+	detail     *repoItem
 
 	repos list.Model
 }
@@ -187,7 +196,11 @@ func tuiFetchCmd() tea.Cmd {
 		if err != nil {
 			return tuiFetchErrMsg{err: err}
 		}
-		return tuiStatusMsg(st)
+		var groups map[string]string
+		if !daemonStatusExpand {
+			groups = configuredStatusGroups()
+		}
+		return tuiGroupedStatusMsg{status: st, groups: groups, expand: daemonStatusExpand}
 	}
 }
 
@@ -212,47 +225,66 @@ func (m statusTUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Tick(150*time.Millisecond, func(t time.Time) tea.Msg { return tuiMeshTickMsg(t) })
 
 	case tuiStatusMsg:
-		m.status = daemon.StatusResponse(msg)
+		return m.Update(tuiGroupedStatusMsg{status: daemon.StatusResponse(msg)})
+
+	case tuiGroupedStatusMsg:
+		m.status = msg.status
+		m.groups = msg.groups
+		m.expand = msg.expand
 		m.hasStatus = true
 		m.err = nil
 		m.lastUpdate = time.Now()
-		items := make([]list.Item, 0, len(m.status.TrackedRepos))
-		for _, r := range m.status.TrackedRepos {
-			items = append(items, repoItem{
-				name:      firstNonEmpty(r.Prefix, r.Name),
-				workspace: workspaceLabel(r),
-				memory:    humanizeBytes(r.Memory.TotalBytes),
-				memBytes:  r.Memory.TotalBytes,
-				files:     r.Files,
-				nodes:     r.Nodes,
-				edges:     r.Edges,
-				path:      r.Path,
-				state:     repoItemState(r),
-			})
-		}
-		// Sort by total memory desc — biggest repos first, like top.
-		sort.Slice(items, func(i, j int) bool {
-			a, b := items[i].(repoItem), items[j].(repoItem)
-			if a.memBytes != b.memBytes {
-				return a.memBytes > b.memBytes
-			}
-			return a.name < b.name
-		})
-		m.repos.SetItems(items)
-		m.repos.SetSize(m.reposListWidth(), m.reposListHeight())
+		cmd := m.refreshRepoItems()
+		return m, cmd
 
 	case tuiFetchErrMsg:
 		m.err = msg.err
 		m.lastUpdate = time.Now()
 
 	case tea.KeyMsg:
-		// Don't intercept keys while the list is in filter mode — user is
-		// typing the query.
+		if m.detail != nil {
+			switch msg.String() {
+			case "q", "ctrl+c":
+				return m, tea.Quit
+			case "enter", "esc":
+				m.detail = nil
+			}
+			return m, nil
+		}
 		if m.repos.FilterState() == list.Filtering {
 			break
 		}
 		switch msg.String() {
-		case "q", "ctrl+c", "esc":
+		case "enter":
+			if item, ok := m.repos.SelectedItem().(repoItem); ok {
+				if len(item.members) > 0 {
+					m.openGroup = item.path
+					m.repos.ResetFilter()
+					cmd := m.refreshRepoItems()
+					m.repos.Select(0)
+					return m, cmd
+				}
+				m.detail = &item
+				return m, nil
+			}
+		case "esc":
+			if m.repos.IsFiltered() {
+				break
+			}
+			if m.openGroup != "" {
+				path := m.openGroup
+				m.openGroup = ""
+				cmd := m.refreshRepoItems()
+				for i, item := range m.repos.Items() {
+					if r := item.(repoItem); r.path == path && len(r.members) > 0 {
+						m.repos.Select(i)
+						break
+					}
+				}
+				return m, cmd
+			}
+			return m, tea.Quit
+		case "q", "ctrl+c":
 			return m, tea.Quit
 		}
 	}
@@ -262,9 +294,80 @@ func (m statusTUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+func (m *statusTUI) refreshRepoItems() tea.Cmd {
+	rows := statusOverviewRows(m.status.TrackedRepos, m.groups, m.expand)
+	if m.openGroup != "" {
+		var members []daemon.TrackedRepoStatus
+		for _, row := range rows {
+			if row.Path == m.openGroup && len(row.members) > 0 {
+				members = row.members
+				break
+			}
+		}
+		if len(members) > 0 {
+			rows = groupedStatusRows(members, nil, nil)
+		} else {
+			m.openGroup = ""
+			m.repos.ResetFilter()
+		}
+	}
+	items := make([]list.Item, 0, len(rows))
+	for _, r := range rows {
+		state := repoItemState(r.TrackedRepoStatus)
+		if len(r.members) > 0 {
+			state = ""
+			if problems := statusGroupProblems(r.members); problems > 0 {
+				state = fmt.Sprintf("%d roots · %d need attention", len(r.members), problems)
+			}
+		}
+		label := ""
+		if m.openGroup != "" {
+			label, _ = filepath.Rel(m.openGroup, r.Path)
+		}
+		item := repoItem{
+			name:      firstNonEmpty(r.Prefix, r.Name),
+			label:     label,
+			workspace: workspaceLabel(r.TrackedRepoStatus),
+			memory:    humanizeBytes(r.Memory.TotalBytes),
+			memBytes:  r.Memory.TotalBytes,
+			files:     r.Files,
+			nodes:     r.Nodes,
+			edges:     r.Edges,
+			path:      r.Path,
+			state:     state,
+			members:   r.members,
+		}
+		if m.detail != nil && m.detail.path == item.path && m.detail.name == item.name && len(item.members) == 0 {
+			m.detail = &item
+		}
+		items = append(items, item)
+	}
+	// Sort by total memory desc — biggest repos first, like top.
+	sort.Slice(items, func(i, j int) bool {
+		a, b := items[i].(repoItem), items[j].(repoItem)
+		if a.memBytes != b.memBytes {
+			return a.memBytes > b.memBytes
+		}
+		return a.name < b.name
+	})
+	cmd := m.repos.SetItems(items)
+	m.repos.SetSize(m.reposListWidth(), m.reposListHeight())
+	return cmd
+}
+
 func (m statusTUI) View() string {
 	if m.width == 0 {
 		return ""
+	}
+	if m.detail != nil {
+		r := m.detail
+		stats := fmt.Sprintf("%s · %df · %sn · %se", r.memory, r.files, humanizeInt(r.nodes), humanizeInt(r.edges))
+		lines := []string{"repo details", "", r.name, r.path, "", stats}
+		if r.state != "" {
+			lines = append(lines, r.state)
+		}
+		return "\n" + indentBlock(lipgloss.NewStyle().Width(m.reposListWidth()).Render(
+			strings.Join(append(lines, "", "Esc back   q quit"), "\n")), tuiPadding)
 	}
 	// Inset every section by tuiPadding columns and weave explicit blank
 	// lines between sections so the mesh logo and section blocks have
@@ -393,18 +496,33 @@ func (m statusTUI) renderWorkspaces() string {
 	if !m.hasStatus || len(m.status.Workspaces) == 0 {
 		return ""
 	}
-	var lines []string
-	lines = append(lines, tuiHeading.Render("workspaces")+"   "+tuiCount.Render(fmt.Sprintf("· %d", len(m.status.Workspaces))))
+	shared := 0
 	for _, ws := range m.status.Workspaces {
-		projects := ""
-		if len(ws.Projects) > 0 {
-			projects = "  " + tuiHint.Render(strings.Join(ws.Projects, " · "))
+		if len(ws.Repos) > 1 {
+			shared++
+		}
+	}
+	lines := []string{tuiHeading.Render("workspaces") + "   " +
+		tuiCount.Render(fmt.Sprintf("· %d total · %d shared", len(m.status.Workspaces), shared))}
+	limit := min(shared, maxInt(0, min(4, (m.height-20)/4)))
+	shown := 0
+	for _, ws := range m.status.Workspaces {
+		if shown == limit {
+			break
+		}
+		if len(ws.Repos) <= 1 {
+			continue
 		}
 		stats := fmt.Sprintf("%2d %s · %s files · %s nodes · %s edges",
 			len(ws.Repos), pluralize(len(ws.Repos), "repo", "repos"),
 			humanizeInt(ws.Files), humanizeInt(ws.Nodes), humanizeInt(ws.Edges))
-		line := "  " + tuiKey.Render(padRight(ws.Slug, 12)) + "  " + tuiVal.Render(stats) + projects
-		lines = append(lines, line)
+		width := maxInt(1, m.width-tuiPadding-2)
+		label := truncate(ws.Slug, maxInt(1, width-lipgloss.Width(stats)-2))
+		lines = append(lines, "  "+tuiVal.Render(truncate(label+"  "+stats, width)))
+		shown++
+	}
+	if shown < shared {
+		lines = append(lines, tuiHint.Render(fmt.Sprintf("  +%d shared · full list: status without --watch", shared-shown)))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -413,13 +531,23 @@ func (m statusTUI) renderRepos() string {
 	if !m.hasStatus {
 		return ""
 	}
-	header := tuiHeading.Render("repos") + "   " + tuiCount.Render(fmt.Sprintf("· %d", len(m.status.TrackedRepos)))
-	hint := tuiKeybindKey.Render("/") + tuiKeybindHint.Render(" filter   ") +
-		tuiKeybindKey.Render("↑↓") + tuiKeybindHint.Render(" navigate")
+	title, total := "repos", len(m.status.TrackedRepos)
+	action := tuiKeybindKey.Render("Enter") + tuiKeybindHint.Render(" open")
+	if m.openGroup != "" {
+		title = firstNonEmpty(m.groups[m.openGroup], filepath.Base(m.openGroup)) + " roots"
+		total = len(m.repos.Items())
+		action += tuiKeybindHint.Render("   ") + tuiKeybindKey.Render("Esc") + tuiKeybindHint.Render(" back")
+	}
+	count := fmt.Sprintf("· %d", total)
+	if m.openGroup == "" && len(m.repos.Items()) < total {
+		count = fmt.Sprintf("· %d roots", total)
+	}
+	header := tuiHeading.Render(truncate(title, maxInt(1, m.reposListWidth()/2))) + "   " + tuiCount.Render(count)
+	hint := tuiKeybindKey.Render("/") + tuiKeybindHint.Render(" filter   ") + action
 	row := lipgloss.JoinHorizontal(
 		lipgloss.Top,
 		header,
-		strings.Repeat(" ", maxInt(2, m.width-lipgloss.Width(header)-lipgloss.Width(hint))),
+		strings.Repeat(" ", maxInt(2, m.reposListWidth()-lipgloss.Width(header)-lipgloss.Width(hint))),
 		hint,
 	)
 	return row + "\n" + m.repos.View()
@@ -520,7 +648,7 @@ func (m statusTUI) renderFooter() string {
 		tuiKeybindKey.Render("↑↓") + tuiKeybindHint.Render(" scroll"),
 		tuiKeybindKey.Render("q") + tuiKeybindHint.Render(" quit"),
 	}, tuiKeybindHint.Render("  "))
-	pad := m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	pad := m.reposListWidth() - lipgloss.Width(left) - lipgloss.Width(right)
 	if pad < 1 {
 		pad = 1
 	}
@@ -546,8 +674,8 @@ func (m statusTUI) reposListHeight() int {
 	// heading (1) + list status/pagination (2) + footer (1) + small slack.
 	reserved := 1 + 5 + 2
 	if m.hasStatus {
-		if len(m.status.Workspaces) > 0 {
-			reserved += 1 + len(m.status.Workspaces) + 1
+		if section := m.renderWorkspaces(); section != "" {
+			reserved += strings.Count(section, "\n") + 2
 		}
 		if len(m.status.MCPSessions) > 0 {
 			reserved += 1 + len(m.status.MCPSessions) + 1
@@ -675,10 +803,15 @@ func truncate(s string, n int) string {
 	if n <= 1 {
 		return "…"
 	}
-	// Naive byte truncation works fine for the ASCII-heavy fields here;
-	// when content is multibyte (paths, names with Unicode), the trailing
-	// ellipsis covers any visual jitter.
-	return s[:n-1] + "…"
+	end, width := 0, 0
+	for i, r := range s {
+		width += lipgloss.Width(string(r))
+		if width >= n {
+			end = i
+			break
+		}
+	}
+	return s[:end] + "…"
 }
 
 func padRight(s string, n int) string {

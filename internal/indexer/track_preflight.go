@@ -213,6 +213,9 @@ func (l *CheckoutLifecycle) PreflightTrackRoot(ctx context.Context, entry config
 	if err != nil {
 		return facts.canonical, err
 	}
+	if err := l.mi.checkSharedStoreRepoLimit(ctx, entry.Path); err != nil {
+		return facts.canonical, err
+	}
 	prefix := l.mi.trackPrefixFromFacts(entry, facts)
 	observation, err := l.mi.observePrefixOwnershipBefore(ctx, prefix, entry.Path, before, nil)
 	if entry.Name == "" && prefix != config.ResolvePrefix(entry) {

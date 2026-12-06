@@ -104,6 +104,14 @@ func buildDaemonState(logger *zap.Logger, observers ...store_sqlite.MigrationObs
 }
 
 func buildDaemonStateWithUpgradeCheckpoint(logger *zap.Logger, checkpoint func(string, int), observers ...store_sqlite.MigrationObserver) (*daemonState, error) {
+	return buildDaemonStack(logger, checkpoint, "", "", observers...)
+}
+
+func buildProjectDaemonState(logger *zap.Logger, configPath, storeDir string) (*daemonState, error) {
+	return buildDaemonStack(logger, nil, configPath, storeDir)
+}
+
+func buildDaemonStack(logger *zap.Logger, checkpoint func(string, int), configPath, storeDir string, observers ...store_sqlite.MigrationObserver) (*daemonState, error) {
 	cfg, err := config.Load(cfgFile)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
@@ -151,6 +159,13 @@ func buildDaemonStateWithUpgradeCheckpoint(logger *zap.Logger, checkpoint func(s
 			NotesRepo:    "daemon",
 			NotebookPath: filepath.Join(platform.DataDir(), "notebook-cache"),
 		},
+	}
+	if storeDir != "" {
+		sharedConfig.BackendPath = filepath.Join(storeDir, "store.sqlite")
+		sharedConfig.GlobalConfigPath = configPath
+		sharedConfig.SideStores = serverstack.SideStores{NotesDir: storeDir, NotesRepo: "daemon"}
+		sharedConfig.SavingsPath = filepath.Join(storeDir, "sidecar.sqlite")
+		sharedConfig.SavingsLegacyJSON = filepath.Join(storeDir, "savings.json")
 	}
 	configureDaemonUpgradeCheckpoint(&sharedConfig, checkpoint)
 	ss, err := serverstack.NewSharedServer(sharedConfig)

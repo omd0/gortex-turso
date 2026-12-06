@@ -113,6 +113,7 @@ func init() {
 	initCmd.Flags().BoolVar(&initDryRun, "dry-run", false, "plan writes without modifying disk")
 	initCmd.Flags().BoolVar(&initDryRunIntake, "dry-run-intake", false, "emit a privacy-safe corpus intake manifest and exit before parsing or writing")
 	initCmd.Flags().BoolVar(&initForce, "force", false, "overwrite keys we would otherwise preserve during a merge; also bypasses the filesystem-root/home-directory safety check")
+	initCmd.Flags().BoolVar(&initForceLarge, "force-large", false, "initialize a root with more than 500 indexable files without overwriting existing keys")
 
 	rootCmd.AddCommand(initCmd)
 }
@@ -147,6 +148,8 @@ func buildRegistry() *agents.Registry {
 	return r
 }
 
+var initForceLarge bool
+
 func runInit(cmd *cobra.Command, args []string) (err error) {
 	root := "."
 	if len(args) > 0 {
@@ -171,6 +174,11 @@ func runInit(cmd *cobra.Command, args []string) (err error) {
 	if !initForce {
 		if reason := indexer.UnsafeIndexRootReason(absRoot); reason != "" {
 			return fmt.Errorf("%s; pass --force to init it anyway", reason)
+		}
+	}
+	if !initForce && !initForceLarge && !initHooksOnly && !initDryRun && !initDryRunIntake {
+		if err := checkNormalRootSize(commandContext(cmd), absRoot, "init"); err != nil {
+			return err
 		}
 	}
 

@@ -113,6 +113,7 @@ var daemonReloadCmd = &cobra.Command{
 // daemonStatusExact opts `daemon status` out of the maintained per-repo
 // counters and into a full recount. See the flag help for the cost.
 var daemonStatusExact bool
+var daemonStatusExpand bool
 
 // daemonStatusFormat selects the one-shot renderer.
 //
@@ -146,6 +147,7 @@ func init() {
 		"recount nodes and edges from the store instead of reading the counters "+
 			"the indexer maintains, and repair any that have drifted. Proportional "+
 			"to the whole corpus — tens of seconds on a large store")
+	daemonStatusCmd.Flags().BoolVar(&daemonStatusExpand, "expand", false, "show individual Smart Track roots")
 
 	daemonStartCmd.Flags().BoolVar(&daemonDetach, "detach", false,
 		"fork to background after starting (logs to the daemon log file — see `gortex daemon logs`)")
@@ -346,6 +348,19 @@ func runDaemonStart(cmd *cobra.Command, _ []string) error {
 		return nil
 	}
 	startupReporter.StoreOpened()
+	var isolated *projectStores
+	placementLimit, err := indexer.SharedStoreRepoLimit()
+	if err != nil {
+		return errors.Join(err, state.shared.Close())
+	}
+	if placementLimit > 0 {
+		isolated = newProjectStores(cmd.Context(), placementLimit, logger)
+		defer isolated.close()
+		state.multiIndexer.SetStorePlacementPolicy(false, isolated.includeMain)
+		if err := isolated.reserveConfigured(cmd.Context(), state.configManager.Global()); err != nil {
+			return errors.Join(err, state.shared.Close())
+		}
+	}
 
 	// Install the standing soft memory limit now — logging and config are
 	// up and no warmup / indexing has allocated yet, so the cold-index
@@ -379,6 +394,7 @@ func runDaemonStart(cmd *cobra.Command, _ []string) error {
 		lifecycle:     state.lifecycle,
 		buildGate:     viewBuilds,
 		logger:        logger,
+		projectStores: isolated,
 	}
 	if state.mcpServer != nil {
 		srv := state.mcpServer
@@ -515,6 +531,10 @@ func runDaemonStart(cmd *cobra.Command, _ []string) error {
 		return ready, phase
 	}
 	disp := newMCPDispatcher(state.mcpServer, state.multiIndexer, logger)
+	disp.projectStores = isolated
+	if isolated != nil {
+		state.mcpServer.SetProjectStoreTrack(controller.trackIsolatedFromMCP)
+	}
 	state.multiIndexer.SetRemoteHostsWorkspace(daemon.HostsRemoteWorkspace)
 	installRepoLoadTracking(state, disp)
 	// The local executor + the dispatcher's SetRouter are handed to the
@@ -2131,8 +2151,11 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 		return
 	}
 
-	rows := make([]daemon.TrackedRepoStatus, len(st.TrackedRepos))
-	copy(rows, st.TrackedRepos)
+	var groups map[string]string
+	if !daemonStatusExpand {
+		groups = configuredStatusGroups()
+	}
+	rows := statusOverviewRows(st.TrackedRepos, groups, daemonStatusExpand)
 	sort.Slice(rows, func(i, j int) bool {
 		return rows[i].Memory.TotalBytes > rows[j].Memory.TotalBytes
 	})
@@ -2161,7 +2184,7 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	// nothing at all. On a healthy workspace every row would read "ok",
 	// so it stays hidden.
 	showState := false
-	for _, r := range rows {
+	for _, r := range st.TrackedRepos {
 		if r.Missing || r.Loading || r.Unloaded || r.FailedFiles > 0 || r.IndexHealthError != "" || repoIndexIsEmpty(r) {
 			showState = true
 			break
@@ -2192,6 +2215,9 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	for _, r := range rows {
 		attributed += r.Memory.TotalBytes
 		row := table.Row{r.Prefix}
+		if len(r.members) > 0 {
+			row[0] = fmt.Sprintf("%s (%d roots)", r.Prefix, len(r.members))
+		}
 		if showWS {
 			ws := r.Workspace
 			if r.WorkspaceProject != "" && r.WorkspaceProject != ws {
@@ -2200,7 +2226,14 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 			row = append(row, ws)
 		}
 		if showState {
-			row = append(row, repoStateLabel(r))
+			state := repoStateLabel(r.TrackedRepoStatus)
+			if len(r.members) > 0 {
+				state = "ok"
+				if n := statusGroupProblems(r.members); n > 0 {
+					state = fmt.Sprintf("%d need attention", n)
+				}
+			}
+			row = append(row, state)
 		}
 		row = append(row,
 			formatBytes(r.Memory.TotalBytes),
@@ -2231,9 +2264,9 @@ func renderDaemonRepos(w io.Writer, st daemon.StatusResponse) {
 	}
 
 	t.Render()
-	renderMissingRepoWarning(w, rows)
-	renderEmptyIndexWarning(w, rows)
-	renderIndexFailureWarning(w, rows)
+	renderMissingRepoWarning(w, st.TrackedRepos)
+	renderEmptyIndexWarning(w, st.TrackedRepos)
+	renderIndexFailureWarning(w, st.TrackedRepos)
 }
 
 // repoStateLabel names a tracked repo's inventory state for the status
@@ -2334,15 +2367,14 @@ func renderDaemonWorkspaces(w io.Writer, st daemon.StatusResponse) {
 	if len(st.Workspaces) == 0 {
 		return
 	}
-	multiRepo := false
+	singletons := 0
 	for _, ws := range st.Workspaces {
-		if len(ws.Repos) > 1 {
-			multiRepo = true
-			break
+		if len(ws.Repos) == 1 {
+			singletons++
 		}
 	}
 
-	if !multiRepo {
+	if singletons == len(st.Workspaces) {
 		// Compact form: tell the user the workspace boundary is in
 		// default mode and how to opt repos into a shared workspace.
 		// Avoids
@@ -2357,7 +2389,7 @@ func renderDaemonWorkspaces(w io.Writer, st daemon.StatusResponse) {
 		return
 	}
 
-	fmt.Fprintln(w, "\nworkspaces:")
+	fmt.Fprintf(w, "\nworkspaces: %d total · %d single-repo (see tracked repos)\n", len(st.Workspaces), singletons)
 	t := table.NewWriter()
 	t.SetOutputMirror(w)
 	t.SetStyle(table.StyleLight)
@@ -2372,10 +2404,11 @@ func renderDaemonWorkspaces(w io.Writer, st daemon.StatusResponse) {
 		{Number: 6, Align: text.AlignRight},
 	})
 	for _, ws := range st.Workspaces {
-		projects := strings.Join(ws.Projects, ", ")
-		if len(projects) > 50 {
-			projects = projects[:47] + "..."
+		if len(ws.Repos) == 1 {
+			continue
 		}
+		projects := strings.Join(ws.Projects, ", ")
+		projects = truncate(projects, 50)
 		t.AppendRow(table.Row{ws.Slug, len(ws.Repos), projects, ws.Files, ws.Nodes, ws.Edges})
 	}
 	t.Render()

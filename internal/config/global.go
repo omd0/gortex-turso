@@ -92,10 +92,12 @@ type ProjectConfig struct {
 
 // GlobalConfig is the user-level config at ~/.gortex/config.yaml.
 type GlobalConfig struct {
-	Edit          EditConfig               `mapstructure:"edit" yaml:"edit,omitempty"`
-	Projects      map[string]ProjectConfig `mapstructure:"projects"       yaml:"projects,omitempty"`
-	Repos         []RepoEntry              `mapstructure:"repos"          yaml:"repos,omitempty"`
-	ActiveProject string                   `mapstructure:"active_project" yaml:"active_project,omitempty"`
+	// SmartTrackGroups are display groups only; the graph roster stays in Repos.
+	SmartTrackGroups map[string]string        `mapstructure:"smart_track_groups" yaml:"smart_track_groups,omitempty"`
+	Edit             EditConfig               `mapstructure:"edit" yaml:"edit,omitempty"`
+	Projects         map[string]ProjectConfig `mapstructure:"projects"       yaml:"projects,omitempty"`
+	Repos            []RepoEntry              `mapstructure:"repos"          yaml:"repos,omitempty"`
+	ActiveProject    string                   `mapstructure:"active_project" yaml:"active_project,omitempty"`
 	// Exclude is the user-level ignore list layered above the builtin
 	// baseline and below per-RepoEntry / workspace lists.
 	Exclude []string `mapstructure:"exclude" yaml:"exclude,omitempty"`

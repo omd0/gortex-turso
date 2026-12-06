@@ -15,6 +15,7 @@ import (
 
 	"github.com/zzet/gortex/internal/daemon"
 	gortexmcp "github.com/zzet/gortex/internal/mcp"
+	"github.com/zzet/gortex/internal/progress"
 )
 
 var (
@@ -26,6 +27,7 @@ var (
 	callDry      bool
 	callQuiet    bool
 	callLegacy   bool
+	callSpinner  bool
 )
 
 // callDaemonTool is the daemon-tool relay seam. It is indirected through a
@@ -69,6 +71,9 @@ wire format the tool renders (json|gcx|toon|text). --format json always prints
 parseable JSON: a tool that answers in prose is wrapped as
 {"tool":…,"format":"text","text":…}. An explicit --format json also prints
 repository loading refusals as JSON on stderr and exits with status 75.
+Interactive calls show progress on stderr; --quiet or --no-progress
+disables it. Use --spinner for the classic spinner instead of the Gortex grid.
+Piped output and explicit JSON stay machine-readable.
 
 When <tool> is one of the compact public tool names, this command automatically
 selects the compact surface for that connection and accepts the exact MCP
@@ -92,8 +97,9 @@ func init() {
 	callCmd.Flags().StringArrayVar(&callArgs, "arg", nil, "add one key=value argument (repeatable); see help for coercion rules")
 	callCmd.Flags().StringVar(&callFormat, "format", "json", "output / wire format forwarded to the tool: json|gcx|toon|text")
 	callCmd.Flags().BoolVar(&callDry, "dry", false, "print the lowered argument object and target tool without calling the daemon")
-	callCmd.Flags().BoolVar(&callQuiet, "quiet", false, "suppress the stderr note when calling a mutating tool")
+	callCmd.Flags().BoolVar(&callQuiet, "quiet", false, "suppress interactive progress and mutating-tool notices")
 	callCmd.Flags().BoolVar(&callLegacy, "legacy", false, "use the legacy MCP contract for a shared tool name")
+	callCmd.Flags().BoolVar(&callSpinner, "spinner", false, "use the classic spinner instead of the Gortex dot grid")
 	rootCmd.AddCommand(callCmd)
 }
 
@@ -159,7 +165,26 @@ func runCall(cmd *cobra.Command, args []string) error {
 	if compactCall {
 		relay = callFacadeDaemonTool
 	}
+	var tracker *progress.Tracker
+	var liveDiagnostics bytes.Buffer
+	if !jsonRefusals && !callQuiet && !noProgress && progress.IsTTY(stderr) && progress.IsTTY(cmd.OutOrStdout()) {
+		if callSpinner {
+			tracker = progress.NewTracker(stderr)
+		} else {
+			tracker = progress.NewTracker(stderr, progress.WithLogoActivity())
+		}
+		tracker.Start("Calling " + tool)
+		diagnostics = &liveDiagnostics
+	}
 	raw, err := relay(callIndex, tool, argObj, diagnostics)
+	if tracker != nil {
+		if err != nil {
+			tracker.Fail(errors.New("daemon call failed"))
+		} else {
+			tracker.Done(tool+" completed", "")
+		}
+		_, _ = liveDiagnostics.WriteTo(stderr)
+	}
 	if jsonRefusals {
 		var loading *repoLoadingError
 		if errors.As(err, &loading) {
