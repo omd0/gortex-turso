@@ -613,17 +613,20 @@ func (s *Store) addBatchSetOrientedContext(ctx context.Context, nodes []*graph.N
 		if s.analysisGenPresentAtomic.Load() || s.mutationReceiptsActive.Load() != 0 {
 			s.writeMu.UnlockConcurrent()
 		} else {
-			stats, err = s.addBatchConcurrentMVCCLocked(ctx, nodes, edges)
+			concurrentStats, concurrentErr := s.addBatchConcurrentMVCCLocked(ctx, nodes, edges)
 			s.writeMu.UnlockConcurrent()
-			if err != nil {
-				return stats, err
-			}
-			if s.bulkWindowOpen.Load() {
-				if bulkErr := s.noteBulkRowsConcurrent(stats.nodeRowsChanged, stats.edgeRowsInserted); bulkErr != nil {
-					return stats, bulkErr
+			if concurrentErr == nil {
+				if s.bulkWindowOpen.Load() {
+					return concurrentStats, s.noteBulkRowsConcurrent(concurrentStats.nodeRowsChanged, concurrentStats.edgeRowsInserted)
 				}
+				return concurrentStats, nil
 			}
-			return stats, nil
+			if !errors.Is(concurrentErr, errSQLiteBusyRetryExhausted) || ctx.Err() != nil {
+				return concurrentStats, concurrentErr
+			}
+			// A slow attempt can use the whole retry window before its first
+			// conflict. The transaction has rolled back; replay it once through
+			// the exclusive lane rather than racing another snapshot.
 		}
 	}
 

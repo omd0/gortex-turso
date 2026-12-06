@@ -4273,7 +4273,9 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 	// times — once for the non-streaming path, repeatedly for the
 	// streaming-flush large-repo path where each call processes a
 	// bounded slice into a per-chunk in-memory shadow.
-	parseChunk := func(chunkFiles []walkedFile) {
+	parseChunk := func(chunkFiles []walkedFile) error {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
 		sidecars := newParseSidecarBatch(idx)
 		contentBatch := newParseContentBatch(idx)
 		graphBatch := newParseGraphBatch(idx.graph)
@@ -4364,9 +4366,16 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 								}
 								idx.streamContentSections(result.Nodes)
 								durablePath, durableMtime := path, wf.mtimeNano
-								if !graphBatch.add(result.Nodes, result.Edges, func() {
+								staged, writeErr := graphBatch.add(ctx, result.Nodes, result.Edges, func() {
 									recordStreamedMtime(durablePath, durableMtime)
-								}) {
+								})
+								if writeErr != nil {
+									result.ReleaseTree()
+									parseLease.Release()
+									cancel()
+									return
+								}
+								if !staged {
 									idx.graph.AddBatch(result.Nodes, result.Edges)
 									recordStreamedMtime(durablePath, durableMtime)
 								}
@@ -4557,9 +4566,16 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 					if !contentHandled {
 						batchStart := time.Now()
 						durablePath, durableMtime := path, wf.mtimeNano
-						if !graphBatch.add(result.Nodes, result.Edges, func() {
+						staged, writeErr := graphBatch.add(ctx, result.Nodes, result.Edges, func() {
 							recordStreamedMtime(durablePath, durableMtime)
-						}) {
+						})
+						if writeErr != nil {
+							result.ReleaseTree()
+							parseLease.Release()
+							cancel()
+							return
+						}
+						if !staged {
 							idx.graph.AddBatch(result.Nodes, result.Edges)
 							recordStreamedMtime(durablePath, durableMtime)
 						}
@@ -4642,7 +4658,12 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 		// while another worker waited for admission. This preserves the old
 		// per-file durability boundary and makes the next cold attempt resume
 		// from the mtimes whose callbacks run after this commit.
-		graphBatch.flush()
+		if err := graphBatch.flush(ctx); err != nil {
+			// Earlier batches may already have made files resumable. Retain
+			// their prepared metadata even though this parse cannot finish.
+			sidecars.flush()
+			return fmt.Errorf("indexer: persist parsed graph batch: %w", err)
+		}
 		contentBatch.flush()
 		sidecars.flush()
 
@@ -4657,6 +4678,7 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 		maybeReleaseHeapAfterLargeDirectParse(
 			graphBatch != nil, idx.repoPrefix, len(chunkFiles), chunkInputBytes, idx.logger,
 		)
+		return nil
 	}
 
 	// Dispatch the largest files first. Both dispatch paths below
@@ -4691,7 +4713,10 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 			chunkEnd := min(chunkStart+chunkSize, len(files))
 			chunkShadow := idx.newStructuralIntegrityShadow(streamingDisk, graph.StructuralPathShadowStreaming)
 			idx.graph = chunkShadow
-			parseChunk(files[chunkStart:chunkEnd])
+			if err := parseChunk(files[chunkStart:chunkEnd]); err != nil {
+				idx.graph = streamingDisk
+				return nil, err
+			}
 			if err := ctx.Err(); err != nil {
 				// This chunk has not crossed the durable boundary yet. Drop it
 				// and retain only prior fully-flushed chunks; never stamp mtimes
@@ -4748,7 +4773,10 @@ func (idx *Indexer) indexCtxRaw(ctx context.Context, root string) (result *Index
 		// the resolver and subpasses read/mutate the merged state.
 		idx.graph = streamingDisk
 	} else {
-		parseChunk(files)
+		if err := parseChunk(files); err != nil {
+			flushStreamedMtimes()
+			return nil, err
+		}
 		if err := ctx.Err(); err != nil {
 			// Direct SQLite batches have committed all completed files at this
 			// point. Persist their under-threshold mtime tail before returning;

@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/zzet/gortex/internal/graph"
 )
 
@@ -62,13 +64,14 @@ func TestParseGraphBatchScaleUsesBoundedWrites(t *testing.T) {
 	batch := newParseGraphBatchWithLimits(store, limits)
 	for i := 0; i < 105; i++ {
 		id := fmt.Sprintf("n-%03d", i)
-		batch.add(
+		_, err := batch.add(t.Context(),
 			[]*graph.Node{{ID: id, Kind: graph.KindFunction}},
 			[]*graph.Edge{{From: id, To: "target", Kind: graph.EdgeCalls}},
 			nil,
 		)
+		require.NoError(t, err)
 	}
-	batch.flush()
+	require.NoError(t, batch.flush(t.Context()))
 
 	if store.batchCalls != 11 {
 		t.Fatalf("AddBatch calls = %d, want 11 bounded chunk writes", store.batchCalls)
@@ -112,9 +115,10 @@ func TestParseGraphBatchThresholdsFlushBeforeOverfill(t *testing.T) {
 				for i := range edges {
 					edges[i] = &graph.Edge{From: fmt.Sprintf("f-%d", file), To: fmt.Sprintf("t-%d", i), Kind: graph.EdgeCalls}
 				}
-				batch.add(nodes, edges, nil)
+				_, err := batch.add(t.Context(), nodes, edges, nil)
+				require.NoError(t, err)
 			}
-			batch.flush()
+			require.NoError(t, batch.flush(t.Context()))
 			if store.batchCalls != 2 {
 				t.Fatalf("AddBatch calls = %d, want 2 threshold-bounded writes", store.batchCalls)
 			}
@@ -141,7 +145,7 @@ func TestParseGraphBatchConcurrentAddsAreCompleteAndBounded(t *testing.T) {
 			defer wg.Done()
 			for item := 0; item < perWorker; item++ {
 				id := fmt.Sprintf("w%02d-%03d", worker, item)
-				batch.add(
+				_, err := batch.add(t.Context(),
 					[]*graph.Node{{ID: id, Kind: graph.KindFunction}},
 					[]*graph.Edge{{From: id, To: "target", Kind: graph.EdgeCalls}},
 					func() {
@@ -150,11 +154,15 @@ func TestParseGraphBatchConcurrentAddsAreCompleteAndBounded(t *testing.T) {
 						callbackMu.Unlock()
 					},
 				)
+				if err != nil {
+					t.Errorf("stage parse graph: %v", err)
+					return
+				}
 			}
 		}(worker)
 	}
 	wg.Wait()
-	batch.flush()
+	require.NoError(t, batch.flush(t.Context()))
 
 	want := workers * perWorker
 	if store.nodeCount != want || store.edgeCount != want || callbacks != want {
@@ -176,16 +184,18 @@ func TestParseGraphBatchDurabilityCallbacksFollowCommit(t *testing.T) {
 	batch := newParseGraphBatchWithLimits(store, parseGraphBatchLimits{
 		files: 4, nodes: 10, edges: 10, bytes: 1 << 20,
 	})
-	batch.add([]*graph.Node{{ID: "a", Kind: graph.KindFunction}}, nil, func() {
+	_, err := batch.add(t.Context(), []*graph.Node{{ID: "a", Kind: graph.KindFunction}}, nil, func() {
 		store.recordEvent("durable-a")
 	})
-	batch.add([]*graph.Node{{ID: "b", Kind: graph.KindFunction}}, nil, func() {
+	require.NoError(t, err)
+	_, err = batch.add(t.Context(), []*graph.Node{{ID: "b", Kind: graph.KindFunction}}, nil, func() {
 		store.recordEvent("durable-b")
 	})
+	require.NoError(t, err)
 	if len(store.events) != 0 {
 		t.Fatalf("callbacks ran before flush: %v", store.events)
 	}
-	batch.flush()
+	require.NoError(t, batch.flush(t.Context()))
 	want := []string{"batch", "durable-a", "durable-b"}
 	if len(store.events) != len(want) {
 		t.Fatalf("events = %v, want %v", store.events, want)
@@ -206,10 +216,12 @@ func TestParseGraphBatchFlushClearsStagedPointers(t *testing.T) {
 		bytes: 1 << 20,
 	})
 	node := &graph.Node{ID: "retained"}
-	if !batch.add([]*graph.Node{node}, nil, func() {}) {
+	staged, err := batch.add(t.Context(), []*graph.Node{node}, nil, func() {})
+	require.NoError(t, err)
+	if !staged {
 		t.Fatal("durable store did not accept staged graph")
 	}
-	batch.flush()
+	require.NoError(t, batch.flush(t.Context()))
 	if len(batch.pending) != 0 {
 		t.Fatalf("pending length after flush = %d, want 0", len(batch.pending))
 	}

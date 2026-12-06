@@ -68,6 +68,44 @@ func DispatchPendingShipment() error { return nil }
 	}
 }
 
+func TestDirectColdPathReturnsBatchWriteFailureWithoutPublishingMtime(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files int
+	}{
+		{"final flush", 1},
+		{"worker flush", parseGraphBatchFiles},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GORTEX_SHADOW_MAX_FILES", "0")
+			repo := t.TempDir()
+			for i := range tc.files {
+				writeFile(t, filepath.Join(repo, fmt.Sprintf("orders%d.go", i)),
+					fmt.Sprintf("package shop\nfunc ReconcileOrders%d() {}\n", i))
+			}
+
+			store, err := store_turso.Open(filepath.Join(t.TempDir(), "direct-cold.sqlite"))
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = store.Close() })
+			idx := newTestIndexer(store)
+
+			writeFailure := errors.New("injected graph batch write failure")
+			restore := store.SetBatchWriteHookForTest(func(int, int) error { return writeFailure })
+			t.Cleanup(restore)
+			_, err = idx.Index(repo)
+			require.ErrorIs(t, err, writeFailure)
+			require.Empty(t, store.LoadFileMtimes(idx.RepoPrefix()))
+			require.Nil(t, store.GetNode("orders0.go::ReconcileOrders0"))
+
+			restore()
+			_, err = idx.Index(repo)
+			require.NoError(t, err)
+			require.NotNil(t, store.GetNode("orders0.go::ReconcileOrders0"))
+			require.Len(t, store.LoadFileMtimes(idx.RepoPrefix()), tc.files)
+		})
+	}
+}
+
 func searchAll(t *testing.T, store graph.SymbolSearcher, query string) []graph.SymbolHit {
 	t.Helper()
 	hits, err := store.SearchSymbols(query, 50)

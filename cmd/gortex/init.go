@@ -243,9 +243,10 @@ func runInit(cmd *cobra.Command, args []string) (err error) {
 	// them so the user can debug. env.Stderr is captured AFTER the swap so
 	// adapters write into the buffer too.
 	var (
-		chatter bytes.Buffer
-		results []*agents.Result
-		opts    agents.ApplyOpts
+		chatter  bytes.Buffer
+		results  []*agents.Result
+		opts     agents.ApplyOpts
+		indexErr error
 	)
 	captured := prog.Enabled()
 	if captured {
@@ -281,6 +282,11 @@ func runInit(cmd *cobra.Command, args []string) (err error) {
 				_, _ = io.Copy(realStderr, &chatter)
 			}
 		}
+		// Adapter setup can succeed without analysis. Keep this warning even
+		// when successful interactive runs discard the buffered adapter logs.
+		if indexErr != nil {
+			fmt.Fprintf(realStderr, "[gortex init] indexing failed: %v — proceeding without analysis/skills\n", indexErr)
+		}
 		if err == nil {
 			emitHumanSummary(realStderr, results, opts)
 		}
@@ -301,7 +307,7 @@ func runInit(cmd *cobra.Command, args []string) (err error) {
 		}
 		g, cleanup, idxErr := indexRepoForInit(ctx, absRoot, idxLogger)
 		if idxErr != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "[gortex init] indexing failed: %v — proceeding without analysis/skills\n", idxErr)
+			indexErr = idxErr
 		} else {
 			defer cleanup()
 			prog.StageDone(stageIndex, "")

@@ -429,7 +429,7 @@ func (s *Store) addBatchConcurrentMVCCLocked(
 			s.mvccConcurrentTxConflicts.Add(1)
 			remaining := time.Until(retryDeadline)
 			if remaining <= 0 {
-				log.Printf("store_turso: mvcc add_batch conflict exhausted retries=%d elapsed=%s error=%q", retries, time.Since(started), txErr)
+				log.Printf("store_turso: mvcc add_batch switching to exclusive replay retries=%d elapsed=%s error=%q", retries, time.Since(started), txErr)
 				return attemptStats, fmt.Errorf("add_batch: %w", errors.Join(errSQLiteBusyRetryExhausted, txErr, context.DeadlineExceeded))
 			}
 			retries++

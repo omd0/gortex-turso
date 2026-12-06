@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"sync"
 
 	"github.com/zzet/gortex/internal/graph"
@@ -43,9 +44,8 @@ type detachedParseBatch struct {
 // repository-sized in-memory graph. Parsed files are retained only until the
 // first file/node/edge/byte threshold is reached, then detached under mu and
 // committed outside mu so parallel parse workers can drive concurrent MVCC
-// AddBatch writes simultaneously. Callbacks run strictly after AddBatch
-// returns, preserving the invariant that a persisted mtime never advertises
-// graph rows that are not yet durable.
+// AddBatch writes simultaneously. Callbacks run only after a successful
+// write, so a persisted mtime never advertises graph rows that aren't durable.
 type parseGraphBatch struct {
 	store  graph.Store
 	limits parseGraphBatchLimits
@@ -56,6 +56,7 @@ type parseGraphBatch struct {
 	edgeCount int
 	bytes     int64
 	inFlight  sync.WaitGroup
+	writeErr  error
 }
 
 // newParseGraphBatch enables the accumulator only for the direct durable path.
@@ -79,13 +80,17 @@ func newParseGraphBatchWithLimits(store graph.Store, limits parseGraphBatchLimit
 	return &parseGraphBatch{store: store, limits: limits}
 }
 
-func (b *parseGraphBatch) add(nodes []*graph.Node, edges []*graph.Edge, onDurable func()) bool {
+func (b *parseGraphBatch) add(ctx context.Context, nodes []*graph.Node, edges []*graph.Edge, onDurable func()) (bool, error) {
 	if b == nil {
-		return false
+		return false, nil
 	}
 	entryBytes := estimateParseGraphBytes(nodes, edges)
 	var ready []detachedParseBatch
 	b.mu.Lock()
+	if err := b.writeErr; err != nil {
+		b.mu.Unlock()
+		return true, err
+	}
 	if len(b.pending) > 0 && b.wouldExceed(len(nodes), len(edges), entryBytes) {
 		ready = append(ready, b.detachLocked())
 	}
@@ -103,27 +108,36 @@ func (b *parseGraphBatch) add(nodes []*graph.Node, edges []*graph.Edge, onDurabl
 	}
 	b.mu.Unlock()
 
-	for _, batch := range ready {
-		b.commitDetached(batch)
+	for i, batch := range ready {
+		if err := b.commitDetached(ctx, batch); err != nil {
+			b.inFlight.Add(i + 1 - len(ready))
+			return true, err
+		}
 	}
-	return true
+	return true, nil
 }
 
-func (b *parseGraphBatch) flush() {
+func (b *parseGraphBatch) flush(ctx context.Context) error {
 	if b == nil {
-		return
+		return nil
 	}
 	for {
 		b.inFlight.Wait()
 		b.mu.Lock()
+		if err := b.writeErr; err != nil {
+			b.mu.Unlock()
+			return err
+		}
 		if len(b.pending) == 0 {
 			b.mu.Unlock()
-			return
+			return nil
 		}
 		batch := b.detachLocked()
 		b.inFlight.Add(1)
 		b.mu.Unlock()
-		b.commitDetached(batch)
+		if err := b.commitDetached(ctx, batch); err != nil {
+			return err
+		}
 	}
 }
 
@@ -164,12 +178,21 @@ func (b *parseGraphBatch) detachLocked() detachedParseBatch {
 	}
 }
 
-func (b *parseGraphBatch) commitDetached(batch detachedParseBatch) {
+func (b *parseGraphBatch) commitDetached(ctx context.Context, batch detachedParseBatch) error {
 	defer b.inFlight.Done()
-	b.store.AddBatch(batch.nodes, batch.edges)
+	if err := drainWrite(ctx, b.store, batch.nodes, batch.edges); err != nil {
+		b.mu.Lock()
+		if b.writeErr == nil {
+			b.writeErr = err
+		}
+		err = b.writeErr
+		b.mu.Unlock()
+		return err
+	}
 	for _, cb := range batch.callbacks {
 		cb()
 	}
+	return nil
 }
 
 func estimateParseGraphBytes(nodes []*graph.Node, edges []*graph.Edge) int64 {
